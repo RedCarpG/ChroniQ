@@ -71,6 +71,8 @@ The sources of truth are [BaziInput](../src/lib/bazi.ts), [input validation](../
 
 The fragment is not sent to the site server in an ordinary HTTP page request, but recipients can read its data. Links do not carry the saved-chart collection, school options or interface preferences; the recipient calculates with their own settings. The fragment is parsed once and removed from the address bar. Invalid core fields, such as the date, prevent loading that shared chart; invalid places may fall back to the default location.
 
+- The interface language defaults to Simplified Chinese. A link may name it with the query parameter `lang`, whose value must be exactly `zh`, `zh-Hant` or `en` (for example `/?lang=en`); any other value is ignored. The parameter applies only when no language is saved in this browser: it is then saved as the language preference, so it persists across reloads, later visits and the installed app. It never overrides a saved language; the visitor changes that in Settings. `lang` is read once and removed from the address bar, other query parameters are kept, and it can be combined with a share fragment. When storage is unavailable it applies to that page load only.
+
 ## 5. Visual and interaction specification
 
 - The calendar detail card emphasizes the date, lunar date and pillars. It uses Noto Serif SC throughout; supporting descriptions and almanac lists use weight 400, 13px and reduced contrast. Both themes must remain readable.

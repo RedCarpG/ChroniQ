@@ -133,7 +133,33 @@ const SOUND_OFF_SINCE = 'chroniq-sound-default-off'
 /** Set once 天书 became the default style: settings saved before then had 经典 by default, not by choice */
 const TIANSHU_SINCE = 'chroniq-tianshu-default'
 
-export function loadSettings(): Settings {
+const isLanguage = (value: unknown): value is Settings['language'] => SETTING_OPTIONS.language.options.some((o) => o.value === value)
+
+/**
+ * The language a link asks for: `?lang=zh`, `?lang=zh-Hant` or `?lang=en`, spelled exactly so.
+ * Anything else (or no `lang`) is null, and the page opens as it would without it.
+ */
+export function languageFromSearch(search: string): Settings['language'] | null {
+  const value = new URLSearchParams(search).get('lang')
+  return isLanguage(value) ? value : null
+}
+
+/** The query string without `lang`, the rest kept: what the address bar shows once it has been read */
+export function searchWithoutLanguage(search: string): string {
+  const params = new URLSearchParams(search)
+  if (!params.has('lang')) return search
+  params.delete('lang')
+  const rest = params.toString()
+  return rest ? `?${rest}` : ''
+}
+
+/**
+ * The saved settings. `urlLanguage` is the language the link asked for (languageFromSearch): it is
+ * the language for someone with none saved yet, and is saved for them, so it lasts past this visit
+ * (a reload, the installed app, a later visit without the parameter). A language already saved,
+ * that is one the visitor has had or picked in 设置, is never overridden by a link.
+ */
+export function loadSettings(urlLanguage: Settings['language'] | null = null): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Settings>
     const merged = { ...DEFAULT_SETTINGS }
@@ -151,9 +177,15 @@ export function loadSettings(): Settings {
       merged.uiStyle = 'tianshu'
       localStorage.setItem(TIANSHU_SINCE, '1')
     }
+    if (urlLanguage && !isLanguage(saved.language)) {
+      merged.language = urlLanguage
+      // Only the language is added to what is saved: the other settings stay unsaved defaults
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, language: urlLanguage }))
+    }
     return merged
   } catch {
-    return DEFAULT_SETTINGS
+    // Storage unavailable (private mode): the link's language still holds for this visit
+    return urlLanguage ? { ...DEFAULT_SETTINGS, language: urlLanguage } : DEFAULT_SETTINGS
   }
 }
 

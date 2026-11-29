@@ -51,6 +51,14 @@ describe('build-consistent service worker updates', () => {
     expect(await (await old.request('https://example.test/', 'navigate')).text()).toBe('old HTML')
     expect(old.fetch).not.toHaveBeenCalled()
   })
+  it('serves the cached page offline when the address has a query string (?lang=en)', async () => {
+    const stores = new Map([['chroniq-v', new Map([['./', new Response('cached HTML')]])]])
+    const sw = worker('chroniq-v', stores)
+    sw.fetch.mockRejectedValue(new Error('offline'))
+    expect(await (await sw.request('https://example.test/?lang=en', 'navigate')).text()).toBe('cached HTML')
+    expect(await (await sw.request('https://example.test/?lang=en#t=bazi&d=1990-01-01T08:00&g=m', 'navigate')).text()).toBe('cached HTML')
+    expect(sw.fetch).not.toHaveBeenCalled()
+  })
   it('cleans old caches once activation is safe', async () => {
     const stores = new Map([['chroniq-old', new Map()], ['chroniq-new', new Map()], ['other-app', new Map()]])
     await worker('chroniq-new', stores).lifecycle('activate')

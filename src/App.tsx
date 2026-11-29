@@ -21,7 +21,7 @@ import { DEFAULT_PLACE, type Place } from './lib/place'
 import { toUtc } from './lib/timeZone'
 import { TianshuAtmosphere } from './components/TianshuAtmosphere'
 import { useSectionSnap } from './components/useSectionSnap'
-import { applyScale, applyStyle, loadSettings, saveSettings, TIANSHU_REALM, type Settings } from './lib/settings'
+import { applyScale, applyStyle, languageFromSearch, loadSettings, saveSettings, searchWithoutLanguage, TIANSHU_REALM, type Settings } from './lib/settings'
 import { SettingsContext } from './settingsContext'
 import { hantReady, loadHant } from './lib/hant'
 import { startHantDom } from './hantDom'
@@ -69,7 +69,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 // A share link opens its chart once; the hash is then dropped, so a reload or
 // the user's own edits are not overridden by it again.
 const shared = parseShareHash(location.hash)
-if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+// A link may name the interface language (?lang=en): it is read once, for someone with no language
+// saved yet (loadSettings), and dropped too, as from then on the saved setting is what counts.
+const urlLanguage = languageFromSearch(location.search)
+const search = searchWithoutLanguage(location.search)
+if (location.hash || search !== location.search) history.replaceState(null, '', location.pathname + search)
 
 // The page open, kept for this browser tab only: a reload (更新 to a new version, or the browser's own)
 // comes back to it rather than to 日历. A new tab or window starts at 日历 as before.
@@ -190,7 +194,7 @@ export function App() {
     setQizhengSchools(next)
     saveQizhengSchools(next)
   }
-  const [settings, setSettings] = useState<Settings>(loadSettings)
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(urlLanguage))
   const changeSettings = (next: Settings) => {
     setSettings(next)
     saveSettings(next)
