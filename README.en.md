@@ -26,15 +26,15 @@ Save charts, share links, export images or print. Choose Chinese or English inte
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/calendar.jpg" alt="Calendar page" /><br /><b>Calendar</b></td>
-    <td width="50%"><img src="docs/images/sky.jpg" alt="Sky page" /><br /><b>Sky</b></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/calendar.jpg" alt="Calendar page" /><br /><b>Calendar</b></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/sky.jpg" alt="Sky page" /><br /><b>Sky</b></td>
   </tr>
   <tr>
-    <td><img src="docs/images/bazi.jpg" alt="Bazi page" /><br /><b>Bazi</b></td>
-    <td><img src="docs/images/ziwei.jpg" alt="Ziwei Doushu page" /><br /><b>Ziwei Doushu</b></td>
+    <td><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/bazi.jpg" alt="Bazi page" /><br /><b>Bazi</b></td>
+    <td><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/ziwei.jpg" alt="Ziwei Doushu page" /><br /><b>Ziwei Doushu</b></td>
   </tr>
   <tr>
-    <td><img src="docs/images/star.jpg" alt="Western astrology page" /><br /><b>Western astrology</b></td>
+    <td><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/star.jpg" alt="Western astrology page" /><br /><b>Western astrology</b></td>
     <td>Screenshots illustrate the main pages. Consult the current app and Spec for current behavior.</td>
   </tr>
 </table>

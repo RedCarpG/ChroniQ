@@ -49,9 +49,20 @@ src/
   pwa.ts                 注册 Service Worker、安装提示、离线状态
 scripts/
   pwa.ts                 构建时生成 sw.js 与预缓存清单
-docs/                    功能详解、流派说明、开发指南
+docs/                    功能详解、流派说明、开发指南、截图说明
 legacy/                  旧版 Express + EJS 实现（仅作参考）
 ```
+
+## 图片和截图放哪
+
+仓库里不放截图、GIF 和录屏，按用途分开放：
+
+| 用途 | 放哪 | 怎么引用 |
+| --- | --- | --- |
+| 展示用：README、`legacy/README.md` 等公开文档里的图 | 公开仓库 [RedCarpG/assets](https://github.com/RedCarpG/assets) 的 `chroniq/` | `https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/<路径>`；拍法见 [截图说明](screenshots.md) |
+| 开发过程：调试截图、改前改后对比、GIF、设计探索 | 私有仓库 [RedCarpG/dev-assets](https://github.com/RedCarpG/dev-assets) 的 `chroniq/`，一个功能一个文件夹 | 只给某个 PR 看的截图直接拖进 PR 描述 |
+
+放进 assets 之前看一遍图里有没有本机路径、聊天记录、真实命盘这类私人信息。GIF 先压缩，录屏用 mp4。应用自己用的图（`public/`、`src/assets/`）照旧放在仓库里。
 
 ## 英文界面
 

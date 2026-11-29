@@ -1,10 +1,10 @@
 # README 截图 / README screenshots
 
-[返回主 README](../../README.md) · [English README](../../README.en.md)
+[返回主 README](../README.md) · [English README](../README.en.md)
 
-这些截图来自当前版本的本地生产构建，由真实 Chromium 浏览器渲染，不是设计稿或生成式图片。
+截图文件放在公开仓库 [RedCarpG/assets](https://github.com/RedCarpG/assets/tree/main/chroniq) 的 `chroniq/` 下，README 用 `https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/<文件名>` 引用。这些截图来自当前版本的本地生产构建，由真实 Chromium 浏览器渲染，不是设计稿或生成式图片。
 
-These screenshots were rendered from the current local production build in Chromium, rather than mockups or generated artwork.
+The image files live in `chroniq/` of the public repo [RedCarpG/assets](https://github.com/RedCarpG/assets/tree/main/chroniq); the READMEs link them through `raw.githubusercontent.com`. These screenshots were rendered from the current local production build in Chromium, rather than mockups or generated artwork.
 
 ## 场景 / Scenes
 
@@ -32,6 +32,6 @@ Captures use a `1440 × 1000` viewport at device pixel ratio 1, 100% interface s
 1. 在仓库根目录运行 `npm ci`、`npm run build`，再用 `npm run preview` 启动生产预览。
 2. 使用独立浏览器配置或自动化浏览器，以演示数据配置页面，避免带入真实用户信息或旧版站点缓存。
 3. 按上表设置场景，等待字体、星图画布和月球贴图完成加载，截取整个视口。
-4. 检查文字、图表和裁切，替换对应文件；同步更新本说明和 README 中的描述。
+4. 检查文字、图表和裁切，看一遍图里没有本机路径、真实命盘等私人信息，然后在 RedCarpG/assets 的 `chroniq/` 下用同名文件替换（不改名，README 的链接就不用动）；同步更新本说明和 README 中的描述。
 
-Build from the repository root with `npm ci` and `npm run build`, then serve the production preview with `npm run preview`. Use an isolated browser profile or automated browser with the demonstration data, reproduce the scenes above, wait for fonts/canvases/textures, and capture the full viewport. Review legibility and cropping before replacing images and updating their descriptions.
+Build from the repository root with `npm ci` and `npm run build`, then serve the production preview with `npm run preview`. Use an isolated browser profile or automated browser with the demonstration data, reproduce the scenes above, wait for fonts/canvases/textures, and capture the full viewport. Review legibility, cropping and private details, then replace the same-named files in `chroniq/` of RedCarpG/assets (keep the names so README links stay valid) and updating their descriptions.
