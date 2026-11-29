@@ -30,7 +30,7 @@
 
 不用注册，不用配置 API，也不用先懂一堆术语。打开网页，日历、月亮、星空和排盘工具都在这里。
 
-[![ChroniQ 天象实景：夏夜星空、星座连线与天体信息](docs/images/sky.jpg)](https://redcarpg.github.io/ChroniQ/)
+[![ChroniQ 天象实景：夏夜星空、星座连线与天体信息](https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/sky.jpg)](https://redcarpg.github.io/ChroniQ/)
 
 <p align="center"><sub>真实页面截图 · 时间与地点都可以自己选 · 点图直接体验</sub></p>
 
@@ -49,43 +49,43 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/calendar.jpg"><img src="docs/images/calendar.jpg" alt="浅色日历：月视图、农历月相与当日黄历详情" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/calendar.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/calendar.jpg" alt="浅色日历：月视图、农历月相与当日黄历详情" /></a>
       <br /><b>📅 日历｜今天是什么日子？</b><br />
       月 / 周 / 年视图，农历、节气、宜忌，当天的天象与星象，以及已保存命盘的重要日期。
     </td>
     <td width="50%" valign="top">
-      <a href="docs/images/moon.jpg"><img src="docs/images/moon.jpg" alt="观月：月球表面、月相、月出月落与月度变化" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/moon.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/moon.jpg" alt="观月：月球表面、月相、月出月落与月度变化" /></a>
       <br /><b>🌕 观月｜今晚的月亮长这样</b><br />
       月亮铺满屏幕，从肉眼视野一路放大到环形山；拖动改时间，看月食时的地影，还能生成月相海报。
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/solar.jpg"><img src="docs/images/solar.jpg" alt="太阳系：行星轨道、位置、距离和顺逆行信息" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/solar.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/solar.jpg" alt="太阳系：行星轨道、位置、距离和顺逆行信息" /></a>
       <br /><b>🪐 太阳系｜让行星跑一会儿</b><br />
       从金星缩放到冥王星，俯视或斜视，播放时间看它们沿轨道前进；选一颗行星，看它怎样「逆行」。
     </td>
     <td width="50%" valign="top">
-      <a href="docs/images/bazi.jpg"><img src="docs/images/bazi.jpg" alt="八字：出生信息、四柱排盘及岁运信息" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/bazi.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/bazi.jpg" alt="八字：出生信息、四柱排盘及岁运信息" /></a>
       <br /><b>🧮 八字｜四柱与岁运，一起看</b><br />
       十神、神煞、大运流年，真太阳时和流派规则可切换。
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/ziwei.jpg"><img src="docs/images/ziwei.jpg" alt="紫微斗数：十二宫命盘、星曜与四化" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/ziwei.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/ziwei.jpg" alt="紫微斗数：十二宫命盘、星曜与四化" /></a>
       <br /><b>✨ 紫微斗数｜十二宫里慢慢逛</b><br />
       星曜、四化飞星与多级运限，点选宫位和运限查看关联。
     </td>
     <td width="50%" valign="top">
-      <a href="docs/images/star.jpg"><img src="docs/images/star.jpg" alt="西洋星盘：本命盘、行星位置和相位" /></a>
+      <a href="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/star.jpg"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/star.jpg" alt="西洋星盘：本命盘、行星位置和相位" /></a>
       <br /><b>♈ 西洋星盘｜不止一个太阳星座</b><br />
       本命、行运、推运、合盘、组合盘，宫位制等计算方法可选。
     </td>
   </tr>
 </table>
 
-截图使用演示出生数据与固定观测时刻，不代表打开网页时的实时天象。截图设置见 [图片说明](docs/images/README.md)。完整操作见 [功能详解](docs/features.md)。
+截图使用演示出生数据与固定观测时刻，不代表打开网页时的实时天象。截图设置见 [图片说明](docs/screenshots.md)。完整操作见 [功能详解](docs/features.md)。
 
 ## 🛠️ 想自己跑起来？
 

@@ -8,7 +8,7 @@
 
 | 桌面端 | 点击日期后 | 手机端 |
 |---|---|---|
-| ![桌面端](screenshots/desktop.png) | ![点击日期](screenshots/desktop-day-clicked.png) | ![手机端](screenshots/mobile.png) |
+| ![桌面端](https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/legacy/desktop.png) | ![点击日期](https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/legacy/desktop-day-clicked.png) | ![手机端](https://raw.githubusercontent.com/RedCarpG/assets/main/chroniq/legacy/mobile.png) |
 
 点击某一天，会在那一行下面展开一个详情区域，用小三角指向被点的日期，但详情里还没有内容（见下文「未完成的部分」）。
 
@@ -55,7 +55,7 @@ index.html                更早期的静态页面，引用的文件已不存在
 
 - 整个旧版从仓库根目录移到了 `legacy/`，用的是 `git mv`，历史记录都在。
 - `public/javascripts/lunar.js` 换成了上游 [lunar-javascript](https://github.com/6tail/lunar-javascript) 1.7.7（MIT，协议见 `LICENSE.lunar-javascript`），去掉了有问题的手动补丁，旧代码用到的接口都还能用。
-- 新增了本说明和 `screenshots/`。
+- 新增了本说明和截图（截图放在 [RedCarpG/assets](https://github.com/RedCarpG/assets/tree/main/chroniq/legacy)）。
 
 ## 运行旧版
 
