@@ -6,6 +6,7 @@ import { BAZI } from './bazi'
 import { CALENDAR } from './calendar'
 import { COMMON } from './common'
 import { MOON } from './moon'
+import { ORACLE } from './oracle'
 import { PLACES } from './places'
 import { QIZHENG } from './qizheng'
 import { SCHOOLS } from './schools'
@@ -13,5 +14,5 @@ import { SKY } from './sky'
 import { STAR } from './star'
 import { ZIWEI } from './ziwei'
 
-export const EN_PARTS = { COMMON, CALENDAR, BAZI, SCHOOLS, PLACES, ZIWEI, QIZHENG, STAR, SKY, MOON, AI }
+export const EN_PARTS = { COMMON, CALENDAR, BAZI, SCHOOLS, PLACES, ZIWEI, QIZHENG, STAR, SKY, MOON, AI, ORACLE }
 export const EN: Record<string, string> = Object.assign({}, ...Object.values(EN_PARTS))

@@ -54,6 +54,9 @@ export const COMMON: Record<string, string> = {
   页面: 'Pages',
   历法: 'Calendar & sky',
   命理: 'Destiny charts',
+  // The page menu's one-character groups (历 · 命 · 占): in English, the full names
+  历: 'Calendar & sky',
+  命: 'Destiny charts',
   日历: 'Calendar',
   天象: 'Sky',
   八字排盘: '八字',
