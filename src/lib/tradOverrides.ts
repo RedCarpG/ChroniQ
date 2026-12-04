@@ -14,9 +14,14 @@ export const TRAD_OVERRIDES: Record<string, string> = {
   斗: '斗',
   // 「后」按词处理, 见 TRAD_TERMS
   后: '后',
+  // 占卜之「占」不作「佔」(OpenCC 会把单字「占」转成佔)
+  占: '占',
+  // 咸卦、咸池之「咸」不作「鹹」
+  咸: '咸',
 }
 
 /** Whole-term overrides for characters that depend on the word. */
 export const TRAD_TERMS: Record<string, string> = {
   益后: '益後', // 益及后代; 「天后」仍作「后」
+  历: '曆', // 页面菜单的「历」(历法), 单字时 OpenCC 作「歷」
 }

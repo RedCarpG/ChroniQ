@@ -2,12 +2,21 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useT, useTerm } from '../settingsContext'
 import { useDismiss } from './useDismiss'
 
-export type Page = 'today' | 'calendar' | 'bazi' | 'ziwei' | 'qizheng' | 'star' | 'sky' | 'moon' | 'solar' | 'timeline'
+export type Page = 'today' | 'calendar' | 'bazi' | 'ziwei' | 'qizheng' | 'star' | 'sky' | 'moon' | 'solar' | 'timeline' | 'oracle'
 
-/** The pages, grouped as the menu lists them (shown through t(): src/i18n/__tests__/calendar.test.ts checks the English) */
-export const PAGE_GROUPS: { title: string; pages: { page: Page; name: string; /** In the navigation, where the full name is long */ short?: string; desc: string }[] }[] = [
+/**
+ * The pages, grouped as the menu lists them (shown through t(): src/i18n/__tests__/calendar.test.ts
+ * checks the English). A group's title is one character (历 · 命 · 占); `full` is its whole name, for
+ * screen readers and the tooltip.
+ */
+export const PAGE_GROUPS: {
+  title: string
+  full: string
+  pages: { page: Page; name: string; /** In the navigation, where the full name is long */ short?: string; desc: string }[]
+}[] = [
   {
-    title: '历法',
+    title: '历',
+    full: '历法',
     pages: [
       { page: 'today', name: '今日', desc: '今天的黄历、今晚的天空、今日与命盘' },
       { page: 'calendar', name: '日历', desc: '公历、农历、节气、干支' },
@@ -17,7 +26,8 @@ export const PAGE_GROUPS: { title: string; pages: { page: Page; name: string; /*
     ],
   },
   {
-    title: '命理',
+    title: '命',
+    full: '命理',
     pages: [
       { page: 'bazi', name: '八字排盘', short: '八字', desc: '四柱、十神、神煞、大运流年' },
       { page: 'ziwei', name: '紫微斗数', short: '紫微', desc: '十二宫、四化飞星、运限' },
@@ -25,6 +35,11 @@ export const PAGE_GROUPS: { title: string; pages: { page: Page; name: string; /*
       { page: 'star', name: '星盘', desc: '本命、行运推运、合盘、组合盘' },
       { page: 'timeline', name: '人生时间轴', short: '时间轴', desc: '大运、大限与行星回归，放在同一条线上' },
     ],
+  },
+  {
+    title: '占',
+    full: '占卜',
+    pages: [{ page: 'oracle', name: '问事', desc: '用《周易》起一卦，读卦辞爻辞' }],
   },
 ]
 /**
@@ -90,14 +105,23 @@ export function PageNav({ page, onPick, className }: { page: Page; onPick: (page
       {PAGE_GROUPS.map((g) => {
         const isOpen = g.title === open
         return (
-          <div key={g.title} className={`page-nav-group${isOpen ? ' open' : ''}${g.title === home ? ' home' : ''}`} role="group" aria-label={tr(g.title)}>
+          <div key={g.title} className={`page-nav-group${isOpen ? ' open' : ''}${g.title === home ? ' home' : ''}`} role="group" aria-label={tr(g.full)}>
             <button
               type="button"
               className="page-nav-group-btn"
               aria-expanded={isOpen}
-              title={g.pages.map((p) => tr(p.short ?? p.name)).join(' · ')}
-              // Pressed again, or the current page's own: back to the current page's group
-              onClick={() => setPeek(g.title === home || g.title === peek ? null : g.title)}
+              aria-label={tr(g.full)}
+              title={[g.full, ...g.pages.map((p) => p.short ?? p.name)].map(tr).join(' · ')}
+              onClick={() => {
+                // A group of one page goes straight there
+                if (g.pages.length === 1) {
+                  close()
+                  onPick(g.pages[0].page)
+                  return
+                }
+                // Pressed again, or the current page's own: back to the current page's group
+                setPeek(g.title === home || g.title === peek ? null : g.title)
+              }}
             >
               {tr(g.title)}
             </button>

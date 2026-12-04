@@ -31,7 +31,7 @@ import { play, setSoundEnabled, startClickSounds } from './sound'
 type Tab = Page
 type SkyMoment = import('./components/SkyView').SkyMoment
 /** Order of the pages, which sets the way a page switch slides. */
-const TAB_ORDER: Tab[] = ['today', 'calendar', 'sky', 'moon', 'solar', 'bazi', 'ziwei', 'qizheng', 'star', 'timeline']
+const TAB_ORDER: Tab[] = ['today', 'calendar', 'sky', 'moon', 'solar', 'bazi', 'ziwei', 'qizheng', 'star', 'timeline', 'oracle']
 
 // Calendar is the default page; load the 八字 UI only when it is opened.
 const loadBazi = () => import('./components/BaziView')
@@ -62,7 +62,10 @@ const TimelinePage = lazy(() => loadTimeline().then((m) => ({ default: m.Timelin
 // 观月, with its maps of the Moon
 const loadMoon = () => import('./components/MoonPage')
 const MoonPage = lazy(() => loadMoon().then((m) => ({ default: m.MoonPage })))
-const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
+// 问事, with the text of the 周易
+const loadOracle = () => import('./components/OracleView')
+const OracleView = lazy(() => loadOracle().then((m) => ({ default: m.OracleView })))
+const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { oracle: loadOracle, today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
 const loadedTabs = new Set<Tab>()
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -384,7 +387,7 @@ export function App() {
           {/* On a phone it is the bar at the foot of the screen instead */}
           <PageNav page={tab} onPick={goTab} className="in-topbar" />
           <div className="topbar-right">
-            {tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && (
+            {tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
               <>
                 <ExportButton chart={{ tab, input: baziInput }} onViewMoon={() => viewBirthMoon(baziInput)} />
                 <ShareButton chart={{ tab, input: baziInput }} />
@@ -425,6 +428,10 @@ export function App() {
                 onViewMoon={() => viewMoon(null)}
                 onViewSolar={viewSolar}
               />
+            </Suspense>
+          ) : tab === 'oracle' ? (
+            <Suspense fallback={<SplashSignal />}>
+              <OracleView />
             </Suspense>
           ) : tab === 'timeline' ? (
             <Suspense fallback={<SplashSignal />}>
@@ -518,7 +525,8 @@ export function App() {
       </div>
       {/* Outside .app: the drawer is fixed to the screen edge and takes the zoom itself */}
       {/* On the 天象 page the drawer holds only the page's own 显示 */}
-      {tab !== 'moon' && tab !== 'solar' && (
+      {/* 问事 asks for no birth chart */}
+      {tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
         <SavedChartsDrawer input={baziInput} onLoad={loadChart} calendar={tab === 'calendar' || tab === 'today'} charts={tab !== 'sky'} />
       )}
       <SplashOverlay />

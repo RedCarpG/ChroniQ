@@ -4,3 +4,4 @@ dist
 *.tsbuildinfo
 core/*.tgz
 core/*.zip
+.tmp
