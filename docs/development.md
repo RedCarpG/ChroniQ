@@ -23,7 +23,9 @@ npm test          # 单元测试（vitest）
 npm run gen:trad  # 重新生成繁體对照表（约 1 分钟）
 ```
 
-`dist/` 是纯静态文件。推送到 `main` 后，`.github/workflows/pages.yml` 会自动测试、构建并部署到 GitHub Pages；PR 只跑测试和构建，不部署。
+`dist/` 是纯静态文件。部署由 `.github/workflows/pages.yml` 完成：推送到 `main` 或 `DEV` 后，先对推送的那条线跑测试和构建，再把两条线的最新提交都构建一遍，`main` 放在根目录（[正式站](https://redcarpg.github.io/ChroniQ/)），`DEV` 放在 `dev/`（[预览站](https://redcarpg.github.io/ChroniQ/dev/)），合成一份部署到 GitHub Pages；PR 只跑测试和构建，不部署。分支和发版流程见仓库根目录的 [CLAUDE.md](../CLAUDE.md)。
+
+预览站用 `CHRONIQ_CHANNEL=dev npm run build` 构建：标题前加「[预览]」、左下角加「预览 DEV」小标、加 `noindex`（`scripts/preview.ts`），Service Worker 缓存另起名字 `chroniq-dev-…`；正式站的 Service Worker 不接管 `dev/` 下的请求（`scripts/sw-template.js`）。两个站同源，localStorage 里的设置和命盘是共用的。
 
 ## 目录
 
@@ -49,6 +51,7 @@ src/
   pwa.ts                 注册 Service Worker、安装提示、离线状态
 scripts/
   pwa.ts                 构建时生成 sw.js 与预缓存清单
+  preview.ts             预览站（dev/）的标记和 noindex
 docs/                    功能详解、流派说明、开发指南、截图说明
 legacy/                  旧版 Express + EJS 实现（仅作参考）
 ```
