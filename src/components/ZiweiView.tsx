@@ -33,7 +33,8 @@ import { SchoolSettingsPanel } from './Schools'
 import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { ziweiPrompt } from '../ai/prompts'
+import { lunarYearOf, ziweiPrompt } from '../ai/prompts'
+import type { AiAsk } from './AiAnalysis'
 import { ZiweiReadingCard } from './ChartReadingCards'
 import { ChartViewSwitch, useChartFull } from './ChartViewSwitch'
 import { CastLine } from './CastLine'
@@ -252,6 +253,16 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   // (in place of a palace's 三方四正)
   const patterns = useMemo(() => findPatterns(chart), [chart])
   const aiPrompt = useMemo(() => ziweiPrompt(chart, patterns, input, schools), [chart, patterns, input, schools])
+  // AI 解读 about one 方面 and one time: that time's 运限 (流年 from 正月初一)
+  const aiAsk = useMemo((): AiAsk => {
+    const now = new Date()
+    return {
+      times: 'chart',
+      today: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() },
+      thisYear: lunarYearOf(now),
+      build: (focus) => ziweiPrompt(chart, patterns, input, schools, now, focus),
+    }
+  }, [chart, patterns, input, schools])
   const patternPick = usePick<string>()
   const litPattern = patterns.find((pt) => pt.name === patternPick.active)
   // 天书: with nothing picked, the 命宫's own 三方四正 is drawn, resting, as the scene's light
@@ -666,7 +677,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
         <ZiweiReadingCard chart={chart} />
-        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} />
+        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} ask={aiAsk} />
       </RightDrawer>
     </div>
   )

@@ -24,6 +24,7 @@ export {
 } from '../src/lib/bazi'
 export { type Relation } from '../src/lib/relations'
 export { baziReading, type BaziReading } from '../src/lib/baziReading'
+export { ASPECTS, ASPECT_GUIDE, aspectGuideText, aspectTableText, type Aspect as ReadingAspect, type AspectGuide, type AspectSystem } from '../src/lib/aspects'
 export { DEFAULT_SCHOOLS, SCHOOLS, JIE_SCHOOL, DEFAULT_JIE, type SchoolSettings } from '../src/lib/schools'
 
 // 紫微

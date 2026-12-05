@@ -8,7 +8,8 @@ import { BaziReadingCard } from './BaziReadingCard'
 import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { baziPrompt } from '../ai/prompts'
+import { baziPrompt, baziYearOf } from '../ai/prompts'
+import type { AiAsk } from './AiAnalysis'
 import { useScrollHints } from './useScrollHints'
 import {
   ELEMENTS,
@@ -52,6 +53,16 @@ interface Props {
 export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const chart = useMemo(() => buildBazi(input, schools), [input, schools])
   const aiPrompt = useMemo(() => baziPrompt(chart, schools), [chart, schools])
+  // AI 解读 about one 方面 and one time: that time's 岁运 (from 立春)
+  const aiAsk = useMemo((): AiAsk => {
+    const now = new Date()
+    return {
+      times: 'chart',
+      today: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() },
+      thisYear: baziYearOf(now),
+      build: (focus) => baziPrompt(chart, schools, now, focus),
+    }
+  }, [chart, schools])
   const term = useTerm()
   const t = useT()
   const { language, birthSky, uiStyle } = useSettings()
@@ -530,7 +541,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
         <BaziReadingCard chart={chart} />
-        <AiAnalysis id="bazi-ai" prompt={aiPrompt} />
+        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={aiAsk} />
       </RightDrawer>
     </div>
   )
