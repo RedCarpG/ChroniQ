@@ -138,12 +138,10 @@ export function TodayPage({
   const plainAspect = (a: Aspect, transit: boolean) =>
     `${transit ? `行运${a.a.name}` : a.a.name}${a.type.name}${transit ? `本命${a.b.name}` : a.b.name}（差 ${a.orb.toFixed(1)}°）`
 
-  // AI 解读 of the day: its 黄历, and the chosen chart with what ChroniQ works out between them
+  // AI 解读 of the day: its 黄历, and the chosen chart with what ChroniQ works out between them. The
+  // day's 十神, 太岁, 大运 and 冲合刑 come with the day's 岁运 (dayPrompt); these are the rest
   const aiNotes = [
-    ...(bazi && dayStar ? [`今天的日干${detail.pillars[2].stem.char}对日主${bazi.dayMaster.char}是${dayStar}`] : []),
-    ...(yearSign ? [`今年是这张盘的${yearSign}`] : []),
-    ...(decade ? [`现在走${decade.ganzhi}大运（${decade.startYear}–${decade.endYear}）`] : []),
-    ...todayDays.map((d) => chartText(d)),
+    ...todayDays.filter((d) => d.chartId === chart?.id && d.kind !== 'pillar').map((d) => chartText(d)),
     ...chartTransits.map((a) => `星盘行运：${plainAspect(a, true)}`),
   ]
   // The Western day for the reading too, chart or not
@@ -152,7 +150,7 @@ export function TodayPage({
     western.retrograde.length > 0 ? `逆行中：${western.retrograde.map((p) => p.name).join('、')}` : '没有行星逆行',
     ...western.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
   ]
-  const aiPrompt = dayPrompt(today.getYear(), today.getMonth(), today.getDay(), chart && bazi ? { name: chart.name, bazi, notes: aiNotes } : undefined, aiWestern)
+  const aiPrompt = dayPrompt(today.getYear(), today.getMonth(), today.getDay(), chart && bazi ? { name: chart.name, bazi, schools, notes: aiNotes } : undefined, aiWestern)
 
   const chartHint = chartDays.charts.length === 0
     ? t('在左侧「命盘」里保存一张命盘，这里会显示今天与它的关系。')

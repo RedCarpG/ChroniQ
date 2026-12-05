@@ -251,7 +251,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   // 格局: the patterns the chart forms; hovering or picking one lights up its palaces on the board
   // (in place of a palace's 三方四正)
   const patterns = useMemo(() => findPatterns(chart), [chart])
-  const aiPrompt = useMemo(() => ziweiPrompt(chart, patterns), [chart, patterns])
+  const aiPrompt = useMemo(() => ziweiPrompt(chart, patterns, input, schools), [chart, patterns, input, schools])
   const patternPick = usePick<string>()
   const litPattern = patterns.find((pt) => pt.name === patternPick.active)
   // 天书: with nothing picked, the 命宫's own 三方四正 is drawn, resting, as the scene's light

@@ -1,15 +1,20 @@
 // What AI 解读 asks: the chart as ChroniQ cast it (lib/chartText), written out in full so the model
 // reads it rather than casting it again (which models get wrong), and what to write about it. One
-// system prompt for every page; each page's chart and request go in the first message.
+// system prompt for every page; each page's chart and request go in the first message. Where a page
+// asks about this year or this day, the 流年 (流月, 流日) are worked out here too and handed over, so
+// the model never has to cast them itself.
 
+import { SolarDay } from 'tyme4ts'
 import { baziReading } from '../lib/baziReading'
-import type { BaziChart } from '../lib/bazi'
+import type { BaziChart, BaziInput } from '../lib/bazi'
 import type { Overlay, StarChart } from '../lib/astrology'
-import { almanacText, baziText, qizhengText, starChartText, ziweiText } from '../lib/chartText'
+import { almanacText, baziText, fortuneText, qizhengText, starChartText, ziweiHoroscopeText, ziweiText } from '../lib/chartText'
+import { DEFAULT_SCHOOLS, type SchoolSettings } from '../lib/schools'
 import type { QizhengChart } from '../lib/qizheng'
 import type { QizhengSchoolSettings } from '../lib/qizhengSchools'
 import type { StarSettings } from '../lib/starPrefs'
-import type { ZiweiChart } from '../lib/ziwei'
+import { buildHoroscope, type ZiweiChart } from '../lib/ziwei'
+import type { ZiweiSchoolSettings } from '../lib/ziweiSchools'
 import type { ZiweiPattern } from '../lib/ziweiPatterns'
 
 export type AiLang = 'zh' | 'en'
@@ -27,48 +32,97 @@ export function systemPrompt(lang: AiLang): string {
   ].join('\n')
 }
 
-/** The first message for a 八字 chart: the chart in full, its reading, and what to write */
-export function baziPrompt(chart: BaziChart, year = new Date().getFullYear()): string {
+const solarOf = (now: Date) => SolarDay.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate())
+
+/** The 干支 year a moment falls in, as 八字 counts it: from 立春, so early February before it is still last year */
+export function baziYearOf(now: Date): number {
+  return solarOf(now).getSixtyCycleDay().getSixtyCycleMonth().getSixtyCycleYear().getYear()
+}
+
+/** The lunar year a moment falls in, as 紫微 counts it: from 正月初一 */
+export function lunarYearOf(now: Date): number {
+  return solarOf(now).getLunarDay().getLunarMonth().getLunarYear().getYear()
+}
+
+/** What to say when asked about a year (or day) the data does not cover */
+const onlyThis = (what: string) => `上面只给了${what}的数据；如果问到别的年份或日子，直接说明这里没有那段时间的数据，请在页面上换到那个时间再问，不要自己推算。`
+
+/** The first message for a 八字 chart: the chart in full, its reading, the 岁运 of the year now
+ *  (its 大运, 流年 and twelve 流月, with all they 刑冲合会), and what to write */
+export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_SCHOOLS, now = new Date()): string {
+  const year = baziYearOf(now)
   return [
     '这是一张八字命盘：',
     '',
     baziText(chart, baziReading(chart, year)),
     '',
+    `这是程序算好的 ${year} 年岁运（流年从立春算起）：`,
+    '',
+    fortuneText(chart, { year }, schools),
+    '',
     `请解读这张盘：先总论日主强弱、格局和喜用神的取法（说明理由），再分性格、事业、财运、感情、健康几方面；` +
-      `最后看当前大运和 ${year} 年流年（${year} 年的干支对日主是什么十神、和原局有什么刑冲合害），给出这几年的建议。`,
+      `最后照上面「岁运」一段看当前大运和 ${year} 年流年：流年干支对日主的十神、和原局的刑冲合会都以给出的为准，照抄引用，不要自己再排；` +
+      `再从十二流月里挑出值得把握和需要留意的月份，给出这几年的建议。`,
+    onlyThis(` ${year} 年（立春到下一个立春）`),
   ].join('\n')
 }
 
-/** The first message for a 紫微 chart */
-export function ziweiPrompt(chart: ZiweiChart, patterns: ZiweiPattern[], year = new Date().getFullYear()): string {
+/** The first message for a 紫微 chart: the chart, its 格局, and the 运限 of the lunar year now (its 大限 and 流年) */
+export function ziweiPrompt(
+  chart: ZiweiChart,
+  patterns: ZiweiPattern[],
+  input: BaziInput,
+  schools: ZiweiSchoolSettings,
+  now = new Date(),
+): string {
+  const year = lunarYearOf(now)
+  // A year's 运限 read from the middle of its lunar year, past 正月 and 立春 alike (as the skill does)
+  const layers = buildHoroscope(input, schools, { year, month: 6, day: 1, hour: 0 })
   return [
     '这是一张紫微斗数命盘：',
     '',
     ziweiText(chart, patterns),
     '',
+    `这是程序算好的农历 ${year} 年运限（流年从正月初一算起）：`,
+    '',
+    ziweiHoroscopeText(chart, { decadal: layers.decadal, yearly: layers.yearly }, year),
+    '',
     `请解读这张盘：先看命宫、身宫和三方四正的主星组合，说性格和格局（盘里列出的格局要逐个说成不成、强不强）；` +
-      `再看财帛、官禄、夫妻、迁移、疾厄几宫；生年四化和宫干飞化里值得注意的说一说；最后看现在所在的大限和 ${year} 年，给出建议。`,
+      `再看财帛、官禄、夫妻、迁移、疾厄几宫；生年四化和宫干飞化里值得注意的说一说；` +
+      `最后照上面「运限」一段看现在所在的大限和 ${year} 年流年：大限、流年命宫落在本命哪一宫、各自的四化落在哪里、流耀，都以给出的为准，不要自己再推，给出建议。`,
+    onlyThis(`农历 ${year} 年`),
   ].join('\n')
 }
 
-/** The first message for a day: its 黄历, and the reader's 八字 when one is chosen */
+/** The first message for a day: its 黄历, and the reader's 八字 when one is chosen, with the day's
+ *  岁运 against it (大运, 流年, 流月, 流日 and all they 刑冲合会) */
 export function dayPrompt(
   year: number,
   month: number,
   day: number,
-  chart?: { name: string; bazi: BaziChart; notes: string[] },
+  chart?: { name: string; bazi: BaziChart; schools?: SchoolSettings; notes: string[] },
   /** The day by the Western reckoning (程序算的): signs, retrogrades, aspects */
   western: string[] = [],
 ): string {
   const lines = [`这是 ${year}年${month}月${day}日 的黄历：`, '', almanacText(year, month, day)]
   if (western.length) lines.push('', '这一天的西方星象（程序算的）：', ...western.map((w) => `- ${w}`))
   if (chart) {
-    lines.push('', `这是「${chart.name}」的八字：`, '', baziText(chart.bazi))
-    if (chart.notes.length) lines.push('', '这一天和这张盘的关系（程序算的）：', ...chart.notes.map((n) => `- ${n}`))
     lines.push(
       '',
-      '请结合当天的干支、宜忌、值神、星宿，和这张八字（当天日柱、流月流年对日主是什么十神，有什么刑冲合害），' +
-        '说说这一天对他来说整体怎么样、适合做什么、要留意什么，最后给两三条具体的建议。不用重复列出整份黄历。',
+      `这是「${chart.name}」的八字：`,
+      '',
+      baziText(chart.bazi),
+      '',
+      '这一天对这张八字的岁运（程序算的）：',
+      '',
+      fortuneText(chart.bazi, { year, month, day }, chart.schools ?? DEFAULT_SCHOOLS),
+    )
+    if (chart.notes.length) lines.push('', '这一天和这张盘的其他关系（程序算的）：', ...chart.notes.map((n) => `- ${n}`))
+    lines.push(
+      '',
+      '请结合当天的干支、宜忌、值神、星宿，和这张八字：大运、流年、流月、流日对日主是什么十神，和原局有什么刑冲合会，' +
+        '都照上面「岁运」一段引用，不要自己再排；' +
+        `说说这一天对「${chart.name}」来说整体怎么样、适合做什么、要留意什么，最后给两三条具体的建议。不用重复列出整份黄历。`,
     )
   } else {
     lines.push(
