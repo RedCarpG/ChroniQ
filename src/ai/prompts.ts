@@ -64,7 +64,7 @@ export function lunarYearOf(now: Date): number {
 }
 
 /** What to say when asked about a year (or day) the data does not cover */
-const onlyThis = (what: string) => `上面只给了${what}的数据；如果问到别的年份或日子，直接说明这里没有那段时间的数据，请在页面上换到那个时间再问，不要自己推算。`
+const onlyThis = (what: string) => `上面只给了${what}的数据；如果问到别的年份或日子，直接说明这里没有那段时间的数据，请在页面上换到那个时间再问，不要自己推算，也不要写出那段时间的干支。`
 
 /**
  * The request for a focused reading: the question (or the 方面 and time chosen) first, then how to
