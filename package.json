@@ -18,7 +18,8 @@
     "build:core": "vite build --config core/vite.config.ts && tsc -p core/tsconfig.json && node core/fix-dts.mjs",
     "pack:core": "npm run build:core && npm pack ./core --pack-destination core",
     "check:core": "tsc -p core/consumer/tsconfig.json",
-    "build:skill": "node core/skill/build.mjs"
+    "build:skill": "node core/skill/build.mjs",
+    "ai-eval": "vite-node scripts/ai-eval.ts --"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
