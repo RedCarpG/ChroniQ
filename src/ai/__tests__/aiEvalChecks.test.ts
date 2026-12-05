@@ -20,7 +20,8 @@ import {
   yongshenOf,
 } from '../../../scripts/ai-eval-checks'
 
-const input = firstMessage(WEB_CASES.find((c) => c.id === 'web-bazi-next-year')!)
+// Asked about 明年 with the time set back to 本命: the input has 2026 only
+const input = firstMessage(WEB_CASES.find((c) => c.id === 'web-bazi-natal-next-year')!)
 const ziweiInput = firstMessage(WEB_CASES.find((c) => c.id === 'web-ziwei-career')!)
 
 const GOOD = `## 结论

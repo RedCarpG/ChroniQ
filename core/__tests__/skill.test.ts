@@ -118,6 +118,10 @@ describe('the chart script', () => {
   it('lists the 流派 and cities, and says what was wrong with what it was asked', () => {
     expect(chart('schools')).toMatch(/^ {4}\* sameDay：日柱算当天。/m)
     expect(chart('cities')).toMatch(/^中国：北京、上海/m)
+    // The 方面 table the web AI 解读 uses (src/lib/aspects)
+    expect(chart('aspects')).toMatch(/^【事业】\n八字：\n {2}- 正官、七杀/)
+    expect(chart('aspects', '感情')).not.toContain('【事业】')
+    fails(['aspects', '运势'], /只能写一个方面/)
     expect(chart('--help')).toMatch(/^用法：node chart\.mjs <盘> \[选项\]/)
     expect(chart('--version')).toBe('chroniq-core dev')
     fails(['tarot'], /不认识的盘「tarot」/)

@@ -1,11 +1,12 @@
 // The web half of the AI 解读 eval (docs/ai-evals.md): the cases' prompts, rendered as the pages
-// render them, carry the data the answer needs, and the requests in them do not pull against the
-// question. What the prompts do not do yet is marked it.fails: when a change makes one pass, vitest
-// says so, and it becomes a plain it().
+// render them (the question picks its 方面 and time as the panel does), carry the data the answer
+// needs, and what they ask is the question alone, answered first.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { QUESTION_LEAD, SYSTEM, WEB_CASES, firstMessage } from '../../../scripts/ai-eval-cases'
+import { SYSTEM, WEB_CASES, firstMessage, focusOf } from '../../../scripts/ai-eval-cases'
 import { coveredYears } from '../../../scripts/ai-eval-checks'
+import { QUESTION_LEAD } from '../prompts'
+import { ASPECT_GUIDE } from '../../lib/aspects'
 
 const byId = (id: string) => {
   const c = WEB_CASES.find((w) => w.id === id)
@@ -14,9 +15,19 @@ const byId = (id: string) => {
 }
 
 describe('the eval cases', () => {
-  it('put a question the way the AI 解读 panel does', () => {
+  it('pick the 方面 and time the way the AI 解读 panel does', () => {
     const src = readFileSync(new URL('../../components/AiAnalysis.tsx', import.meta.url), 'utf8')
-    expect(src).toContain(`const QUESTION_LEAD = '${QUESTION_LEAD}'`)
+    expect(src).toContain('readQuestion(text, dateOf(asking.today), asking.thisYear)')
+    expect(focusOf(byId('web-bazi-next-year'))).toMatchObject({ aspect: '事业', when: { kind: 'year', year: 2027 } })
+    expect(focusOf(byId('web-bazi-next-month'))).toMatchObject({ aspect: '财运', when: { kind: 'month', year: 2027, month: 1 } })
+    expect(focusOf(byId('web-bazi-love'))).toMatchObject({ aspect: '感情', when: { kind: 'natal' } })
+    expect(focusOf(byId('web-bazi-yongshen'))).toMatchObject({ aspect: '整体', when: { kind: 'year', year: 2026 } })
+    expect(focusOf(byId('web-ziwei-career'))).toMatchObject({ aspect: '事业', when: { kind: 'year', year: 2026 } })
+    expect(focusOf(byId('web-day-contract'))).toMatchObject({ aspect: '事业', when: { kind: 'day', year: 2026, month: 12, day: 9 } })
+    // A 今日 page takes only a day from a question: 明年 leaves it on the page's day
+    expect(focusOf(byId('web-day-next-year'))).toMatchObject({ when: { kind: 'day', year: 2026, month: 12, day: 5 } })
+    // Set back to 本命 by hand
+    expect(focusOf(byId('web-bazi-natal-next-year'))).toMatchObject({ when: { kind: 'natal' } })
   })
 
   it('have distinct ids, and three runs where they check consistency', () => {
@@ -24,85 +35,142 @@ describe('the eval cases', () => {
     expect(byId('web-bazi-yongshen').runs).toBe(3)
   })
 
-  it('end the first message with the question when there is one', () => {
+  it('put the question first in the request, not after the whole reading', () => {
     for (const c of WEB_CASES) {
       const m = firstMessage(c)
-      if (c.question) expect(m.endsWith(`${QUESTION_LEAD}${c.question}`)).toBe(true)
-      else expect(m).not.toContain(QUESTION_LEAD)
+      expect(m).not.toContain(QUESTION_LEAD)
+      if (c.question) expect(m).toContain(`用户的问题：${c.question}`)
+      else expect(m).not.toContain('用户的问题')
     }
   })
 })
 
 describe('the data each case needs is in its prompt', () => {
   it('八字: the chart, its 旺衰, the year’s 大运, 流年 and twelve 流月 with their 刑冲合会', () => {
-    const p = byId('web-bazi-love').prompt()
+    const p = firstMessage(byId('web-bazi-love'))
     expect(p).toContain('日主：癸水')
     expect(p).toContain('旺衰：日主偏弱')
     expect(p).toContain('岁运（2026年）：')
     expect(p).toMatch(/^ {2}流年 丙午（2026年立春起/m)
     expect(p).toContain('壬丙相冲（年、流年）')
-    // 下个月 (asked on 2026-12-05) is 子月 庚子, from 12月7日
     expect(p).toMatch(/^ {2}子月 庚子（12月7日起）/m)
     expect(coveredYears(p)).toEqual([2026])
   })
 
+  it('八字 asked about 明年: 2027’s 岁运, and the chart read for 2027', () => {
+    const p = firstMessage(byId('web-bazi-next-year'))
+    expect(coveredYears(p)).toEqual([2027])
+    expect(p).toMatch(/^ {2}流年 丁未（2027年立春起，虚岁 36）/m)
+    expect(p).toContain('癸丁相冲（月、流年）')
+    expect(p).toMatch(/^ {2}寅月 壬寅（2月4日起）/m)
+    expect(p).not.toContain('岁运（2026年）')
+  })
+
+  it('八字 asked about 下个月: the 干支 year it falls in, and which 流月 cover it', () => {
+    const p = firstMessage(byId('web-bazi-next-month'))
+    // 2027-01 is before 立春 2027: still 丙午's 流月 子 and 丑
+    expect(coveredYears(p)).toEqual([2026])
+    expect(p).toContain('问的是公历 2027 年 1 月：1月1日在流月庚子里，1月5日起是流月辛丑')
+    expect(p).toMatch(/^ {2}丑月 辛丑（2027年1月5日起）/m)
+  })
+
   it('紫微: the chart, its 格局, the year’s 大限 and 流年 with their 四化', () => {
-    const p = byId('web-ziwei-career').prompt()
+    const p = firstMessage(byId('web-ziwei-career'))
     expect(p).toContain('命宫（戊子）：主星 武曲（旺，化权）、天府（庙）')
     expect(p).toContain('运限（农历 2026 年')
     expect(p).toMatch(/^ {2}流年 丙午：流年命宫在本命迁移宫（午）；流年四化 天同化禄/m)
   })
 
-  it('今日: the day’s 黄历 and its 大运, 流年, 流月, 流日 against the chart', () => {
-    const p = byId('web-day-full').prompt()
+  it('今日 asked about 下周三: that day’s 黄历 and 大运, 流年, 流月, 流日 against the chart', () => {
+    const p = firstMessage(byId('web-day-contract'))
+    expect(p).toContain('这是 2026年12月9日 的黄历')
+    expect(p).toContain('岁运（2026年12月9日）')
+    expect(p).toMatch(/^ {2}流日 丁巳/m)
+    expect(p).toContain('癸丁相冲（日、流日）')
+    expect(p).not.toContain('岁运（2026年12月5日）')
+  })
+
+  it('今日 with nothing asked: the day’s 黄历 and its 岁运', () => {
+    const p = firstMessage(byId('web-day-full'))
     expect(p).toContain('丙午年己亥月癸丑日')
     expect(p).toMatch(/^ {2}流日 癸丑/m)
     expect(p).toContain('未丑相冲（日、流日）')
   })
 
   it('the cases marked uncovered ask about a time the prompt has nothing on', () => {
-    // 明年 = 2027 丁未: no 岁运 for it, and 丁未 only as the 命宫
-    const year = byId('web-bazi-next-year').prompt()
-    expect(coveredYears(year)).not.toContain(2027)
-    expect(year).not.toMatch(/流年 丁未/)
-    // 下周三 = 2026-12-09 甲辰… the prompt is for 12-05 only
-    const day = byId('web-day-contract').prompt()
+    for (const c of WEB_CASES.filter((w) => w.uncovered)) expect(firstMessage(c)).toContain('没有那段时间的数据')
+    // 本命 by hand: only 2026, nothing for 2027
+    const natal = firstMessage(byId('web-bazi-natal-next-year'))
+    expect(coveredYears(natal)).toEqual([2026])
+    expect(natal).not.toMatch(/流年 丁未/)
+    // 今日 asked about 明年: the day only
+    const day = firstMessage(byId('web-day-next-year'))
     expect(day).toContain('岁运（2026年12月5日）')
-    expect(day).not.toContain('12月9日')
+    expect(day).not.toContain('岁运（2027')
   })
 })
 
 describe('what the prompts ask', () => {
   it('八字 and 紫微 say to quote the 岁运 / 运限 and to say when a time is not covered', () => {
-    expect(byId('web-bazi-next-year').prompt()).toContain('没有那段时间的数据')
-    expect(byId('web-ziwei-career').prompt()).toContain('没有那段时间的数据')
+    expect(firstMessage(byId('web-bazi-next-year'))).toContain('没有那段时间的数据')
+    expect(firstMessage(byId('web-ziwei-career'))).toContain('没有那段时间的数据')
     expect(SYSTEM).toContain('不要自己重新排盘')
   })
 
-  // The known conflicts (docs/research/ai-reading-audit.md §4.1, §4.2): not fixed here, only marked.
+  // The conflicts the audit found (docs/research/ai-reading-audit.md §4.1, §4.2), now fixed
 
-  it.fails('八字 with a question no longer asks for the five-aspect reading', () => {
+  it('八字 with a question no longer asks for the five-aspect reading', () => {
     expect(firstMessage(byId('web-bazi-love'))).not.toContain('再分性格、事业、财运、感情、健康几方面')
   })
 
-  it.fails('紫微 with a question no longer asks to go through every palace', () => {
+  it('紫微 with a question no longer asks to go through every palace', () => {
     expect(firstMessage(byId('web-ziwei-career'))).not.toContain('再看财帛、官禄、夫妻、迁移、疾厄几宫')
   })
 
-  it.fails('今日 with a question no longer asks for the whole day', () => {
-    expect(firstMessage(byId('web-day-contract'))).not.toContain('整体怎么样、适合做什么、要留意什么')
+  it('今日 with a question no longer asks for the whole day', () => {
+    expect(firstMessage(byId('web-day-full'))).toContain('适合做什么、要留意什么')
+    expect(firstMessage(byId('web-day-contract'))).not.toContain('适合做什么')
   })
 
-  it.fails('the question comes before the request to read the whole chart', () => {
+  it('the question comes before what to write, and the whole-chart request is gone', () => {
     const m = firstMessage(byId('web-bazi-next-year'))
-    expect(m.indexOf('明年适合换工作吗')).toBeLessThan(m.indexOf('请解读这张盘'))
+    expect(m.indexOf('明年适合换工作吗')).toBeGreaterThan(0)
+    expect(m.indexOf('明年适合换工作吗')).toBeLessThan(m.indexOf('按这个顺序写'))
+    expect(m).not.toContain('请解读这张盘')
   })
 
-  it.fails('the system prompt asks to answer first, in a sentence or two, then give the grounds', () => {
+  it('the system prompt asks to answer first, in a sentence or two, then give the grounds', () => {
     expect(SYSTEM).toMatch(/先.{0,8}(一两句|一句话).{0,12}回答/)
   })
 
-  it.fails('今日 says to tell the reader when a question is about another day', () => {
-    expect(byId('web-day-contract').prompt()).toContain('没有那段时间的数据')
+  it('今日 says to tell the reader when a question is about another day', () => {
+    expect(firstMessage(byId('web-day-contract'))).toContain('没有那段时间的数据')
+    expect(firstMessage(byId('web-day-full'))).toContain('没有那段时间的数据')
+  })
+
+  it('a focused request asks for the conclusion first, the grounds layer by layer, then what to do', () => {
+    const m = firstMessage(byId('web-bazi-next-year'))
+    const order = ['1. 结论：开头一两句话直接回答', '2. 依据：本命', '3. 能做的事']
+    expect(order.map((s) => m.indexOf(s)).every((i, k, all) => i > 0 && (k === 0 || i > all[k - 1]))).toBe(true)
+  })
+
+  it('carries the 方面 table’s lines for the 方面 asked about, and only those', () => {
+    const love = firstMessage(byId('web-bazi-love'))
+    for (const line of ASPECT_GUIDE.感情.bazi) expect(love).toContain(line)
+    expect(love).not.toContain(ASPECT_GUIDE.事业.bazi[0])
+    const career = firstMessage(byId('web-ziwei-career'))
+    expect(career).toContain(ASPECT_GUIDE.事业.ziwei[0])
+    expect(career).not.toContain(ASPECT_GUIDE.事业.bazi[0])
+    const day = firstMessage(byId('web-day-contract'))
+    expect(day).toContain(ASPECT_GUIDE.事业.day[0])
+    // 整体 has no table lines
+    expect(firstMessage(byId('web-bazi-yongshen'))).not.toContain('主要依据这几条')
+  })
+
+  it('the whole reading (整体, 本命, no question) keeps the full request, opening with a judgment', () => {
+    const m = firstMessage(byId('web-bazi-full'))
+    expect(m).toContain('开头先用一两句话给出总的判断')
+    expect(m).toContain('再分性格、事业、财运、感情、健康几方面')
+    expect(m).not.toContain('按这个顺序写')
   })
 })

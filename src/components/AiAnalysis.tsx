@@ -2,8 +2,12 @@
 // AI of the reader's choosing and shows its reading as it is written, with follow-up questions. The
 // reader brings their own key (Claude, or an OpenAI-compatible service), kept in this browser; or,
 // without one, copies the whole prompt to paste into a chat they already pay for (claude.ai …).
+// On the 八字, 紫微 and 今日 pages it can be asked about one 方面 and one time (or one day), chosen
+// above the question or read off it; the page then hands over the data of that time.
 import { useEffect, useRef, useState } from 'react'
-import { promptForPasting, systemPrompt } from '../ai/prompts'
+import { promptForPasting, QUESTION_LEAD, systemPrompt, type AskFocus } from '../ai/prompts'
+import { NATAL, readQuestion, sameWhen, type AiFocus, type AiWhen } from '../ai/focus'
+import { ASPECTS, type Aspect } from '../lib/aspects'
 import { aiLabel, aiReady, CLAUDE_MODELS, loadAi, saveAi, type AiSettings } from '../ai/settings'
 import { AiError, streamAnswer, type AiTurn } from '../ai/stream'
 import { forgetChat, loadChat, saveChat } from '../ai/history'
@@ -12,17 +16,32 @@ import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
 
-/** How a question asked with the first message is put to the AI (in Chinese, as the rest of the prompt) */
-const QUESTION_LEAD = '请结合上面的内容，重点回答这个问题，不必面面俱到：'
+/** A page that can be asked about a 方面 and a time */
+export interface AiAsk {
+  /** 'chart': 本命, a year, a month or a day (八字, 紫微); 'day': one day (今日) */
+  times: 'chart' | 'day'
+  /** Today, or on 今日 the day the page shows: where relative times count from, and the day's default */
+  today: { year: number; month: number; day: number }
+  /** The year 今年 means on the page (八字 from 立春, 紫微 from 正月初一) */
+  thisYear: number
+  /** The first message for a focus; on 'day' pages the focus's time is always a day */
+  build: (focus: AskFocus) => string | null
+}
 
 interface Props {
   /** The section's id (for the page's jump links) */
   id: string
-  /** The first message: the chart or day in full and what to write about it; null while there is none */
+  /** The first message for the whole reading: the chart or day in full and what to write about it;
+   *  null while there is none. Conversations are kept under it */
   prompt: string | null
+  /** On pages that can be asked about a 方面 and a time */
+  ask?: AiAsk
 }
 
-export function AiAnalysis({ id, prompt }: Props) {
+const pad = (n: number) => String(n).padStart(2, '0')
+const dateOf = (d: { year: number; month: number; day: number }) => new Date(d.year, d.month - 1, d.day, 12)
+
+export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const t = useT()
   const { language } = useSettings()
   const lang = language === 'en' ? 'en' : 'zh'
@@ -36,8 +55,19 @@ export function AiAnalysis({ id, prompt }: Props) {
   // A question asked with the first message, instead of the whole reading; left empty, the whole reading
   const [firstQuestion, setFirstQuestion] = useState('')
   const [askedFirst, setAskedFirst] = useState('')
+  // The 方面 and the time asked about (pages with `ask`): the whole reading until chosen
+  const pageDay: AiWhen | null = asking?.times === 'day' ? { kind: 'day', ...asking.today } : null
+  const [aspect, setAspect] = useState<Aspect>('整体')
+  const [when, setWhen] = useState<AiWhen>(pageDay ?? NATAL)
+  const [focusShown, setFocusShown] = useState<AiFocus | null>(null)
+  // What was last read off the question, so a choice made by hand stays until the question says otherwise
+  const lastRead = useRef<{ aspect?: Aspect; when?: AiWhen }>({})
+  const [readNote, setReadNote] = useState('')
   /** The first message: the chart, and the question if one is asked */
-  const firstMessage = (q: string) => (prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt)
+  const firstMessage = (q: string) => {
+    if (asking) return asking.build({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when, question: q.trim() })
+    return prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt
+  }
   const [copied, setCopied] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
@@ -48,12 +78,23 @@ export function AiAnalysis({ id, prompt }: Props) {
     const kept = prompt ? loadChat(lang, prompt) : null
     setTurns(kept?.turns ?? [])
     setAskedFirst(kept?.asked ?? '')
+    setFocusShown(kept?.focus ?? null)
+    if (kept?.focus) {
+      setAspect(kept.focus.aspect)
+      setWhen(kept.focus.when)
+    } else {
+      setAspect('整体')
+      setWhen(pageDay ?? NATAL)
+    }
+    lastRead.current = {}
+    setReadNote('')
     setLive(null)
     setError(null)
     setCut(false)
   }, [prompt, lang])
   /** Keeps the conversation in this browser, under the chart or day it is about */
-  const keep = (next: AiTurn[], asked: string) => prompt && saveChat(lang, prompt, { turns: next, asked })
+  const keep = (next: AiTurn[], asked: string, focus = focusShown) =>
+    prompt && saveChat(lang, prompt, { turns: next, asked, ...(focus ? { focus } : {}) })
   useEffect(() => () => abort.current?.abort(), [])
 
   const errorText = (err: unknown) => {
@@ -73,7 +114,7 @@ export function AiAnalysis({ id, prompt }: Props) {
     return err instanceof Error ? err.message : String(err)
   }
 
-  const ask = async (next: AiTurn[], asked = askedFirst) => {
+  const ask = async (next: AiTurn[], asked = askedFirst, focus = focusShown) => {
     abort.current?.abort()
     const controller = new AbortController()
     abort.current = controller
@@ -88,14 +129,14 @@ export function AiAnalysis({ id, prompt }: Props) {
       const answered: AiTurn[] = [...next, { role: 'assistant', content: result.text || text }]
       setTurns(answered)
       setCut(result.cut)
-      keep(answered, asked)
+      keep(answered, asked, focus)
     } catch (err) {
       if (controller.signal.aborted) {
         // Stopped: keep what was written so far
         if (text) {
           const stopped: AiTurn[] = [...next, { role: 'assistant', content: text }]
           setTurns(stopped)
-          keep(stopped, asked)
+          keep(stopped, asked, focus)
         }
         return
       }
@@ -116,8 +157,13 @@ export function AiAnalysis({ id, prompt }: Props) {
   const start = () => {
     if (!prompt) return
     const asked = firstQuestion.trim()
+    const message = firstMessage(firstQuestion)
+    if (!message) return
+    // The 方面 and time shown over the answer, when not the whole reading
+    const focus = asking && (aspect !== '整体' || (when.kind !== 'natal' && !(pageDay && sameWhen(when, pageDay)))) ? { aspect, when } : null
     setAskedFirst(asked)
-    void ask([{ role: 'user', content: firstMessage(firstQuestion)! }], asked)
+    setFocusShown(focus)
+    void ask([{ role: 'user', content: message }], asked, focus)
   }
   const follow = () => {
     const q = question.trim()
@@ -128,13 +174,40 @@ export function AiAnalysis({ id, prompt }: Props) {
   const copy = async () => {
     if (!prompt) return
     try {
-      await navigator.clipboard.writeText(promptForPasting(system, firstMessage(firstQuestion)!))
+      await navigator.clipboard.writeText(promptForPasting(system, firstMessage(firstQuestion) ?? prompt))
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {
       setError(t('没能复制到剪贴板。'))
     }
   }
+  /** The question as typed: the 方面 and time it names, put into the choices above it */
+  const onQuestion = (text: string) => {
+    setFirstQuestion(text)
+    if (!asking) return
+    const read = readQuestion(text, dateOf(asking.today), asking.thisYear)
+    const notes: string[] = []
+    if (read.aspect && read.aspect !== lastRead.current.aspect) setAspect(read.aspect)
+    if (read.aspect) notes.push(t(read.aspect))
+    // A 'day' page takes only a day from the question
+    const readWhen = read.when && (asking.times === 'chart' || read.when.kind === 'day') ? read.when : undefined
+    if (readWhen && !(lastRead.current.when && sameWhen(readWhen, lastRead.current.when))) setWhen(readWhen)
+    if (readWhen) notes.push(whenLabel(readWhen))
+    lastRead.current = { aspect: read.aspect, when: readWhen }
+    setReadNote(notes.length ? t('按问题选了：{what}', { what: notes.join(' · ') }) : '')
+  }
+  /** A time as the panel shows it */
+  const whenLabel = (w: AiWhen) =>
+    w.kind === 'natal'
+      ? t('本命')
+      : w.kind === 'year'
+        ? asking && w.year === asking.thisYear
+          ? t('今年')
+          : t('{year} 年', { year: w.year })
+        : w.kind === 'month'
+          ? t('{year} 年 {month} 月', { year: w.year, month: w.month })
+          : t('{year} 年 {month} 月 {day} 日', { year: w.year, month: w.month, day: w.day })
+
   const save = (next: AiSettings) => {
     setSettings(next)
     saveAi(next)
@@ -175,7 +248,14 @@ export function AiAnalysis({ id, prompt }: Props) {
         </p>
       )}
 
-      {/* The question asked with the chart, shown as the others are */}
+      {/* The 方面 and time it was asked about, and the question asked with the chart, shown as the others are */}
+      {focusShown && (shown.length > 0 || busy) && (
+        <p className="muted ai-focus-shown">
+          {[focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : '']
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       {askedFirst && (shown.length > 0 || busy) && <p className="ai-question">{askedFirst}</p>}
       {shown.map((turn, i) =>
         turn.role === 'assistant' ? (
@@ -194,15 +274,31 @@ export function AiAnalysis({ id, prompt }: Props) {
         </p>
       )}
 
-      {/* Before the first answer: a question of one's own, or nothing for the whole reading */}
+      {/* Before the first answer: the 方面 and time, and a question of one's own (or nothing for the whole reading) */}
+      {shown.length === 0 && !busy && prompt && asking && (
+        <FocusPicker
+          times={asking.times}
+          today={asking.today}
+          thisYear={asking.thisYear}
+          aspect={aspect}
+          when={when}
+          onAspect={setAspect}
+          onWhen={setWhen}
+          note={readNote}
+        />
+      )}
       {shown.length === 0 && !busy && prompt && (
         <textarea
           className="ai-first-question"
           rows={2}
           value={firstQuestion}
-          placeholder={t('想问什么？比如「今天适合谈合作吗？」留空就生成完整解读')}
+          placeholder={
+            asking?.times === 'chart'
+              ? t('想问什么？比如「明年适合换工作吗？」留空就按上面选的写')
+              : t('想问什么？比如「今天适合谈合作吗？」留空就生成完整解读')
+          }
           aria-label={t('想问的问题')}
-          onChange={(e) => setFirstQuestion(e.target.value)}
+          onChange={(e) => onQuestion(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ready) {
               e.preventDefault()
@@ -233,6 +329,7 @@ export function AiAnalysis({ id, prompt }: Props) {
               if (prompt) forgetChat(lang, prompt)
               setTurns([])
               setAskedFirst('')
+              setFocusShown(null)
               setCut(false)
             }}
           >
@@ -288,6 +385,106 @@ export function AiAnalysis({ id, prompt }: Props) {
         )}
       </p>
     </section>
+  )
+}
+
+/** The 方面 and the time to ask about: 整体 and 本命 (or the page's day) unless chosen */
+function FocusPicker({
+  times,
+  today,
+  thisYear,
+  aspect,
+  when,
+  onAspect,
+  onWhen,
+  note,
+}: {
+  times: AiAsk['times']
+  today: AiAsk['today']
+  thisYear: number
+  aspect: Aspect
+  when: AiWhen
+  onAspect: (a: Aspect) => void
+  onWhen: (w: AiWhen) => void
+  note: string
+}) {
+  const t = useT()
+  type Kind = 'natal' | 'this' | 'year' | 'month' | 'day'
+  const kind: Kind = when.kind === 'year' && when.year === thisYear ? 'this' : when.kind
+  const next = new Date(today.year, today.month, 1)
+  const pick = (k: Kind) =>
+    onWhen(
+      k === 'natal'
+        ? NATAL
+        : k === 'this'
+          ? { kind: 'year', year: thisYear }
+          : k === 'year'
+            ? { kind: 'year', year: thisYear + 1 }
+            : k === 'month'
+              ? { kind: 'month', year: next.getFullYear(), month: next.getMonth() + 1 }
+              : { kind: 'day', ...today },
+    )
+  const dayValue = when.kind === 'day' ? `${when.year}-${pad(when.month)}-${pad(when.day)}` : ''
+  const setDay = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
+    if (m) onWhen({ kind: 'day', year: +m[1], month: +m[2], day: +m[3] })
+  }
+  return (
+    <div className="ai-focus">
+      <div className="ai-focus-row">
+        <span className="ai-focus-label">{t('方面')}</span>
+        <div className="seg small ai-aspects" role="group" aria-label={t('方面')}>
+          {ASPECTS.map((a) => (
+            <button key={a} type="button" className={aspect === a ? 'on' : undefined} aria-pressed={aspect === a} onClick={() => onAspect(a)}>
+              {t(a)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ai-focus-row">
+        <span className="ai-focus-label">{times === 'day' ? t('日子') : t('时间')}</span>
+        {times === 'chart' && (
+          <select value={kind} aria-label={t('时间')} onChange={(e) => pick(e.target.value as Kind)}>
+            <option value="natal">{t('本命（不限时间）')}</option>
+            <option value="this">{t('今年')}</option>
+            <option value="year">{t('某一年')}</option>
+            <option value="month">{t('某个月')}</option>
+            <option value="day">{t('某一天')}</option>
+          </select>
+        )}
+        {kind === 'year' && when.kind === 'year' && (
+          <input
+            type="number"
+            min={1900}
+            max={2100}
+            value={when.year}
+            aria-label={t('年份')}
+            onChange={(e) => {
+              const y = Number(e.target.value)
+              if (Number.isInteger(y) && y >= 1900 && y <= 2100) onWhen({ kind: 'year', year: y })
+            }}
+          />
+        )}
+        {when.kind === 'month' && (
+          <input
+            type="month"
+            value={`${when.year}-${pad(when.month)}`}
+            aria-label={t('月份')}
+            onChange={(e) => {
+              const m = /^(\d{4})-(\d{2})$/.exec(e.target.value)
+              if (m) onWhen({ kind: 'month', year: +m[1], month: +m[2] })
+            }}
+          />
+        )}
+        {when.kind === 'day' && <input type="date" value={dayValue} aria-label={t('日期')} onChange={(e) => setDay(e.target.value)} />}
+        {times === 'day' && when.kind === 'day' && (when.year !== today.year || when.month !== today.month || when.day !== today.day) && (
+          <button type="button" className="ghost" onClick={() => onWhen({ kind: 'day', ...today })}>
+            {t('回到这一天')}
+          </button>
+        )}
+      </div>
+      {note && <p className="muted ai-focus-note">{note}</p>}
+    </div>
   )
 }
 

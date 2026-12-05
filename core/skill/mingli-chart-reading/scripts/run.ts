@@ -4,6 +4,9 @@
 // over the network.
 import {
   almanacText,
+  ASPECTS,
+  aspectTableText,
+  type ReadingAspect,
   baziReading,
   baziText,
   birthNotes,
@@ -69,6 +72,8 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
   qizheng   七政四余：七政四余各在哪一宿、哪一次、哪一宫，十二宫，四象
   almanac   某一天的黄历（--on）；同时给出生信息，再加这一天对这张八字的岁运
   sky       一段时间的天象（--on 起 --days 天，--place 观测地）
+  aspects   按方面看什么：事业、财运、感情、健康、学业各看哪些十神、宫位、星曜和宜忌（和网页 AI 解读同一张表）；
+            可只列一项，如 aspects 感情
   schools   列出所有流派选项（--school 用的键和值）
   cities    列出 --place 可以直接写的城市
 
@@ -516,7 +521,7 @@ function sky(args: Args, now: Date): string {
 
 // ---- Main ----
 
-const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'schools', 'cities']
+const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'aspects', 'schools', 'cities']
 
 /** What the script prints for these arguments; a UsageError for a mistake in them */
 export function run(argv: string[], now = new Date()): string {
@@ -525,6 +530,12 @@ export function run(argv: string[], now = new Date()): string {
   if (args.help || !args._.length) return USAGE
   const kind = args._[0]
   if (!KINDS.includes(kind)) throw new UsageError(`不认识的盘「${kind}」，可选：${KINDS.join('、')}`)
+  if (kind === 'aspects') {
+    const only = args._[1]
+    if (args._.length > 2 || (only && !ASPECTS.includes(only as ReadingAspect)))
+      throw new UsageError(`aspects 后面只能写一个方面：${ASPECTS.filter((a) => a !== '整体').join('、')}`)
+    return aspectTableText(only as ReadingAspect | undefined)
+  }
   if (args._.length > 1) throw new UsageError(`多出来的参数：${args._.slice(1).join(' ')}（选项都要用 --名字）`)
   const schools = parseSchools(args.school)
   switch (kind) {

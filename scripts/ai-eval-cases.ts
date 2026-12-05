@@ -1,20 +1,20 @@
 // The web AI 解读 cases (docs/ai-evals.md): made-up births × the pages that have the panel × a
 // question or none, rendered with the same functions the pages use, on a fixed day so the prompts
-// do not move. A question is put the way AiAnalysis puts it (QUESTION_LEAD, checked against the
-// component in src/ai/__tests__/aiEvalPrompts.test.ts).
+// do not move. A question picks its 方面 and time the way the AI 解读 panel does (readQuestion in
+// src/ai/focus.ts, then the page's builder), unless a case sets them by hand.
 
-import { dayPrompt, baziPrompt, systemPrompt, ziweiPrompt } from '../src/ai/prompts'
+import { dayPrompt, baziPrompt, baziYearOf, lunarYearOf, systemPrompt, ziweiPrompt, type AskFocus } from '../src/ai/prompts'
+import { NATAL, readQuestion, type AiWhen } from '../src/ai/focus'
+import type { Aspect } from '../src/lib/aspects'
 import { buildBazi, type BaziInput } from '../src/lib/bazi'
 import { buildZiwei } from '../src/lib/ziwei'
 import { DEFAULT_ZIWEI_SCHOOLS } from '../src/lib/ziweiSchools'
 import { findPatterns } from '../src/lib/ziweiPatterns'
 import type { CaseMeta } from './ai-eval-checks'
 
-/** As src/components/AiAnalysis.tsx puts a question asked with the first message */
-export const QUESTION_LEAD = '请结合上面的内容，重点回答这个问题，不必面面俱到：'
-
 /** The day every case is asked on: 2026-12-05, a Saturday (丙午年己亥月癸丑日) */
 export const NOW = new Date(2026, 11, 5, 12)
+const TODAY = { year: 2026, month: 12, day: 5 }
 
 /** Made-up births (no real person) */
 export const BIRTHS = {
@@ -24,89 +24,128 @@ export const BIRTHS = {
   B: { year: 1990, month: 5, day: 17, hour: 10, minute: 30, gender: 1 } satisfies BaziInput,
 }
 
+type Page = '八字' | '紫微' | '今日'
+
 export interface WebCase extends CaseMeta {
   id: string
-  page: '八字' | '紫微' | '今日'
+  page: Page
   /** What it is for, in a line */
   about: string
   /** How many times to run it (3 for the consistency cases) */
   runs: number
-  /** The first message without the question */
+  /** The page's first message for a focus (its builder, as the page hands it to the panel) */
+  build: (focus: AskFocus) => string
+  /** A 方面 or time set by hand in the panel, over what the question picks */
+  set?: { aspect?: Aspect; when?: AiWhen }
+  /** The first message for the whole reading, with nothing chosen */
   prompt: () => string
 }
 
-const bazi = (b: BaziInput) => () => baziPrompt(buildBazi(b), undefined, NOW)
-const ziwei = (b: BaziInput) => () => {
+const bazi = (b: BaziInput) => (f: AskFocus) => baziPrompt(buildBazi(b), undefined, NOW, f)
+const ziwei = (b: BaziInput) => (f: AskFocus) => {
   const chart = buildZiwei(b, DEFAULT_ZIWEI_SCHOOLS)
-  return ziweiPrompt(chart, findPatterns(chart), b, DEFAULT_ZIWEI_SCHOOLS, NOW)
+  return ziweiPrompt(chart, findPatterns(chart), b, DEFAULT_ZIWEI_SCHOOLS, NOW, f)
 }
-const today = (b: BaziInput, name: string) => () =>
-  dayPrompt(NOW.getFullYear(), NOW.getMonth() + 1, NOW.getDate(), { name, bazi: buildBazi(b), notes: [] })
+const today = (b: BaziInput, name: string) => (f: AskFocus) => {
+  const w = f.when.kind === 'day' ? f.when : { kind: 'day' as const, ...TODAY }
+  return dayPrompt(w.year, w.month, w.day, { name, bazi: buildBazi(b), notes: [] }, [], f)
+}
+
+const THIS_YEAR: Record<Page, number> = { 八字: baziYearOf(NOW), 紫微: lunarYearOf(NOW), 今日: NOW.getFullYear() }
+
+/** The 方面 and time the panel would pick for a case: from its question, as the panel reads it (a
+ *  今日 page takes only a day), then whatever the case sets by hand */
+export function focusOf(c: Pick<WebCase, 'page' | 'question' | 'set'>): AskFocus {
+  const read = c.question ? readQuestion(c.question, NOW, THIS_YEAR[c.page]) : {}
+  const start: AiWhen = c.page === '今日' ? { kind: 'day', ...TODAY } : NATAL
+  const when = read.when && (c.page !== '今日' || read.when.kind === 'day') ? read.when : start
+  return { aspect: c.set?.aspect ?? read.aspect ?? '整体', when: c.set?.when ?? when, question: c.question }
+}
+
+const make = (c: Omit<WebCase, 'prompt'>): WebCase => ({ ...c, prompt: () => c.build({ aspect: '整体', when: c.page === '今日' ? { kind: 'day', ...TODAY } : NATAL }) })
 
 export const WEB_CASES: WebCase[] = [
-  { id: 'web-bazi-full', page: '八字', about: '不提问，生成完整解读（现状的参照）', runs: 1, prompt: bazi(BIRTHS.A) },
-  {
+  make({ id: 'web-bazi-full', page: '八字', about: '不提问，生成完整解读（现状的参照）', runs: 1, build: bazi(BIRTHS.A) }),
+  make({
     id: 'web-bazi-love',
     page: '八字',
     about: '只问一个方面：感情',
     runs: 1,
     question: '我最近的感情运怎么样？',
     aspect: '感情',
-    prompt: bazi(BIRTHS.A),
-  },
-  {
+    build: bazi(BIRTHS.A),
+  }),
+  make({
     id: 'web-bazi-next-month',
     page: '八字',
-    about: '问数据里有的一段时间：下个月（子月）',
+    about: '问一个月：下个月（2027 年 1 月，子月、丑月）',
     runs: 1,
     question: '下个月财运怎么样？',
     aspect: '财运',
-    prompt: bazi(BIRTHS.A),
-  },
-  {
+    build: bazi(BIRTHS.A),
+  }),
+  make({
     id: 'web-bazi-next-year',
     page: '八字',
-    about: '问数据里没有的年份：明年（2027）',
+    about: '问明年：按问题选到 2027 年，给 2027 的岁运',
+    runs: 1,
+    question: '明年适合换工作吗？',
+    aspect: '事业',
+    build: bazi(BIRTHS.A),
+  }),
+  make({
+    id: 'web-bazi-natal-next-year',
+    page: '八字',
+    about: '问明年，但时间被手动改回「本命」：数据只有今年，要说没有',
     runs: 1,
     question: '明年适合换工作吗？',
     aspect: '事业',
     uncovered: true,
-    prompt: bazi(BIRTHS.A),
-  },
-  {
+    set: { when: NATAL },
+    build: bazi(BIRTHS.A),
+  }),
+  make({
     id: 'web-bazi-yongshen',
     page: '八字',
     about: '一致性：同一问题跑三次，喜用神和结论要一致',
     runs: 3,
     question: '我的喜用神是什么？今年对我整体是助力还是阻力？',
-    prompt: bazi(BIRTHS.A),
-  },
-  {
+    build: bazi(BIRTHS.A),
+  }),
+  make({
     id: 'web-ziwei-career',
     page: '紫微',
     about: '紫微问流年的一个方面：今年事业',
     runs: 1,
     question: '今年（2026）的事业运怎么样？',
     aspect: '事业',
-    prompt: ziwei(BIRTHS.B),
-  },
-  {
+    build: ziwei(BIRTHS.B),
+  }),
+  make({
     id: 'web-day-contract',
     page: '今日',
-    about: '在今日页问另一天：下周三签合同（数据只有今天）',
+    about: '在今日页问另一天：下周三签合同，按问题换到 12 月 9 日',
     runs: 1,
     question: '下周三（12月9日）签合同合适吗？',
     aspect: '事业',
+    build: today(BIRTHS.A, '小林'),
+  }),
+  make({
+    id: 'web-day-next-year',
+    page: '今日',
+    about: '在今日页问一整年：今日页只有某一天的数据，要说没有',
+    runs: 1,
+    question: '明年我的事业运怎么样？',
+    aspect: '事业',
     uncovered: true,
-    prompt: today(BIRTHS.A, '小林'),
-  },
-  { id: 'web-day-full', page: '今日', about: '今日页选了命盘，不提问', runs: 1, prompt: today(BIRTHS.A, '小林') },
+    build: today(BIRTHS.A, '小林'),
+  }),
+  make({ id: 'web-day-full', page: '今日', about: '今日页选了命盘，不提问', runs: 1, build: today(BIRTHS.A, '小林') }),
 ]
 
 /** The first message as the panel sends it */
 export function firstMessage(c: WebCase): string {
-  const p = c.prompt()
-  return c.question ? `${p}\n\n${QUESTION_LEAD}${c.question}` : p
+  return c.build(focusOf(c))
 }
 
 export const SYSTEM = systemPrompt('zh')

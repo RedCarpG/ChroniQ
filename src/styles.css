@@ -3113,6 +3113,15 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
 .ai-text hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .ai-question { margin: 6px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--accent-soft); white-space: pre-wrap; }
 .ai-error { margin: 0; color: var(--bad); }
+.ai-focus { display: grid; gap: 8px; }
+.ai-focus-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-focus-label { min-width: 2.5em; font-size: 13px; color: var(--muted); }
+.ai-focus .ai-aspects { flex-wrap: wrap; height: auto; min-height: 32px; }
+.ai-focus .ai-aspects button { flex: none; min-height: 30px; padding: 0 12px; white-space: nowrap; }
+.ai-focus :is(select, input) { height: 32px; font-size: 13px; }
+.ai-focus input[type='number'] { width: 6em; }
+.ai-focus .ghost { height: 32px; font-size: 13px; }
+.ai-focus-note, .ai-focus-shown { margin: 0; font-size: 12.5px; }
 .ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-actions .ghost { margin-left: 0; }
 .ai-actions .primary { padding: 8px 16px; }

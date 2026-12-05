@@ -22,7 +22,7 @@ import type { SkyMoment } from './SkyView'
 import { useChartDayText, useChartDays } from './useChartDays'
 import { useLocate } from './useLocate'
 import { useStoredFlag } from './useStoredFlag'
-import { AiAnalysis } from './AiAnalysis'
+import { AiAnalysis, type AiAsk } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
 import { dayPrompt } from '../ai/prompts'
 import { SIGNS, type Aspect } from '../lib/astrology'
@@ -151,6 +151,33 @@ export function TodayPage({
     ...western.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
   ]
   const aiPrompt = dayPrompt(today.getYear(), today.getMonth(), today.getDay(), chart && bazi ? { name: chart.name, bazi, schools, notes: aiNotes } : undefined, aiWestern)
+  // Asked about another day (or one 方面): that day's 黄历, 岁运, relations to the chart and sky
+  const aiAsk: AiAsk = {
+    times: 'day',
+    today: { year: today.getYear(), month: today.getMonth(), day: today.getDay() },
+    thisYear: year,
+    build: (focus) => {
+      const w = focus.when.kind === 'day' ? focus.when : { year: today.getYear(), month: today.getMonth(), day: today.getDay() }
+      const isToday = w.year === today.getYear() && w.month === today.getMonth() && w.day === today.getDay()
+      let notes = aiNotes
+      let west = aiWestern
+      if (!isToday) {
+        const day = SolarDay.fromYmd(w.year, w.month, w.day)
+        const noon = new Date(w.year, w.month - 1, w.day, 12)
+        const sky = westernToday(noon, starSettings)
+        notes = [
+          ...chartDays.daysOf(day, day.getSixtyCycleDay().getSixtyCycle().getName()).filter((d) => d.chartId === chart?.id && d.kind !== 'pillar').map((d) => chartText(d)),
+          ...(chart ? transitsToday(chart.input, noon, starSettings).aspects.map((a) => `星盘行运：${plainAspect(a, true)}`) : []),
+        ]
+        west = [
+          `太阳在${SIGNS[sky.sun.sign]}座，月亮在${SIGNS[sky.moon.sign]}座（当天中午）`,
+          sky.retrograde.length > 0 ? `逆行中：${sky.retrograde.map((p) => p.name).join('、')}` : '没有行星逆行',
+          ...sky.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
+        ]
+      }
+      return dayPrompt(w.year, w.month, w.day, chart && bazi ? { name: chart.name, bazi, schools, notes } : undefined, west, focus)
+    },
+  }
 
   const chartHint = chartDays.charts.length === 0
     ? t('在左侧「命盘」里保存一张命盘，这里会显示今天与它的关系。')
@@ -415,7 +442,7 @@ export function TodayPage({
               ? t('还没有命盘：现在的解读只看今天的黄历。先在左侧「命盘」里保存一张命盘，解读会结合它。')
               : t('还没选命盘：现在的解读只看今天的黄历。在左侧「命盘」里选一张命盘，解读会结合它。')}
         </p>
-        <AiAnalysis id="today-ai" prompt={aiPrompt} />
+        <AiAnalysis id="today-ai" prompt={aiPrompt} ask={aiAsk} />
       </RightDrawer>
     </div>
   )
