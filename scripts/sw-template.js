@@ -4,6 +4,13 @@
 const CACHE = '__CACHE__'
 const PRECACHE = __PRECACHE__
 
+// The preview of the next release is built into dev/ under the site, on the same origin, with a
+// worker of its own (its caches are named chroniq-dev-…, scripts/pwa.ts). The two sites keep apart:
+// the release's worker leaves dev/ alone, and each drops only its own old caches.
+const PREVIEW = CACHE.startsWith('chroniq-dev-')
+const ownCache = (key) => (PREVIEW ? key.startsWith('chroniq-dev-') : key.startsWith('chroniq-') && !key.startsWith('chroniq-dev-'))
+const scope = () => (self.registration ? self.registration.scope : `${self.location.origin}/`)
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -25,7 +32,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('chroniq-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ownCache(k) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })
@@ -49,6 +56,7 @@ const fetchWithin = (request, ms) =>
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  if (!PREVIEW && request.url.startsWith(`${scope()}dev/`)) return
 
   // Serve the HTML installed with this worker, never mix it with a newer build.
   if (request.mode === 'navigate') {

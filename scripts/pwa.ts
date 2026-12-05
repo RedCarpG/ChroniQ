@@ -13,7 +13,8 @@ import type { Plugin } from 'vite'
  *  yet fetched falls back to a system serif) */
 const ON_DEMAND = [/^assets\/lroc_color_2k-/, /^assets\/lroc_color_4k-/, /^assets\/noto-serif-sc-/, /^assets\/zcool-xiaowei-/, /^assets\/ma-shan-zheng-/, /^assets\/cn2t-/]
 
-export function serviceWorker(): Plugin {
+/** `preview`: the build for dev/ (vite.config.ts), whose caches are kept apart from the release's (sw-template.js) */
+export function serviceWorker({ preview = false } = {}): Plugin {
   return {
     name: 'chroniq-service-worker',
     apply: 'build',
@@ -39,7 +40,7 @@ export function serviceWorker(): Plugin {
         // subscribed calendars (scripts/feed.ts) are fetched by the phones' calendars, not the page
         const precache = ['./', ...built.filter((f) => f !== 'index.html' && !f.startsWith('calendar/') && !ON_DEMAND.some((re) => re.test(f))), ...publicFiles.filter((f) => f !== 'og.jpg')]
         const source = template
-          .replace('__CACHE__', `chroniq-${hash.digest('hex').slice(0, 12)}`)
+          .replace('__CACHE__', `chroniq-${preview ? 'dev-' : ''}${hash.digest('hex').slice(0, 12)}`)
           .replace('__PRECACHE__', JSON.stringify(precache, null, 2))
         this.emitFile({ type: 'asset', fileName: 'sw.js', source })
       },

@@ -65,3 +65,24 @@ describe('build-consistent service worker updates', () => {
     expect([...stores.keys()]).toEqual(['chroniq-new', 'other-app'])
   })
 })
+
+describe('the release and its preview (dev/) on one origin', () => {
+  it('each drops only its own old caches', async () => {
+    const stores = new Map([['chroniq-old', new Map()], ['chroniq-new', new Map()], ['chroniq-dev-old', new Map()], ['chroniq-dev-new', new Map()]])
+    await worker('chroniq-dev-new', stores).lifecycle('activate')
+    expect([...stores.keys()]).toEqual(['chroniq-old', 'chroniq-new', 'chroniq-dev-new'])
+    await worker('chroniq-new', stores).lifecycle('activate')
+    expect([...stores.keys()]).toEqual(['chroniq-new', 'chroniq-dev-new'])
+  })
+  it("the release's worker leaves the preview's pages and files to the network", async () => {
+    const stores = new Map([['chroniq-v', new Map([['./', new Response('release HTML')]])]])
+    const sw = worker('chroniq-v', stores)
+    expect(await sw.request('https://example.test/dev/', 'navigate')).toBeUndefined()
+    expect(await sw.request('https://example.test/dev/assets/index-abc.js', 'cors')).toBeUndefined()
+    expect(await (await sw.request('https://example.test/', 'navigate')).text()).toBe('release HTML')
+  })
+  it("the preview's worker serves its own pages", async () => {
+    const stores = new Map([['chroniq-dev-v', new Map([['./', new Response('preview HTML')]])]])
+    expect(await (await worker('chroniq-dev-v', stores).request('https://example.test/dev/', 'navigate')).text()).toBe('preview HTML')
+  })
+})
