@@ -101,11 +101,11 @@ describe('AI prompts', () => {
   it('hand over the chart in full, as cast, and say not to cast it again', () => {
     expect(systemPrompt('zh')).toContain('不要自己重新排盘')
     expect(systemPrompt('en')).toContain('Write in English')
-    const bazi = baziPrompt(buildBazi(INPUT), 2026)
+    const bazi = baziPrompt(buildBazi(INPUT), undefined, new Date(2026, 10, 11))
     expect(bazi).toContain('日主：壬水')
     expect(bazi).toContain('2026 年流年')
     const chart = buildZiwei(INPUT, DEFAULT_ZIWEI_SCHOOLS)
-    expect(ziweiPrompt(chart, findPatterns(chart), 2026)).toMatch(/命宫（戊子）/)
+    expect(ziweiPrompt(chart, findPatterns(chart), INPUT, DEFAULT_ZIWEI_SCHOOLS, new Date(2026, 10, 11))).toMatch(/命宫（戊子）/)
     const star = buildStarChart(INPUT, DEFAULT_PLACE, DEFAULT_STAR_SETTINGS)
     expect(starPrompt(star, DEFAULT_STAR_SETTINGS)).toContain('请解读这张本命盘')
     expect(starPrompt(star, DEFAULT_STAR_SETTINGS, synastry(star, star))).toContain('合盘：对方的行星')

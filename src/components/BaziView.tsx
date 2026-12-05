@@ -51,7 +51,7 @@ interface Props {
 
 export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const chart = useMemo(() => buildBazi(input, schools), [input, schools])
-  const aiPrompt = useMemo(() => baziPrompt(chart), [chart])
+  const aiPrompt = useMemo(() => baziPrompt(chart, schools), [chart, schools])
   const term = useTerm()
   const t = useT()
   const { language, birthSky, uiStyle } = useSettings()
