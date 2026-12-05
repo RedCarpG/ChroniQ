@@ -4,9 +4,14 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { calendarFeed } from './scripts/feed'
 import { serviceWorker } from './scripts/pwa'
+import { previewMarks } from './scripts/preview'
+
+// CHRONIQ_CHANNEL=dev builds the preview of the next release, served from dev/ under the site
+// (.github/workflows/pages.yml): marked as such, kept out of search engines, its offline cache apart
+const preview = process.env.CHRONIQ_CHANNEL === 'dev'
 
 export default defineConfig({
-  plugins: [react(), calendarFeed(), serviceWorker()],
+  plugins: [react(), calendarFeed(), serviceWorker({ preview }), ...(preview ? [previewMarks()] : [])],
   base: './',
   // A worktree (.claude/worktrees/…) may link node_modules to the main checkout's: let the dev server
   // serve files from where it really is too, or the fonts (马善政, 站酷小薇) are refused and the page

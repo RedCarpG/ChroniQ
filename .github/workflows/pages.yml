@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
+# One Pages site holds both lines: main (the release) at the root, DEV (the next release, for
+# checking before it goes out) in dev/. Pages takes one upload at a time, so every deploy builds
+# both from their latest commits; a push to either never drops the other.
 on:
   push:
-    branches: [main]
+    branches: [main, DEV]
   pull_request:
   workflow_dispatch:
   # Monthly, so the subscribed calendar (scripts/feed.ts) rolls on even without a change to the site
@@ -17,7 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  # The line that was pushed (or the PR): tests and both builds, as before
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,16 +34,56 @@ jobs:
       - run: npm run build
       - run: npm run build:core
       - run: npm run check:core
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+
+  # The site: main at the root, DEV in dev/. Not for PRs.
+  site:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    # A newer push to either line builds both again: drop the older build
+    concurrency:
+      group: pages-site
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
         with:
-          path: dist
+          ref: main
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: DEV
+          path: dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            main/package-lock.json
+            dev/package-lock.json
+      - name: Build main (the release)
+        working-directory: main
+        run: npm ci && npm run build
+      - name: Build DEV (the preview, in dev/)
+        working-directory: dev
+        env:
+          CHRONIQ_CHANNEL: dev
+        run: npm ci && npm run build
+      - name: Put the two together
+        run: |
+          mkdir site
+          cp -r main/dist/. site/
+          if [ -e site/dev ]; then echo "main's build already has a dev/ folder" >&2; exit 1; fi
+          cp -r dev/dist site/dev
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
 
   deploy:
-    # Only main deploys; PRs just build and test.
-    if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: site
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
