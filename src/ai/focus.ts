@@ -3,10 +3,12 @@
 // "2028 年财运"). Rules only, no model: relative times count from today.
 import { ASPECTS, type Aspect } from '../lib/aspects'
 import type { StepWhen } from '../lib/baziSteps'
+import { matterOf, type RangeWhen, type Ymd } from '../lib/pickDays'
 
 /** No particular time (natal: the chart itself, with the year now, as the whole reading has it), a
- *  year, a month or a day; the same shape the 分步推演 in src/lib takes */
-export type AiWhen = StepWhen
+ *  year, a month or a day, the same shape the 分步推演 in src/lib takes; or, on 今日, a stretch of days
+ *  to pick from (择日, lib/pickDays) */
+export type AiWhen = StepWhen | RangeWhen
 
 export interface AiFocus {
   aspect: Aspect
@@ -14,6 +16,9 @@ export interface AiFocus {
 }
 
 export const NATAL: AiWhen = { kind: 'natal' }
+
+/** The time a 分步推演 reads: a stretch of days (择日, read by lib/pickDays instead) as its first day */
+export const stepWhen = (w: AiWhen): StepWhen => (w.kind === 'range' ? { kind: 'day', ...w.from } : w)
 
 export const sameWhen = (a: AiWhen, b: AiWhen) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -28,6 +33,8 @@ export function whenText(when: AiWhen): string {
       return `${when.year} 年 ${when.month} 月`
     case 'day':
       return `${when.year} 年 ${when.month} 月 ${when.day} 日`
+    case 'range':
+      return `${when.from.year} 年 ${when.from.month} 月 ${when.from.day} 日到 ${when.to.year} 年 ${when.to.month} 月 ${when.to.day} 日${when.matter ? `（${when.matter}）` : ''}`
   }
 }
 
@@ -149,9 +156,92 @@ export function whenOf(text: string, now: Date, thisYear = now.getFullYear()): A
   return undefined
 }
 
-/** What a question asks about, as far as the rules can tell */
-export function readQuestion(text: string, now: Date, thisYear?: number): { aspect?: Exclude<Aspect, '整体'>; when?: AiWhen } {
-  return { aspect: aspectOf(text), when: whenOf(text, now, thisYear) }
+// ---- Stretches of days (择日) ----
+
+const ymd = (t: Date): Ymd => ({ year: t.getFullYear(), month: t.getMonth() + 1, day: t.getDate() })
+/** Asks which day: 哪天, 哪几天, 什么时候, 几号, 挑日子 … */
+const PICK = /哪[一几]?天|哪几号|哪个日子|什么时候|几号|日子|择日|挑[个一]?[天日]|选[个一]?[天日]|which days?|what day|best days?|good days?|when should/i
+
+/** The Monday of the week `now` is in, `weeks` on */
+const monday = (now: Date, weeks: number) => plusDays(now, weeks * 7 - ((now.getDay() + 6) % 7))
+
+/**
+ * The stretch of days a question names, counted from `now` (lib/pickDays RangeWhen, its matter read
+ * too): 这周, 下周, (下)周末, 这个月, 下个月, 接下来 N 天, 这几天, 12月10日到20日, 10号到20号 …;
+ * undefined if it names none. A range may run past today; pickDays leaves the days already over out.
+ */
+export function rangeOf(text: string, now: Date): RangeWhen | undefined {
+  const s = text.replace(/\s+/g, ' ')
+  const matter = matterOf(s)
+  const out = (from: Date, to: Date): RangeWhen => ({ kind: 'range', from: ymd(from), to: ymd(to), ...(matter ? { matter } : {}) })
+  let m: RegExpExecArray | null
+  // 12月10日到20日, 12月10日至12月20日, 十二月十号到二十号
+  const to = '(?:到|至|~|～|-|—|–)'
+  if ((m = new RegExp(`${N}\\s*月\\s*${N}\\s*[日号]?\\s*${to}\\s*(?:${N}\\s*月\\s*)?${N}\\s*[日号]`).exec(s))) {
+    const [m1, d1] = [num(m[1]), num(m[2])]
+    const m2 = m[3] ? num(m[3]) : m1
+    const d2 = num(m[4])
+    const y1 = nearestYear(now, m1, d1)
+    const y2 = m2 < m1 ? y1 + 1 : y1
+    if (valid(y1, m1, d1) && valid(y2, m2, d2)) return out(new Date(y1, m1 - 1, d1), new Date(y2, m2 - 1, d2))
+  }
+  // 12/10-12/20
+  if ((m = /\b(\d{1,2})\/(\d{1,2})\s*(?:到|至|-|~|–)\s*(\d{1,2})\/(\d{1,2})\b/.exec(s))) {
+    const y1 = nearestYear(now, +m[1], +m[2])
+    const y2 = +m[3] < +m[1] ? y1 + 1 : y1
+    if (valid(y1, +m[1], +m[2]) && valid(y2, +m[3], +m[4])) return out(new Date(y1, +m[1] - 1, +m[2]), new Date(y2, +m[3] - 1, +m[4]))
+  }
+  // 10号到20号 (this month, or next if those days are past)
+  if ((m = new RegExp(`(?<![月\\d])${N}\\s*[日号]\\s*${to}\\s*${N}\\s*[日号]`).exec(s))) {
+    const [d1, d2] = [num(m[1]), num(m[2])]
+    let first = new Date(now.getFullYear(), now.getMonth(), d1)
+    if (new Date(now.getFullYear(), now.getMonth(), d2).getTime() < plusDays(now, 0).getTime()) first = new Date(now.getFullYear(), now.getMonth() + 1, d1)
+    const last = new Date(first.getFullYear(), first.getMonth() + (d2 < d1 ? 1 : 0), d2)
+    if (first.getDate() === d1 && last.getDate() === d2) return out(first, last)
+  }
+  // 接下来 7 天, 未来十天, 最近 5 天, 这 3 天, next 10 days
+  if ((m = new RegExp(`(?:接下来|未来|最近|往后|之后|这)\\s*的?\\s*${N}\\s*(?:天|日)`).exec(s)) || (m = /\bnext\s+(\d{1,2})\s+days\b/i.exec(s))) {
+    const n = num(m[1])
+    if (n >= 1) return out(plusDays(now, 0), plusDays(now, n - 1))
+  }
+  // 下周末, (这)周末, this / next weekend
+  if (/下(个)?(周末|礼拜六日)|next weekend/i.test(s)) return out(plusDays(monday(now, 1), 5), plusDays(monday(now, 1), 6))
+  if (/周末|礼拜六日|weekend/i.test(s)) return out(plusDays(monday(now, 0), 5), plusDays(monday(now, 0), 6))
+  // 下下周, 下周, 这周 (when no weekday follows: 下周三 is a day)
+  if (/下下(个)?(周|星期|礼拜)(?![一二三四五六日天])/.test(s)) return out(monday(now, 2), plusDays(monday(now, 2), 6))
+  if (/下(个)?(周|星期|礼拜)(?![一二三四五六日天])|next week/i.test(s)) return out(monday(now, 1), plusDays(monday(now, 1), 6))
+  // 这周 from a Friday on, with two days or fewer left in it: to the end of next week
+  if (/(这|本)(个)?(周|星期|礼拜)(?![一二三四五六日天])|this week/i.test(s))
+    return out(plusDays(now, 0), plusDays(monday(now, (now.getDay() + 6) % 7 >= 4 ? 1 : 0), 6))
+  // 下个月, 这个月
+  if (/下(个)?月|next month/i.test(s) && !/下下(个)?月/.test(s)) return out(new Date(now.getFullYear(), now.getMonth() + 1, 1), new Date(now.getFullYear(), now.getMonth() + 2, 0))
+  if (/这(个)?月|本月|this month/i.test(s)) return out(plusDays(now, 0), new Date(now.getFullYear(), now.getMonth() + 1, 0))
+  // 这几天, 最近, 近期, these days, soon
+  if (/这几天|这两天|最近|近期|近几天|these days|this coming/i.test(s)) return out(plusDays(now, 0), plusDays(now, 6))
+  return undefined
+}
+
+/** Whether a question asks to pick a day (哪天 …) */
+export const asksWhichDay = (text: string) => PICK.test(text)
+
+/** The stretch a 今日 question means: one it names, or, asked 哪天 with none named, the next 7 days */
+export function pickRangeOf(text: string, now: Date): RangeWhen | undefined {
+  const r = rangeOf(text, now)
+  if (r) return r
+  if (!asksWhichDay(text)) return undefined
+  const matter = matterOf(text)
+  const named = whenOf(text, now)
+  // 「3月哪天」: that month
+  if (named?.kind === 'month')
+    return { kind: 'range', from: { year: named.year, month: named.month, day: 1 }, to: ymd(new Date(named.year, named.month, 0)), ...(matter ? { matter } : {}) }
+  if (named) return undefined
+  return { kind: 'range', from: ymd(plusDays(now, 0)), to: ymd(plusDays(now, 6)), ...(matter ? { matter } : {}) }
+}
+
+/** What a question asks about, as far as the rules can tell; `ranges` (今日): a stretch of days too */
+export function readQuestion(text: string, now: Date, thisYear?: number, ranges = false): { aspect?: Exclude<Aspect, '整体'>; when?: AiWhen } {
+  const range = ranges ? pickRangeOf(text, now) : undefined
+  return { aspect: aspectOf(text), when: range ?? whenOf(text, now, thisYear) }
 }
 
 export { ASPECTS }

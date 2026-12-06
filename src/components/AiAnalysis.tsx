@@ -18,6 +18,10 @@ import { isStaleBuild } from '../pwa'
 import { modelOf, type SteppedAsk } from '../ai/steps'
 import { LayerChain, SteppedView, useSteppedReading } from './AiSteps'
 import { LibraryPanel } from './AiLibrary'
+import type { PickAsk } from '../ai/pick'
+import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } from '../lib/pickDays'
+import { retryNote, type VerifyResult } from '../lib/reading/verify'
+import { CheckDetails, CheckProblems } from './AiSteps'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -34,6 +38,10 @@ export interface AiAsk {
   steps?: (focus: AskFocus) => SteppedAsk | null
   /** The page's 详细 view: every layer open and the program's basis shown */
   full?: boolean
+  /** 今日: the 择日 of a stretch of days (focus.when a range), picked by the program; null without one */
+  pick?: (focus: AskFocus) => PickAsk | null
+  /** A line under the 择日 choice (今日 with 紫微 chosen: the days are picked by 八字 and 黄历) */
+  pickNote?: string
 }
 
 interface Props {
@@ -78,10 +86,13 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   }
   const [copied, setCopied] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  // A 择日 answer as checked (and re-asked once if it failed)
+  const [pickCheck, setPickCheck] = useState<{ check: VerifyResult; retried: boolean } | null>(null)
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
   /** The focus as asked: on a 'day' page always a day */
-  const focusOf = (q: string): AskFocus => ({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when, question: q.trim() })
+  const focusOf = (q: string): AskFocus => ({ aspect, when: pageDay && when.kind !== 'day' && when.kind !== 'range' ? pageDay : when, question: q.trim() })
+  const tooLong = when.kind === 'range' && rangeDays(when) > MAX_RANGE_DAYS
 
   // Another chart, day or language: its own conversation, as it was left if it was had before
   useEffect(() => {
@@ -104,6 +115,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     setLive(null)
     setError(null)
     setCut(false)
+    setPickCheck(null)
   }, [prompt, lang])
   /** Keeps the conversation in this browser, under the chart or day it is about */
   const keep = (next: AiTurn[], asked: string, focus = focusShown) =>
@@ -143,7 +155,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     keep(next, asked, focus)
   }
 
-  const ask = async (next: AiTurn[], asked = askedFirst, focus = focusShown) => {
+  /** Asks; `check` (a 择日): the answer is checked, and asked once more with what was wrong if it failed */
+  const ask = async (next: AiTurn[], asked = askedFirst, focus = focusShown, check?: (answer: string) => VerifyResult) => {
     abort.current?.abort()
     const controller = new AbortController()
     abort.current = controller
@@ -151,10 +164,25 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     setLive('')
     setError(null)
     setCut(false)
+    if (check || next.length === 1) setPickCheck(null)
     let text = ''
     try {
-      const result = await streamAnswer(settings, system, next, (d) => setLive((text += d)), controller.signal)
+      let result = await streamAnswer(settings, system, next, (d) => setLive((text += d)), controller.signal)
       if (controller.signal.aborted) return
+      if (check) {
+        let verdict = check(result.text || text)
+        let retried = false
+        if (!verdict.passed && !verdict.onlyAbsolutes) {
+          retried = true
+          text = ''
+          setLive('')
+          const again: AiTurn[] = [{ role: 'user', content: `${next[0].content}\n\n${retryNote(verdict).replace('这一层', '这一段')}` }]
+          result = await streamAnswer(settings, system, again, (d) => setLive((text += d)), controller.signal)
+          if (controller.signal.aborted) return
+          verdict = check(result.text || text)
+        }
+        setPickCheck({ check: verdict, retried })
+      }
       const answered: AiTurn[] = [...next, { role: 'assistant', content: result.text || text }]
       setTurns(answered)
       setCut(result.cut)
@@ -192,6 +220,17 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const focus = asking && (aspect !== '整体' || (when.kind !== 'natal' && !(pageDay && sameWhen(when, pageDay)))) ? { aspect, when } : null
     setAskedFirst(asked)
     setFocusShown(focus)
+    // 择日: the program's picks, one request, checked
+    if (when.kind === 'range' && asking?.pick) {
+      const pa = asking.pick(focusOf(firstQuestion))
+      if (!pa || pa.result.problem) {
+        setError(pa?.result.problem === 'past' ? t('这段日子都已经过去了，换一段再问。') : t('范围超过 {n} 天，请缩小到一个月以内再问。', { n: MAX_RANGE_DAYS }))
+        return
+      }
+      stepped.setState(null)
+      void ask([{ role: 'user', content: pa.request }], asked, focus, pa.check)
+      return
+    }
     const sa = asking?.steps?.(focusOf(firstQuestion))
     if (sa) {
       setTurns([])
@@ -220,12 +259,12 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const onQuestion = (text: string) => {
     setFirstQuestion(text)
     if (!asking) return
-    const read = readQuestion(text, dateOf(asking.today), asking.thisYear)
+    const read = readQuestion(text, dateOf(asking.today), asking.thisYear, asking.times === 'day' && !!asking.pick)
     const notes: string[] = []
     if (read.aspect && read.aspect !== lastRead.current.aspect) setAspect(read.aspect)
     if (read.aspect) notes.push(t(read.aspect))
     // A 'day' page takes only a day from the question
-    const readWhen = read.when && (asking.times === 'chart' || read.when.kind === 'day') ? read.when : undefined
+    const readWhen = read.when && (asking.times === 'chart' || read.when.kind === 'day' || read.when.kind === 'range') ? read.when : undefined
     if (readWhen && !(lastRead.current.when && sameWhen(readWhen, lastRead.current.when))) setWhen(readWhen)
     if (readWhen) notes.push(whenLabel(readWhen))
     lastRead.current = { aspect: read.aspect, when: readWhen }
@@ -241,7 +280,9 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           : t('{year} 年', { year: w.year })
         : w.kind === 'month'
           ? t('{year} 年 {month} 月', { year: w.year, month: w.month })
-          : t('{year} 年 {month} 月 {day} 日', { year: w.year, month: w.month, day: w.day })
+          : w.kind === 'range'
+            ? [t('{from} 到 {to}', { from: t('{month}月{day}日', { ...w.from }), to: t('{month}月{day}日', { ...w.to }) }), ...(w.matter ? [t(w.matter)] : [])].join(' · ')
+            : t('{year} 年 {month} 月 {day} 日', { year: w.year, month: w.month, day: w.day })
 
   const save = (next: AiSettings) => {
     setSettings(next)
@@ -262,9 +303,15 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   }, [asking?.steps])
   // The layer chain for the focus chosen, before anything is written (no key needed)
   const preview = useMemo(
-    () => (asking?.steps && prompt ? asking.steps({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when })?.steps : undefined),
+    () => (asking?.steps && prompt && when.kind !== 'range' ? asking.steps({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when })?.steps : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [asking?.steps, prompt, aspect, when],
+  )
+  // The program's picks for a range, before anything is written (no key needed)
+  const pickPreview = useMemo(
+    () => (asking?.pick && prompt && when.kind === 'range' && !tooLong ? asking.pick({ aspect, when }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asking?.pick, prompt, aspect, when],
   )
 
   return (
@@ -318,7 +365,10 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       )}
       {shown.map((turn, i) =>
         turn.role === 'assistant' ? (
-          <AiText key={i} text={turn.content} />
+          <div key={i}>
+            <AiText text={turn.content} />
+            {i === 0 && pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
+          </div>
         ) : (
           <p key={i} className="ai-question">
             {turn.content}
@@ -344,9 +394,12 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           onAspect={setAspect}
           onWhen={setWhen}
           note={readNote}
+          ranges={!!asking.pick}
+          pickNote={asking.pickNote}
         />
       )}
       {!answered && !busy && preview && <LayerChain steps={preview} />}
+      {!answered && !busy && pickPreview && <PickPreview pick={pickPreview} />}
       {!answered && !busy && prompt && (
         <textarea
           className="ai-first-question"
@@ -382,7 +435,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         ) : (
           ready &&
           prompt && (
-            <button type="button" className="primary" data-sound="gong" onClick={start}>
+            <button type="button" className="primary" data-sound="gong" onClick={start} disabled={tooLong && !answered}>
               {answered ? t('重新解读') : firstQuestion.trim() ? t('提问') : t('生成解读')}
             </button>
           )
@@ -403,6 +456,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
               setAskedFirst('')
               setFocusShown(null)
               setCut(false)
+              setPickCheck(null)
               stepped.setState(null)
             }}
           >
@@ -479,6 +533,8 @@ function FocusPicker({
   onAspect,
   onWhen,
   note,
+  ranges,
+  pickNote,
 }: {
   times: AiAsk['times']
   today: AiAsk['today']
@@ -488,10 +544,13 @@ function FocusPicker({
   onAspect: (a: Aspect) => void
   onWhen: (w: AiWhen) => void
   note: string
+  /** 今日: a stretch of days can be chosen (择日) */
+  ranges?: boolean
+  pickNote?: string
 }) {
   const t = useT()
   type Kind = 'natal' | 'this' | 'year' | 'month' | 'day'
-  const kind: Kind = when.kind === 'year' && when.year === thisYear ? 'this' : when.kind
+  const kind = when.kind === 'year' && when.year === thisYear ? 'this' : when.kind
   const next = new Date(today.year, today.month, 1)
   const pick = (k: Kind) =>
     onWhen(
@@ -510,6 +569,17 @@ function FocusPicker({
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
     if (m) onWhen({ kind: 'day', year: +m[1], month: +m[2], day: +m[3] })
   }
+  const iso = (d: { year: number; month: number; day: number }) => `${d.year}-${pad(d.month)}-${pad(d.day)}`
+  const parse = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
+    return m ? { year: +m[1], month: +m[2], day: +m[3] } : null
+  }
+  /** 一段日子: from the page's day, a week, the matter kept */
+  const weekFrom = (): RangeWhen => {
+    const end = new Date(today.year, today.month - 1, today.day + 6)
+    return { kind: 'range', from: today, to: { year: end.getFullYear(), month: end.getMonth() + 1, day: end.getDate() } }
+  }
+  const setRange = (patch: Partial<RangeWhen>) => when.kind === 'range' && onWhen({ ...when, ...patch })
   return (
     <div className="ai-focus">
       <div className="ai-focus-row">
@@ -557,14 +627,85 @@ function FocusPicker({
             }}
           />
         )}
+        {times === 'day' && ranges && (
+          <select value={when.kind === 'range' ? 'range' : 'day'} aria-label={t('日子')} onChange={(e) => onWhen(e.target.value === 'range' ? weekFrom() : { kind: 'day', ...today })}>
+            <option value="day">{t('某一天')}</option>
+            <option value="range">{t('一段日子（择日）')}</option>
+          </select>
+        )}
         {when.kind === 'day' && <input type="date" value={dayValue} aria-label={t('日期')} onChange={(e) => setDay(e.target.value)} />}
+        {when.kind === 'range' && (
+          <span className="ai-range">
+            <input type="date" value={iso(when.from)} aria-label={t('从')} onChange={(e) => parse(e.target.value) && setRange({ from: parse(e.target.value)! })} />
+            <span aria-hidden="true">–</span>
+            <input type="date" value={iso(when.to)} aria-label={t('到')} onChange={(e) => parse(e.target.value) && setRange({ to: parse(e.target.value)! })} />
+          </span>
+        )}
         {times === 'day' && when.kind === 'day' && (when.year !== today.year || when.month !== today.month || when.day !== today.day) && (
           <button type="button" className="ghost" onClick={() => onWhen({ kind: 'day', ...today })}>
             {t('回到这一天')}
           </button>
         )}
       </div>
+      {when.kind === 'range' && (
+        <div className="ai-focus-row">
+          <span className="ai-focus-label">{t('什么事')}</span>
+          <select value={when.matter ?? ''} aria-label={t('什么事')} onChange={(e) => setRange({ matter: (e.target.value || undefined) as Matter | undefined })}>
+            <option value="">{t('不限')}</option>
+            {MATTER_NAMES.map((m) => (
+              <option key={m} value={m}>
+                {t(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {when.kind === 'range' && rangeDays(when) > MAX_RANGE_DAYS && (
+        <p className="ai-error ai-focus-note" role="alert">
+          {t('范围超过 {n} 天，请缩小到一个月以内再问。', { n: MAX_RANGE_DAYS })}
+        </p>
+      )}
+      {when.kind === 'range' && pickNote && <p className="muted ai-focus-note">{pickNote}</p>}
       {note && <p className="muted ai-focus-note">{note}</p>}
+    </div>
+  )
+}
+
+/** The program's picks, before the AI writes: the better days and those to avoid */
+function PickPreview({ pick }: { pick: PickAsk }) {
+  const t = useT()
+  const r = pick.result
+  const day = (d: { date: { month: number; day: number } }) => t('{month}月{day}日', { month: d.date.month, day: d.date.day })
+  if (r.problem === 'past') return <p className="muted ai-chain">{t('这段日子都已经过去了，换一段再问。')}</p>
+  return (
+    <p className="ai-chain ai-pick" aria-label={t('程序挑的日子')}>
+      <span className="ai-pick-label">{t('程序挑的')}</span>
+      {r.best.length ? (
+        <span className="verdict-badge good">{t('较好')}</span>
+      ) : null}
+      {r.best.length ? r.best.map(day).join(t('、')) : t('这段日子里没有特别合适的')}
+      {r.avoid.length > 0 && (
+        <>
+          <span className="verdict-badge bad">{t('要避开')}</span>
+          {r.avoid.map(day).join(t('、'))}
+        </>
+      )}
+      {r.skipped > 0 && <span className="muted ai-pick-skipped">{t('已经过去的 {n} 天不列', { n: r.skipped })}</span>}
+    </p>
+  )
+}
+
+/** Under a 择日 answer: checked, or what did not fit in plain words */
+function PickCheckNote({ check, retried }: { check: VerifyResult; retried: boolean }) {
+  const t = useT()
+  return (
+    <div className="ai-pick-check">
+      <p className={`ai-check ${check.passed ? 'ok' : 'bad'}`}>
+        {check.passed ? t('已核对日子') : t('未通过核对')}
+        {retried && check.passed ? ` · ${t('第一次没通过，重推了一次')}` : ''}
+      </p>
+      {!check.passed && <CheckProblems check={check} rerun={t('可以点「重新解读」')} />}
+      {!check.passed && <CheckDetails check={check} />}
     </div>
   )
 }

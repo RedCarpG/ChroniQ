@@ -41,12 +41,14 @@ export {
 } from '../src/lib/baziBasis'
 export { TIAOHOU } from '../src/lib/tiaohou'
 export { VERDICTS, verdictOf, blend, type Verdict, type StepLayer, type Because, type LayerKind as StepLayerKind } from '../src/lib/steps'
-export { baziSteps, baziStepsText, baziLayerText, baziMonthsText, baziConclusionLine, favorLines, type BaziSteps, type MonthRank, type StepWhen } from '../src/lib/baziSteps'
+export { baziSteps, baziStepsText, baziLayerText, baziMonthsText, baziConclusionLine, favorLines, REFERENCE_STARS, type BaziSteps, type MonthRank, type StepWhen } from '../src/lib/baziSteps'
+// 择日 (docs/rfc/RFC-ai-steps.md §13): the days of a stretch ranked for a matter, as the 今日 page and the skill pick them
+export { pickDays, pickDaysText, pickLead, pickRequest, checkPickedDays, pickedFromText, matterOf, MATTERS, MATTER_NAMES, MAX_RANGE_DAYS, PICK_WEIGHTS, rangeDays, type PickResult, type PickedDays, type DayPick, type Matter, type RangeWhen, type Ymd as PickYmd } from '../src/lib/pickDays'
 export { ziweiSteps, ziweiStepsText, ziweiLayerText, ziweiConclusionLine, ziweiNatal, palaceScore, palaceBand, PALACE_BANDS, ASPECT_PALACE, type ZiweiSteps, type ZiweiNatal, type PalaceScore, type ZiweiStepWhen } from '../src/lib/ziweiSteps'
 export { stepsText, type Steps } from '../src/lib/stepsText'
 export { READING_RULES_VERSION, readingRules, readingRulesMarkdown, type ReadingLang } from '../src/lib/reading/rules'
 export { layerRequest, conclusionRequest, layerSummary, layerText, leadOf, conclusionLead, favorSets, noteOf, type AskAbout, type FavorSets } from '../src/lib/reading/requests'
-export { verifyLayer, retryNote, expectedFromBasis, checkLead, checkFavor, checkHelpHarm, type VerifyResult, type LayerExpected, type CheckResult } from '../src/lib/reading/verify'
+export { verifyLayer, retryNote, expectedFromBasis, checkLead, checkFavor, checkHelpHarm, checkShensha, type Plain, type VerifyResult, type LayerExpected, type CheckResult } from '../src/lib/reading/verify'
 export { splitLayer, layerSources, type SplitLayer } from '../src/lib/reading/split'
 // 命理库 (docs/rfc/RFC-ai-steps.md §6): the format, keys, query and export; openLibrary only in a browser
 export * from '../src/lib/library'

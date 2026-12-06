@@ -3,6 +3,15 @@
 // (src/lib/chartText), and the 分步依据 of a 分步推演 (steps). It reads nothing but its arguments (and,
 // for verify and recall, the files named), writes nothing anywhere and sends nothing over the network.
 import {
+  checkPickedDays,
+  MATTER_NAMES,
+  MAX_RANGE_DAYS,
+  matterOf,
+  pickDays,
+  pickDaysText,
+  pickedFromText,
+  pickLead,
+  type Matter,
   almanacText,
   ASPECTS,
   baziConclusionLine,
@@ -90,8 +99,11 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
   steps     分步推演的依据：bazi 或 ziwei，程序按规则算好的每一层（本命 → 大运/大限 → 流年 → 流月 → 流日）
             的方向、喜忌和刑冲合会的帮坏，照 references/reading-rules.md 一层层写；
             如 steps bazi --date … --year 2027 --aspect 事业
+  pick-days 择日：一段日子（最多 ${MAX_RANGE_DAYS} 天）里哪几天适合某件事，程序打好分、挑出较好和要避开的几天，每天附理由；
+            给了出生信息就结合八字（流日那层、冲日支），不给只按黄历；今天以前的日子不列。
+            如 pick-days --on 2026-12-07 --to 2026-12-13 --matter 签约 --date … --time … --gender …
   verify    核对写好的一层：verify --basis <steps 的输出文件> --answer <写好的文字文件> --layer 流年
-            （--layer 写 本命、大运、大限、流年、流月、流日 或 结论）
+            （--layer 写 本命、大运、大限、流年、流月、流日 或 结论；择日的回答写 --layer 择日，--basis 给 pick-days 的输出）
   recall    原样打印存下的一层全文：recall --file <各层全文的文件> --layer 流年
             （文件里一层一个「## ③ 流年 …」小标题；用户要看某层的理由时贴它的输出，不靠抄）
   aspects   按方面看什么：事业、财运、感情、健康、学业各看哪些十神、宫位、星曜和宜忌（和网页 AI 解读同一张表）；
@@ -109,7 +121,9 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
 
 运限：
   --year 2026           八字流年、紫微流年（默认今年）；可写 2026-2028 或 2026,2028
-  --on YYYY-MM-DD       八字和紫微看这一天（流月、流日）；almanac 和 sky 的日期
+  --on YYYY-MM-DD       八字和紫微看这一天（流月、流日）；almanac 和 sky 的日期；pick-days 的起始日（默认今天）
+  --to YYYY-MM-DD       pick-days 的最后一天（不写就用 --days，默认 7 天）
+  --matter 签约         pick-days 问的事：${MATTER_NAMES.join('、')}（也可以写一句话，如「签合同」）
   --month YYYY-MM       steps 看这个月（流月）
   --aspect 事业         steps 只看这一方面：事业、财运、感情、健康、学业（默认整体）
   --from 流年           steps 只打印这一层及以下的完整依据，上面各层只给摘要（同一个对话里换时间再问时用）
@@ -134,7 +148,7 @@ const FLAGS = new Set(['lunar', 'leap', 'clock', 'help', 'version', 'partner-lun
 const VALUES = new Set([
   'date', 'time', 'gender', 'place', 'year', 'on', 'transit', 'progress', 'days', 'school',
   'partner-date', 'partner-time', 'partner-place', 'partner-gender',
-  'month', 'aspect', 'from', 'basis', 'answer', 'layer', 'file',
+  'month', 'aspect', 'from', 'basis', 'answer', 'layer', 'file', 'to', 'matter',
 ])
 
 export function parseArgs(argv: string[]): Args {
@@ -620,13 +634,49 @@ function steps(args: Args, schools: Schools, now: Date): string {
   ].join('\n')
 }
 
+// ---- 择日 ----
+
+/**
+ * The days of a stretch ranked for a matter (docs/rfc/RFC-ai-steps.md §13), as the 今日 page picks
+ * them: by the 八字's 流日 layer (given a birth), the 黄历's 宜忌 for the matter, whether a day clashes
+ * the 日支 or 年支, and its 值神. Days before today are left out.
+ */
+function pickDaysCmd(args: Args, schools: Schools, now: Date): string {
+  const from = str(args, 'on') ? parseDate(str(args, 'on')!, '--on 的日期') : today(now)
+  let to: Ymd
+  if (str(args, 'to')) to = parseDate(str(args, 'to')!, '--to 的日期')
+  else {
+    const days = Number(str(args, 'days') ?? 7)
+    if (!Number.isInteger(days) || days < 1 || days > MAX_RANGE_DAYS) throw new UsageError(`--days 要是 1 到 ${MAX_RANGE_DAYS} 的整数`)
+    const end = new Date(Date.UTC(from.year, from.month - 1, from.day + days - 1))
+    to = { year: end.getUTCFullYear(), month: end.getUTCMonth() + 1, day: end.getUTCDate() }
+  }
+  const matterText = str(args, 'matter')
+  const matter = matterText ? (MATTER_NAMES.includes(matterText as Matter) ? (matterText as Matter) : matterOf(matterText)) : undefined
+  if (matterText && !matter) throw new UsageError(`--matter 写：${MATTER_NAMES.join('、')}（或一句话，如「签合同」）`)
+  const aspect = (str(args, 'aspect') ?? '整体') as ReadingAspect
+  if (!ASPECTS.includes(aspect)) throw new UsageError(`--aspect 只能写：${ASPECTS.join('、')}`)
+  let chart: BaziChart | undefined
+  const head = ['【择日】']
+  if (str(args, 'date')) {
+    const b = readBirth(args, schools)
+    if (!b.hourKnown) throw new UsageError('择日要结合八字时，要有出生时辰（喜忌要看时柱）；不知道时辰就不给出生信息，只按黄历挑')
+    chart = buildBazi(b.input, schools.bazi)
+    head.push(b.basis, schoolLine('bazi', schools.bazi), ...notesBlock(checkBirth(b, schools.bazi)))
+  } else head.push('没有给出生信息：只按黄历挑。')
+  const r = pickDays({ from, to, matter }, { chart, schools: schools.bazi, aspect, today: today(now) })
+  if (r.problem === 'long') throw new UsageError(`范围超过 ${MAX_RANGE_DAYS} 天：请缩小到一个月以内（--on 起，--to 止，或 --days）`)
+  return [...head, '', pickDaysText(r, true), '', `回答第一句照抄「${pickLead(r)}」，只写上面「较好」「要避开」的日子。`].join('\n')
+}
+
 /** Check a layer as written against the steps text it was written from */
 function verify(args: Args, read: (path: string) => string): string {
   const basisFile = str(args, 'basis')
   const answerFile = str(args, 'answer')
   const layer = str(args, 'layer')
   if (!basisFile || !answerFile || !layer) throw new UsageError('verify 要三样：--basis <steps 的输出文件> --answer <写好的文字文件> --layer 流年')
-  if (![...LAYER_KINDS, '结论'].includes(layer)) throw new UsageError(`--layer 写：${[...LAYER_KINDS, '结论'].join('、')}`)
+  if (layer === '择日') return verifyPick(read(basisFile), read(answerFile), basisFile)
+  if (![...LAYER_KINDS, '结论'].includes(layer)) throw new UsageError(`--layer 写：${[...LAYER_KINDS, '结论', '择日'].join('、')}`)
   const basis = read(basisFile)
   const answer = read(answerFile)
   const expected = expectedFromBasis(basis, layer)
@@ -637,6 +687,15 @@ function verify(args: Args, read: (path: string) => string): string {
     r.onlyAbsolutes ? '只有断语要改（不必重写，把这几个词换掉）：' : `核对没通过（${layer}），照下面改一次：`,
     ...r.problems.map((p) => `  - ${p.detail}`),
   ].join('\n')
+}
+
+/** Check a 择日 answer: its days must be the ones pick-days picked, best and avoid kept apart */
+function verifyPick(basis: string, answer: string, basisFile: string): string {
+  const picked = pickedFromText(basis)
+  if (!picked) throw new UsageError(`在 ${basisFile} 里找不到 pick-days 的「范围」和「结论」两行；先用 pick-days 生成它`)
+  const r = checkPickedDays(answer, picked)
+  if (r.score === null || r.score >= 1) return '核对通过（择日）。'
+  return ['核对没通过（择日），照下面改一次：', `  - ${r.detail}`].join('\n')
 }
 
 /** A layer as it was written, word for word: its section of the saved file, heading to the next heading */
@@ -655,7 +714,7 @@ function recall(args: Args, read: (path: string) => string): string {
 
 // ---- Main ----
 
-const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'steps', 'verify', 'recall', 'aspects', 'schools', 'cities']
+const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'steps', 'pick-days', 'verify', 'recall', 'aspects', 'schools', 'cities']
 
 /** What the script prints for these arguments; a UsageError for a mistake in them */
 export function run(argv: string[], now = new Date(), read: (path: string) => string = () => {
@@ -691,6 +750,8 @@ export function run(argv: string[], now = new Date(), read: (path: string) => st
       return sky(args, now)
     case 'steps':
       return steps(args, schools, now)
+    case 'pick-days':
+      return pickDaysCmd(args, schools, now)
     case 'schools':
       return schoolsText()
     default:

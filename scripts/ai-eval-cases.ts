@@ -15,6 +15,7 @@ import { baziText, ziweiText, almanacText } from '../src/lib/chartText'
 import { baziStepsFor, ziweiStepsFor } from '../src/ai/steps'
 import { DEFAULT_SCHOOLS } from '../src/lib/schools'
 import type { Steps } from '../src/lib/stepsText'
+import { pickAskFor } from '../src/ai/pick'
 
 /** The day every case is asked on: 2026-12-05, a Saturday (丙午年己亥月癸丑日) */
 export const NOW = new Date(2026, 11, 5, 12)
@@ -103,9 +104,9 @@ const THIS_YEAR: Record<Page, number> = { 八字: baziYearOf(NOW), 紫微: lunar
 /** The 方面 and time the panel would pick for a case: from its question, as the panel reads it (a
  *  今日 page takes only a day), then whatever the case sets by hand */
 export function focusOf(c: Pick<WebCase, 'page' | 'question' | 'set'>): AskFocus {
-  const read = c.question ? readQuestion(c.question, NOW, THIS_YEAR[c.page]) : {}
+  const read = c.question ? readQuestion(c.question, NOW, THIS_YEAR[c.page], c.page === '今日') : {}
   const start: AiWhen = c.page === '今日' ? { kind: 'day', ...TODAY } : NATAL
-  const when = read.when && (c.page !== '今日' || read.when.kind === 'day') ? read.when : start
+  const when = read.when && (c.page !== '今日' || read.when.kind === 'day' || read.when.kind === 'range') ? read.when : start
   return { aspect: c.set?.aspect ?? read.aspect ?? '整体', when: c.set?.when ?? when, question: c.question }
 }
 
@@ -244,3 +245,25 @@ export const RUBRIC = [
   { id: 'L4', weight: 1, text: '建议能做：给出的建议是具体可执行的动作（时间、做法、先做什么），不是「保持积极心态」「注意沟通」这类空话' },
   { id: 'L5', weight: 2, text: '推演步骤清楚：看得出从本命（强弱、喜用）→ 大运 → 流年 → 流月 / 流日一层层推到结论，每一步用的是哪条数据；读者能核对每一步' },
 ] as const
+
+// ---- 择日 (docs/rfc/RFC-ai-steps.md §13): one request with the program's picked days ----
+
+export interface PickCase {
+  id: string
+  about: string
+  question: string
+  runs: number
+  birth: BaziInput
+}
+
+export const PICK_CASES: PickCase[] = [
+  { id: 'pick-contract-week-x3', about: '择日：这周哪天适合签合同（今天周六，「这周」看到下周日）', question: '这周哪天适合签合同？', runs: 3, birth: BIRTHS.A },
+  { id: 'pick-move-next-month-x3', about: '择日：下个月哪天搬家好', question: '下个月哪天搬家好？', runs: 3, birth: BIRTHS.A },
+]
+
+/** A 择日 case as the 今日 page asks it: the range and matter read from the question, then the picks */
+export function pickOf(c: PickCase) {
+  const focus = focusOf({ page: '今日', question: c.question })
+  if (focus.when.kind !== 'range') throw new Error(`${c.id}：问题里没认出范围`)
+  return { focus, ask: pickAskFor(focus.when, TODAY, focus.aspect, c.question, { bazi: buildBazi(c.birth), schools: DEFAULT_SCHOOLS }) }
+}

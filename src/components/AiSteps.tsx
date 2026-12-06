@@ -260,6 +260,7 @@ export function SteppedView({
             <LayerMarks view={c} />
             {c.record && <RecordNote record={c.record} onSaved={(r) => onNoted(-1, r)} />}
           </div>
+          {c.status === 'done' && c.check && !c.check.passed && <CheckProblems check={c.check} rerun={t('可以点「全部重推」')} />}
           {c.status === 'done' ? (
             <AiText text={c.text} />
           ) : c.status === 'error' ? (
@@ -309,6 +310,7 @@ export function SteppedView({
                 <RecordNote record={v.record} onSaved={(r) => onNoted(i, r)} />
               </div>
             )}
+            {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
             {v.status === 'error' ? (
               <p className="ai-error">{v.error}</p>
             ) : v.text ? (
@@ -330,13 +332,7 @@ export function SteppedView({
                   {v.retried && v.check.passed ? ` · ${t('第一次没通过，重推了一次')}` : ''}
                 </p>
               )}
-              {v.check && !v.check.passed && v.check.problems.length > 0 && (
-                <ul className="ai-check-problems muted">
-                  {v.check.problems.map((p) => (
-                    <li key={p.id}>{p.detail}</li>
-                  ))}
-                </ul>
-              )}
+              {v.check && !v.check.passed && v.check.problems.length > 0 && <CheckDetails check={v.check} />}
             </div>
           </details>
         )
@@ -369,6 +365,43 @@ function LayerReasons({ text }: { text: string }) {
   if (!parts) return <AiText text={text} />
   const body = [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
   return body ? <AiText text={body} /> : null
+}
+
+/**
+ * What did not pass the check, in plain words (CheckResult.plain), each with how to fix it when
+ * writing again may: shown over the answer. The checks' own details stay in the 依据 below.
+ */
+export function CheckProblems({ check, rerun }: { check: VerifyResult; rerun: string }) {
+  const t = useT()
+  const lines = check.problems.filter((p) => p.plain)
+  if (!lines.length) return null
+  return (
+    <ul className="ai-check-plain" role="note">
+      {lines.map((p) => (
+        <li key={p.id}>
+          {t(p.plain!.text, p.plain!.vars)}
+          {p.plain!.rerun ? `${t('，')}${rerun}` : ''}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The checks' own findings, as the program wrote them (for those who read the 依据) */
+export function CheckDetails({ check }: { check: VerifyResult }) {
+  const t = useT()
+  return (
+    <details className="ai-check-details muted">
+      <summary>{t('核对细节')}</summary>
+      <ul className="ai-check-problems">
+        {check.problems.map((p) => (
+          <li key={p.id}>
+            {p.id} · {p.detail}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
 /** 已核对引用 / 未通过核对 on a written layer */

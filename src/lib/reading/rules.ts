@@ -4,7 +4,7 @@
 // 「不能编」 and 「不宿命」 lines.
 
 /** Raised by hand whenever the rules or the scoring change, so layers written before are not reused */
-export const READING_RULES_VERSION = 1
+export const READING_RULES_VERSION = 2
 
 export type ReadingLang = 'zh' | 'en'
 
@@ -26,6 +26,7 @@ export const STEP_RULES = [
   '每一层的第一句照抄依据给的开头（如「方向：偏阻力。」「旺衰：偏弱。」「命宫：强。」），一个字不改，后面才是你自己的话。',
   '喜、忌、用神照依据写，不要另立喜用神；依据里给了「备选」「看情况」「可能」的，照默认写，可以用一句话提到备选。',
   '依据里标「坏」的关系不要说成有利，标「帮」的不要说成不利；「不论」「不改方向」的只是提一句。',
+  '依据里「参考（各家说法不一，不改方向）」那几条神煞、空亡，可以提一句，不能拿它改变方向，也不要因为它把阻力说成顺、把助力说成不顺。',
   '下一层只引用上一层的结论摘要（程序给的），不要重写上一层。',
   '问了某一方面的，只谈那一方面（依据里那一行），不要把性格、事业、财运、感情、健康都铺开。',
   '每一层最后一句以「小结：」开头，用一句话说这一层给下一层的底色。',

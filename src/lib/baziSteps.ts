@@ -6,6 +6,7 @@ import type { Aspect } from './aspects'
 import type { BaziChart, ElementName } from './bazi'
 import { baziBasis, elementOf, groupOf, hiddenOf, standing, type BaziBasis, type BaziFavor, type TenGroup } from './baziBasis'
 import { computeRelations, type Relation } from './relations'
+import { computeShenSha } from './shensha'
 import { DEFAULT_SCHOOLS, type SchoolSettings } from './schools'
 import { blend, clamp, DEPTH_WORDS, depthOf, nearVerdict, round2, verdictOf, type Because, type StepLayer, type Verdict } from './steps'
 
@@ -188,6 +189,39 @@ function aspectLine(chart: BaziChart, favor: BaziFavor, col: Column, rels: Relat
   return parts.length ? `${aspect}：${parts.join('；')}` : `${aspect}：这一层不直接牵动${aspect}的十神，主要看方向`
 }
 
+/** The 神煞 a 方面 may cite as a reference (docs/rfc/RFC-ai-steps.md §13.6); none for 整体 */
+export const REFERENCE_STARS: Record<Aspect, string[]> = {
+  整体: [],
+  事业: ['天乙贵人', '驿马', '将星'],
+  财运: ['禄神', '天乙贵人'],
+  感情: ['桃花', '红鸾', '天喜'],
+  学业: ['文昌贵人', '华盖'],
+  健康: ['羊刃'],
+}
+
+/** The opening of a reference line: cited, never scored */
+export const REFERENCE = '参考（各家说法不一，不改方向）'
+
+/**
+ * The 神煞 of the 方面 asked about that a layer's 干支 meets, and whether its 地支 falls in the day
+ * pillar's 空亡: references only, not scored. 贵人 are looked up from the 日干 only (the 年干 way is
+ * the one the schools dispute, docs/schools.md §5).
+ */
+function references(chart: BaziChart, kind: StepLayer['kind'], col: Column, aspect: Aspect, schools: SchoolSettings): Because[] {
+  const out: Because[] = []
+  const want = REFERENCE_STARS[aspect]
+  const branch = col.ganzhi[1]
+  if (want.length) {
+    const natal = chart.pillars.map((p) => ({ stem: p.stem.char, branch: p.branch.char }))
+    const stars = computeShenSha(natal, { ...schools, stemRef: 'dayOnly' }, [{ stem: col.ganzhi[0], branch }])[natal.length] ?? []
+    const names = want.filter((n) => stars.some((s) => s.name === n))
+    if (names.length) out.push({ text: `${REFERENCE}：${kind}${col.ganzhi}逢${names.join('、')}`, grade: 'C' })
+  }
+  const empty = chart.pillars[2].empty
+  if (empty.includes(branch)) out.push({ text: `${REFERENCE}：${kind}地支${branch}落在日柱空亡（${empty}）`, grade: 'C' })
+  return out
+}
+
 function layerOf(
   chart: BaziChart,
   basis: BaziBasis,
@@ -198,6 +232,7 @@ function layerOf(
   period: string,
   range: StepLayer['range'],
   aspect: Aspect,
+  schools: SchoolSettings,
   extra: Because[] = [],
 ): StepLayer {
   const { score, because, rels } = scoreLayer(chart, basis.favor, col, above, kind === '大运' ? 0.6 : 0.5)
@@ -211,7 +246,7 @@ function layerOf(
     verdict: verdictOf(score),
     near: nearVerdict(score),
     depth: 'full',
-    because: [...because, ...extra],
+    because: [...because, ...extra, ...references(chart, kind, col, aspect, schools)],
     aspect: aspectLine(chart, basis.favor, col, rels, aspect),
   }
 }
@@ -284,7 +319,7 @@ export function baziSteps(
     const from = `${d.startYear}-${String(chart.start.month).padStart(2, '0')}-${String(chart.start.day).padStart(2, '0')}`
     const next = chart.decades[di + 1]
     const to = next ? ymd(SolarDay.fromYmd(next.startYear, chart.start.month, chart.start.day).next(-1)) : `${d.endYear}-12-31`
-    layers.push(layerOf(chart, basis, '大运', col, [], `大运 ${d.ganzhi}（${d.startYear}–${d.endYear}）`, `d${di + 1}`, { from, to }, aspect))
+    layers.push(layerOf(chart, basis, '大运', col, [], `大运 ${d.ganzhi}（${d.startYear}–${d.endYear}）`, `d${di + 1}`, { from, to }, aspect, schools))
     above.push(col)
   }
   const yearGz = SixtyCycleYear.fromYear(year).getSixtyCycle().getName()
@@ -296,7 +331,7 @@ export function baziSteps(
   if (when.kind === 'year' && di >= 0 && chart.decades[di].startYear === year)
     yearExtra.push({ text: `这一年${chart.start.month}月${chart.start.day}日交运，之前走${chart.decades[di - 1]?.ganzhi ?? '童限'}` })
   const yearCol = { label: '流年', ganzhi: yearGz }
-  layers.push(layerOf(chart, basis, '流年', yearCol, [...above], `流年 ${yearGz}（${year}）`, `${year}`, yearRange(year), aspect, yearExtra))
+  layers.push(layerOf(chart, basis, '流年', yearCol, [...above], `流年 ${yearGz}（${year}）`, `${year}`, yearRange(year), aspect, schools, yearExtra))
   above.push(yearCol)
 
   if (day) {
@@ -308,11 +343,11 @@ export function baziSteps(
     const mgz = sm.getSixtyCycle().getName()
     const monthCol = { label: '流月', ganzhi: mgz }
     const mperiod = `${year}/m${String(mi + 1).padStart(2, '0')}`
-    layers.push(layerOf(chart, basis, '流月', monthCol, [...above], `流月 ${mgz}（${md(first)}起）`, mperiod, { from: ymd(first), to: ymd(last) }, aspect))
+    layers.push(layerOf(chart, basis, '流月', monthCol, [...above], `流月 ${mgz}（${md(first)}起）`, mperiod, { from: ymd(first), to: ymd(last) }, aspect, schools))
     above.push(monthCol)
     if (when.kind === 'day') {
       const dgz = day.getSixtyCycleDay().getSixtyCycle().getName()
-      layers.push(layerOf(chart, basis, '流日', { label: '流日', ganzhi: dgz }, [...above], `流日 ${dgz}（${when.month}月${when.day}日）`, ymd(day), { from: ymd(day), to: ymd(day) }, aspect))
+      layers.push(layerOf(chart, basis, '流日', { label: '流日', ganzhi: dgz }, [...above], `流日 ${dgz}（${when.month}月${when.day}日）`, ymd(day), { from: ymd(day), to: ymd(day) }, aspect, schools))
     }
   }
 

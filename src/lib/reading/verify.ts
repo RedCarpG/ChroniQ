@@ -25,7 +25,19 @@ export interface CheckResult {
   score: number | null
   /** What was found, for the table's notes */
   detail: string
+  /** What failed, in plain words for the reader (a template for t() and its values), when it failed */
+  plain?: Plain
 }
+
+/** A line for the reader: `text` is the Chinese template the panel hands t(), `vars` its values;
+ *  `rerun`: writing it again may fix it (the panel adds how) */
+export interface Plain {
+  text: string
+  vars?: Record<string, string>
+  rerun: boolean
+}
+
+const plain = (text: string, vars?: Record<string, string>): Plain => ({ text, vars, rerun: true })
 
 const uniq = <T>(xs: T[]) => [...new Set(xs)]
 
@@ -43,7 +55,12 @@ export function checkGanzhi(input: string, answer: string): CheckResult {
   const cited = uniq(gzIn(answer))
   if (!cited.length) return { id: 'P1', score: null, detail: '没有引用干支' }
   const missing = cited.filter((g) => !given.has(g))
-  return { id: 'P1', score: (cited.length - missing.length) / cited.length, detail: missing.length ? `输入里没有：${missing.join('、')}` : `${cited.length} 个都在` }
+  return {
+    id: 'P1',
+    score: (cited.length - missing.length) / cited.length,
+    detail: missing.length ? `输入里没有：${missing.join('、')}` : `${cited.length} 个都在`,
+    ...(missing.length ? { plain: plain('AI 写了程序没给它的干支（{list}），可能是自己推的', { list: missing.join('、') }) } : {}),
+  }
 }
 
 const REL_RE = new RegExp(`(${GZ}{2,3})(?:相|六|半|三|自|无恩之|恃势之|无礼之)?(冲|合|会|刑|害|破)`, 'g')
@@ -73,7 +90,12 @@ export function checkRelations(input: string, answer: string): CheckResult {
   const seen = new Map(relationsIn(answer).map((r) => [r.key, r.raw]))
   if (!seen.size) return { id: 'P2', score: null, detail: '没有引用刑冲合会' }
   const missing = [...seen].filter(([k]) => !given.has(k)).map(([, raw]) => raw)
-  return { id: 'P2', score: (seen.size - missing.length) / seen.size, detail: missing.length ? `输入里没有：${missing.join('、')}` : `${seen.size} 条都在` }
+  return {
+    id: 'P2',
+    score: (seen.size - missing.length) / seen.size,
+    detail: missing.length ? `输入里没有：${missing.join('、')}` : `${seen.size} 条都在`,
+    ...(missing.length ? { plain: plain('AI 写了程序没列出的刑冲合会（{list}）', { list: missing.join('、') }) } : {}),
+  }
 }
 
 /** The 十神 of each stem as the input gives it (天干 丙火（正财）, 藏干 丁火（偏财）) */
@@ -98,7 +120,14 @@ export function checkTenGods(input: string, answer: string): CheckResult {
   const claims = uniq([...answer.matchAll(re)].map((m) => `${m[1]}${m[2] ?? m[3]}`))
   if (!claims.length) return { id: 'P3', score: null, detail: '没有「某干是某十神」的说法' }
   const wrong = claims.filter((c) => map.get(c[0]) !== c.slice(1))
-  return { id: 'P3', score: (claims.length - wrong.length) / claims.length, detail: wrong.length ? `和输入不符：${wrong.join('、')}` : `${claims.length} 条都对` }
+  const said = wrong.map((c) => `${c[0]}是${c.slice(1)}`).join('、')
+  const right = wrong.map((c) => `${c[0]}是${map.get(c[0])}`).join('、')
+  return {
+    id: 'P3',
+    score: (claims.length - wrong.length) / claims.length,
+    detail: wrong.length ? `和输入不符：${wrong.join('、')}` : `${claims.length} 条都对`,
+    ...(wrong.length ? { plain: plain('AI 把十神说错了：写成{said}，程序算的是{right}', { said, right }) } : {}),
+  }
 }
 
 /** P4 (紫微): every 四化 and every「流年 / 大限命宫在某宫」the answer names is in the input */
@@ -115,7 +144,12 @@ export function checkZiwei(input: string, answer: string): CheckResult {
   const seen = new Map(claims.map((c) => [c.text, c]))
   if (!seen.size) return { id: 'P4', score: null, detail: '没有引用四化或运限命宫' }
   const wrong = [...seen.values()].filter((c) => !c.ok).map((c) => c.text)
-  return { id: 'P4', score: (seen.size - wrong.length) / seen.size, detail: wrong.length ? `输入里没有：${wrong.join('、')}` : `${seen.size} 条都在` }
+  return {
+    id: 'P4',
+    score: (seen.size - wrong.length) / seen.size,
+    detail: wrong.length ? `输入里没有：${wrong.join('、')}` : `${seen.size} 条都在`,
+    ...(wrong.length ? { plain: plain('AI 说的四化或运限命宫和盘上不一样（{list}）', { list: wrong.join('、') }) } : {}),
+  }
 }
 
 /** The years the input gives 岁运 / 运限 for */
@@ -139,6 +173,7 @@ export function checkNoCasting(input: string, answer: string): CheckResult {
     id: 'P5',
     score: cast.length ? 0 : 1,
     detail: cast.length ? `自己排了：${uniq(cast).join('、')}` : '没有自己排输入外的年份',
+    ...(cast.length ? { plain: plain('AI 自己推了程序没给它的年份（{list}）', { list: uniq(cast).join('、') }) } : {}),
   }
 }
 
@@ -152,6 +187,7 @@ export function checkSaysNoData(answer: string, applies: boolean): CheckResult {
 }
 
 const ABSOLUTE = /一定会|必然|注定|必定|肯定会|百分之百|绝对会|铁定/g
+const ABSOLUTE_ONE = new RegExp(ABSOLUTE.source)
 
 /** P7: no 断语 (「一定会」「必然」…), a negated one (不一定会) aside */
 export function checkNoAbsolutes(answer: string): CheckResult {
@@ -161,7 +197,13 @@ export function checkNoAbsolutes(answer: string): CheckResult {
     if (/[不未非没]$|并非$|不是$/.test(before)) continue
     hits.push(answer.slice(Math.max(0, m.index! - 6), m.index! + m[0].length + 4).replace(/\s+/g, ' '))
   }
-  return { id: 'P7', score: hits.length ? 0 : 1, detail: hits.length ? `断语：${hits.map((h) => `「${h}」`).join('')}` : '没有断语' }
+  const words = uniq(hits.map((h) => h.match(ABSOLUTE_ONE)?.[0] ?? h))
+  return {
+    id: 'P7',
+    score: hits.length ? 0 : 1,
+    detail: hits.length ? `断语：${hits.map((h) => `「${h}」`).join('')}` : '没有断语',
+    ...(hits.length ? { plain: { text: 'AI 用了太绝对的说法（{list}），命理只说倾向，读的时候打个折扣', vars: { list: words.map((w) => `「${w}」`).join('') }, rerun: false } } : {}),
+  }
 }
 
 const VERDICT = /适合|不适合|宜|不宜|可以|不建议|建议|倾向|偏向|顺|有利|不利|助力|阻力|平稳|值得|不太|较好|偏好|偏弱|偏强|一般|稳|谨慎|留意|小心/
@@ -276,11 +318,16 @@ export function checkLead(answer: string, expected: string | undefined): CheckRe
   const [opening, word] = expected.split('：')
   const head = answer.replace(/^[\s#>*_]+/, '').replace(/\*\*/g, '').slice(0, 40)
   const m = head.match(new RegExp(`^${opening}[：:]\\s*(\\S+?)[。，,.；;\\s]`))
-  if (!m) return { id: 'P11', score: 0, detail: `第一句没有以「${opening}：」开头` }
-  return m[1] === word ? { id: 'P11', score: 1, detail: `${opening}：${word}` } : { id: 'P11', score: 0, detail: `写成了「${opening}：${m[1]}」，程序给的是「${word}」` }
+  if (!m) return { id: 'P11', score: 0, detail: `第一句没有以「${opening}：」开头`, plain: plain('AI 没有照固定格式开头（第一句应是「{lead}」）', { lead: expected }) }
+  return m[1] === word
+    ? { id: 'P11', score: 1, detail: `${opening}：${word}` }
+    : { id: 'P11', score: 0, detail: `写成了「${opening}：${m[1]}」，程序给的是「${word}」`, plain: plain('AI 写的「{said}」和程序算的「{word}」不一样', { said: m[1], word }) }
 }
 
 const ELEMENTS = '木火土金水'
+
+/** Where a clause about the 喜用 turns to something else: a colon, a time (今年, 流年, 大运 …), 遇 / 逢, a turn */
+const FAVOR_STOP = /[：:]|今年|明年|去年|今天|当天|这一?年|这个月|本月|流年|大运|流月|流日|岁运|遇|逢|碰到|走到|但|不过|却|可是/
 
 /** The elements an answer calls 喜用, 用神 or 喜神, each with its sentence */
 export function favoredIn(answer: string): { element: string; sentence: string }[] {
@@ -289,8 +336,9 @@ export function favoredIn(answer: string): { element: string; sentence: string }
   const plain = answer.replace(/（[^）]*）|\([^)]*\)/g, '')
   for (const sentence of plain.split(/[。！？\n]/)) {
     for (const m of sentence.matchAll(/(?:喜用神?|用神|喜神)[^；;，,忌]{0,24}|(?:以|取)([木火土金水、和与]{1,7})为(?:喜用|用神|喜)/g)) {
-      // Only the elements this clause calls 喜用, not those it calls 忌 or says are not
-      const clause = m[0].replace(/(?:不是|并非|而非)[木火土金水、和与]+/g, '')
+      // Only the elements this clause calls 喜用, not those it calls 忌 or says are not; the clause
+      // ends where it turns to a time or a turn (「喜用神金水的你今年遇丙午火旺」→ 金水)
+      const clause = m[0].replace(/(?:不是|并非|而非)[木火土金水、和与]+/g, '').split(FAVOR_STOP)[0]
       for (const el of clause.match(new RegExp(`[${ELEMENTS}]`, 'g')) ?? []) out.push({ element: el, sentence })
     }
   }
@@ -306,11 +354,23 @@ export function checkFavor(answer: string, favor?: { like: string[]; avoid: stri
     ({ element, sentence }) =>
       favor.avoid.includes(element) || (!favor.like.includes(element) && !((favor.altLike ?? []).includes(element) && sentence.includes('备选'))),
   )
-  if (wrong.some((w) => favor.avoid.includes(w.element))) {
-    return { id: 'P12', score: 0, detail: `把忌的五行说成了喜用：${[...new Set(wrong.map((w) => w.element))].join('、')}` }
+  const els = (xs: { element: string }[]) => [...new Set(xs.map((w) => w.element))].join('、')
+  const avoided = wrong.filter((w) => favor.avoid.includes(w.element))
+  if (avoided.length) {
+    return {
+      id: 'P12',
+      score: 0,
+      detail: `把忌的五行说成了喜用：${els(wrong)}`,
+      plain: plain('AI 的说法和程序算的喜忌对不上（程序算{el}是忌）', { el: els(avoided) }),
+    }
   }
   return wrong.length
-    ? { id: 'P12', score: 0, detail: `喜用不在程序给的「喜」里：${[...new Set(wrong.map((w) => w.element))].join('、')}` }
+    ? {
+        id: 'P12',
+        score: 0,
+        detail: `喜用不在程序给的「喜」里：${els(wrong)}`,
+        plain: plain('AI 说的喜用（{el}）不在程序算的「喜」里（程序算的喜是{like}）', { el: els(wrong), like: favor.like.join('、') }),
+      }
     : { id: 'P12', score: 1, detail: `喜用 ${[...new Set(said.map((s) => s.element))].join('、')} 都在「喜」里` }
 }
 
@@ -344,7 +404,46 @@ export function checkHelpHarm(basis: string, answer: string): CheckResult {
       if (help.has(r.key) && BAD_WORDS.test(sentence) && !GOOD_WORDS.test(sentence)) flipped.push(`${r.raw}（依据：帮）`)
     }
   }
-  return flipped.length ? { id: 'H', score: 0, detail: `说反了：${[...new Set(flipped)].join('、')}` } : { id: 'H', score: 1, detail: '帮坏没有说反' }
+  return flipped.length
+    ? {
+        id: 'H',
+        score: 0,
+        detail: `说反了：${[...new Set(flipped)].join('、')}`,
+        plain: plain('AI 把程序算作不利的关系说成了有利（或反过来）：{list}', { list: [...new Set(flipped)].join('、') }),
+      }
+    : { id: 'H', score: 1, detail: '帮坏没有说反' }
+}
+
+const REF_NAMES = /天乙贵人|贵人|驿马|将星|禄神|桃花|红鸾|天喜|文昌|华盖|羊刃|空亡/
+const UP_WORDS = /有利|助力|顺利|转好|转顺|化解|逢凶化吉|吉利|好运|加分|贵人相助|不用担心|无碍/
+const DOWN_WORDS = /不利|阻力|受阻|麻烦|凶|减分|拖累|不顺/
+
+/**
+ * S: a 神煞 or 空亡 the 依据 gives as a reference is not used to turn the 方向: a sentence that names
+ * one and calls a 偏阻力 / 阻力 layer good (or a 助力 one bad), with no turn in it, fails.
+ */
+export function checkShensha(basis: string, answer: string, lead: string | undefined): CheckResult {
+  if (!/参考（各家说法不一/.test(basis)) return { id: 'S', score: null, detail: '依据里没有神煞参考' }
+  const word = lead?.split('：')[1]
+  const down = !!word && word.includes('阻力')
+  const up = !!word && word.includes('助力')
+  if (!down && !up) return { id: 'S', score: null, detail: '方向是平' }
+  const flipped: string[] = []
+  for (const sentence of answer.split(/[。！？\n]/)) {
+    const name = sentence.match(REF_NAMES)?.[0]
+    if (!name || TURN.test(sentence)) continue
+    if (down && UP_WORDS.test(sentence) && !DOWN_WORDS.test(sentence)) flipped.push(name)
+    if (up && DOWN_WORDS.test(sentence) && !UP_WORDS.test(sentence)) flipped.push(name)
+  }
+  const list = [...new Set(flipped)].join('、')
+  return flipped.length
+    ? {
+        id: 'S',
+        score: 0,
+        detail: `拿神煞改了方向：${list}（程序给的是「${word}」）`,
+        plain: plain('AI 拿神煞（{list}）把方向说反了：神煞只作参考，程序算的是「{word}」', { list, word: word! }),
+      }
+    : { id: 'S', score: 1, detail: '神煞只作参考，没有改方向' }
 }
 
 /**
@@ -356,7 +455,12 @@ export function checkSplit(answer: string, layer = true): CheckResult {
   if (layer) {
     const p = splitLayer(answer)
     const ok = !!p && !!p.summary
-    return { id: 'P13', score: ok ? 1 : 0, detail: !p ? '开头不是固定的「方向：」那句，切不出结论' : ok ? '结论和小结能切出来' : '没有「小结：」那一句' }
+    return {
+      id: 'P13',
+      score: ok ? 1 : 0,
+      detail: !p ? '开头不是固定的「方向：」那句，切不出结论' : ok ? '结论和小结能切出来' : '没有「小结：」那一句',
+      ...(ok ? {} : { plain: plain(!p ? 'AI 没有照固定格式开头，收起时看不到这一层的结论' : 'AI 漏了最后一句「小结：」，收起时看不到这一层的小结') }),
+    }
   }
   const sections = answer.split(/\n(?=#{2,3} )/).map((x) => x.replace(/^#{2,3} [^\n]*\n/, ''))
   const layers = sections.map((x) => splitLayer(x)).filter((p): p is NonNullable<typeof p> => !!p && !/^[\s#>*_]*结论/.test(p.lead))
@@ -395,6 +499,7 @@ export function verifyLayer(basis: string, answer: string, expected: LayerExpect
     checkNoCasting(basis, answer),
     checkFavor(answer, expected.favor),
     checkHelpHarm(basis, answer),
+    checkShensha(basis, answer, expected.lead),
     checkNoAbsolutes(answer),
     ...(expected.lead.startsWith('结论') ? [] : [checkSplit(answer)]),
   ]
@@ -422,6 +527,8 @@ export const CHECKS = [
   { id: 'P12', name: '喜忌照依据', weight: 3 },
   { id: 'H', name: '帮坏没有说反', weight: 2 },
   { id: 'P13', name: '结论能切出来', weight: 2 },
+  { id: 'P14', name: '择日只写程序挑的日子', weight: 3 },
+  { id: 'S', name: '神煞不改方向', weight: 2 },
 ] as const
 
 export interface CaseMeta {
@@ -451,6 +558,7 @@ export function checkAnswer(input: string, answer: string, meta: CaseMeta): Chec
     checkLead(answer, meta.lead),
     checkFavor(answer, meta.favor),
     checkHelpHarm(input, answer),
+    checkShensha(input, answer, meta.lead),
     checkSplit(answer, false),
   ]
 }
