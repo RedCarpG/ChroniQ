@@ -227,8 +227,13 @@ function score() {
     const answers = files.map((f) => read(join(dir, f)))
     answers.forEach((answer, i) => {
       const n = i + 1
-      const res: CheckResult[] = checkAnswer(input, answer, meta)
-      writeFileSync(join(dir, `judge-${n}.prompt.md`), judgePrompt(meta, input, answer))
+      // (layered) the 结论 request gives the 流月 too, so the answer is checked against it as well
+      const conclusion = join(dir, 'layered', `conclusion-${n}.md`)
+      const given = existsSync(conclusion) ? `${input}
+
+${read(conclusion)}` : input
+      const res: CheckResult[] = checkAnswer(given, answer, meta)
+      writeFileSync(join(dir, `judge-${n}.prompt.md`), judgePrompt(meta, given, answer))
       const judgeFile = join(dir, `judge-${n}.json`)
       const judged: Record<string, number | null | string> = existsSync(judgeFile) ? JSON.parse(read(judgeFile)) : {}
       const llm = RUBRIC.map((r) => (typeof judged[r.id] === 'number' ? (judged[r.id] as number) : null))

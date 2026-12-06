@@ -77,6 +77,9 @@ describe('each slip is caught', () => {
     expect(checkNoCasting(input, '2027年（丁未）').score).toBe(0)
     expect(checkNoCasting(input, '2026 年流年丙午').score).toBe(1)
     expect(checkNoCasting(input, '2027 年的数据没有给；命宫丁未').score).toBe(1)
+    // a 紫微 layer's basis names its year as 「流年 丙午（农历2026年）」
+    const layer = '③ 流年 丙午（农历2026年）：偏阻力。流年命宫在本命迁移宫（午）'
+    expect(checkNoCasting(layer, '今年（农历 2026 年，丙午）事业偏阻力').score).toBe(1)
   })
 
   it('not saying a time is missing', () => {
@@ -111,6 +114,9 @@ describe('consistency across runs', () => {
     expect(yongshenOf('喜用神是我的判断，不是脚本算的。\n- 喜用神：金、水。')).toBe('水金')
     expect(yongshenOf('喜用神（我的判断）：用扶抑法。\n- **首选金（印星）**\n- **其次水（比劫）**')).toBe('水金')
     expect(yongshenOf('喜用神：以金（印星）为首选，水（比劫）为次选；土、木、火要留意')).toBe('水金')
+    expect(yongshenOf('你的喜用神以金（印）为主、水（比劫）为辅，木、火是忌；')).toBe('水金')
+    expect(yongshenOf('你的喜用神是金（印）和水（比劫，帮身），木、火是忌，土要看情况。')).toBe('水金')
+    expect(yongshenOf('你的喜用神是水、金、木（水是主用神，用来化解偏重的印火；金帮你），忌火和土。')).toBe('木水金')
     const a = '结论：偏助力。整体偏向助力。\n\n喜用神取金水。'
     const b = '**结论：阻力**。整体是阻力。\n\n喜用金水。'
     expect(checkConsistency([a, a, a]).score).toBe(1)
@@ -119,6 +125,8 @@ describe('consistency across runs', () => {
     // Without「结论：」the direction half is lost, even when the wording agrees (虽然…但整体偏阻力)
     const c = '虽然有贵人，但整体偏阻力。\n\n喜用神取金水。'
     expect(checkConsistency([c, c]).score).toBe(0.5)
+    // 紫微 names no 喜用: the 结论 alone counts
+    expect(checkConsistency(['结论：平。今年守成。', '结论：平。先稳住。']).score).toBe(1)
     expect(leadWord(b)).toBe('阻力')
     expect(leadWord('# 结论：偏阻力（2027 年）')).toBe('偏阻力')
   })

@@ -119,7 +119,7 @@ export function checkZiwei(input: string, answer: string): CheckResult {
 
 /** The years the input gives 岁运 / 运限 for */
 export function coveredYears(input: string): number[] {
-  const ys = [...input.matchAll(/(?:岁运（|运限（农历 |流年 \S\S（)(\d{4})/g)].map((m) => Number(m[1]))
+  const ys = [...input.matchAll(/(?:岁运（|运限（农历 ?|流年 \S\S（(?:农历 ?)?)(\d{4})/g)].map((m) => Number(m[1]))
   return uniq(ys)
 }
 
@@ -218,8 +218,13 @@ export function checkOneAspect(answer: string, aspect: string | undefined): Chec
 export function yongshenOf(answer: string): string {
   // The elements up to the end of that clause (「以金为首选，水为次选；忌火土」→ 金水)
   // the first mention that names any (「喜用神是我的判断」names none)
-  for (const m of answer.matchAll(/(?:喜用神?|用神|喜神)[^。；;\n忌]{0,40}/g)) {
-    const els = m[0].match(/[木火土金水]/g)
+  // the asides in brackets and the clauses that call something 忌 or 看情况 left out
+  // (「以金（印）为主、水为辅，木、火是忌，土要看情况」→ 金水)
+  const plain = answer.replace(/（[^）]*）|\([^)]*\)/g, '')
+  for (const m of plain.matchAll(/(?:喜用神?|用神|喜神)[^。；;\n]{0,40}/g)) {
+    const cut = /忌|不喜|看情况/
+    const kept = m[0].split(/[，,]/).filter((c, i) => i === 0 || !cut.test(c))
+    const els = kept.map((c) => c.split(cut)[0]).join('').match(/[木火土金水]/g)
     if (els) return [...new Set(els)].sort().join('')
   }
   // or as a ranked list (「首选金」「其次水」)
@@ -250,7 +255,9 @@ export function checkConsistency(answers: string[]): CheckResult {
   const ys = answers.map(yongshenOf)
   const vs = answers.map((a) => leadWord(a) ?? '')
   const same = (xs: string[]) => xs.every((x) => x === xs[0])
-  const score = ((same(ys) && ys[0] ? 1 : 0) + (same(vs) && vs[0] ? 1 : 0)) / 2
+  const verdictSame = same(vs) && vs[0] ? 1 : 0
+  // a 紫微 reading names no 喜用: only the 结论 counts
+  const score = ys.every((y) => !y) ? verdictSame : ((same(ys) && ys[0] ? 1 : 0) + verdictSame) / 2
   return { id: 'P10', score, detail: `喜用 ${ys.map((y) => y || '未说').join(' / ')}；结论 ${vs.map((v) => v || '没有「结论：」').join(' / ')}` }
 }
 
@@ -299,6 +306,8 @@ export function checkFavor(answer: string, favor?: { like: string[]; avoid: stri
 const GOOD_WORDS = /有利|助力|利于|好事|顺利|加分|帮你|帮到|是好的/
 const BAD_WORDS = /不利|阻力|麻烦|坏事|减分|拖累|压力大|受阻/
 const TURN = /但|不过|然而|却|只是|虽/
+// Words that already put a relation on the bad side (「木是你的忌，这会把一部分助力抵掉」)
+const HARM_HINT = /忌|抵掉|抵消|削弱|减弱|冲淡|打折/
 
 /** The relations the 依据 marks as 帮 or 坏, keyed as relationsIn keys them */
 export function helpHarmOf(basis: string): { help: Set<string>; harm: Set<string> } {
@@ -320,7 +329,7 @@ export function checkHelpHarm(basis: string, answer: string): CheckResult {
   for (const sentence of answer.split(/[。！？\n]/)) {
     if (TURN.test(sentence)) continue
     for (const r of relationsIn(sentence)) {
-      if (harm.has(r.key) && GOOD_WORDS.test(sentence) && !BAD_WORDS.test(sentence)) flipped.push(`${r.raw}（依据：坏）`)
+      if (harm.has(r.key) && GOOD_WORDS.test(sentence) && !BAD_WORDS.test(sentence) && !HARM_HINT.test(sentence)) flipped.push(`${r.raw}（依据：坏）`)
       if (help.has(r.key) && BAD_WORDS.test(sentence) && !GOOD_WORDS.test(sentence)) flipped.push(`${r.raw}（依据：帮）`)
     }
   }

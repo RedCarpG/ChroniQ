@@ -78,6 +78,8 @@ describe('核对', () => {
     expect([...helpHarmOf(basis).help]).toEqual(['卯酉冲'])
     expect(checkHelpHarm(basis, '壬丁合木对你有利。').score).toBe(0)
     expect(checkHelpHarm(basis, '壬丁合木看似有利，但合住了喜用。').score).toBe(1)
+    // said bad in other words: the 助力 is taken away
+    expect(checkHelpHarm(basis, '壬丁合木，木是你的忌，这会把一部分助力抵掉。').score).toBe(1)
     expect(checkHelpHarm(basis, '卯酉相冲是阻力。').detail).toBe('说反了：卯酉冲（依据：帮）')
   })
 
