@@ -5,6 +5,7 @@
 ## 先读什么
 
 - [`docs/development.md`](docs/development.md)：技术栈、目录、本地命令，以及几条硬规矩（英文界面词典、繁體专有名词、命理页「简洁 / 详细」与「一幕就是一屏」、PWA 更新）。动界面前必读。
+- [`docs/DESIGN.md`](docs/DESIGN.md)：界面设计约定（风格家族、颜色和字号在哪、例外、截图检查的命令、已知要改的）。改界面前先读它；有 `ui-baseline` skill 就一起用，古风页的做法另见 `immersive-cultural-ui` skill。
 - [`docs/features.md`](docs/features.md)：每个页面现在做什么，改功能前先对一下。
 - [`docs/schools.md`](docs/schools.md)：命理流派差异和出处可信度。改排盘规则、神煞、起运等先看这里，新增流派选项也要写进去。
 - [`docs/SPEC.zh-CN.md`](docs/SPEC.zh-CN.md)（英文版 `SPEC.en.md`）：产品范围、输入与时间契约。
@@ -43,7 +44,7 @@ npm run build:core
 npm run check:core
 ```
 
-改了预览版相关的构建（`scripts/preview.ts`、`scripts/pwa.ts`、`scripts/sw-template.js`、`vite.config.ts`）时，再用 `CHRONIQ_CHANNEL=dev npm run build` 构建一次，把两份产物分别放到静态服务器的 `/ChroniQ/` 和 `/ChroniQ/dev/` 下打开看。界面改动按 `docs/development.md` 里各节的「检查」截图（宽屏、手机、英文界面、深浅色）。
+改了预览版相关的构建（`scripts/preview.ts`、`scripts/pwa.ts`、`scripts/sw-template.js`、`vite.config.ts`）时，再用 `CHRONIQ_CHANNEL=dev npm run build` 构建一次，把两份产物分别放到静态服务器的 `/ChroniQ/` 和 `/ChroniQ/dev/` 下打开看。界面改动按 `docs/development.md` 里各节的「检查」截图（宽屏、手机、英文界面、深浅色），再照 `docs/DESIGN.md`「截图检查」跑一遍排版检查。
 
 ## 语言
 
