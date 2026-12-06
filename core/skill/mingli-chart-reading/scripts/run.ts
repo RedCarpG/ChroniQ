@@ -1,7 +1,7 @@
 // What the chart script of the skill mingli-chart-reading does (chart.ts runs it): a birth (or a day)
 // in, the chart chroniq-core casts for it out, in the plain Chinese text ChroniQ hands its own AI 解读
 // (src/lib/chartText), and the 分步依据 of a 分步推演 (steps). It reads nothing but its arguments (and,
-// for verify, the two files named), writes nothing anywhere and sends nothing over the network.
+// for verify and recall, the files named), writes nothing anywhere and sends nothing over the network.
 import {
   almanacText,
   ASPECTS,
@@ -92,6 +92,8 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
             如 steps bazi --date … --year 2027 --aspect 事业
   verify    核对写好的一层：verify --basis <steps 的输出文件> --answer <写好的文字文件> --layer 流年
             （--layer 写 本命、大运、大限、流年、流月、流日 或 结论）
+  recall    原样打印存下的一层全文：recall --file <各层全文的文件> --layer 流年
+            （文件里一层一个「## ③ 流年 …」小标题；用户要看某层的理由时贴它的输出，不靠抄）
   aspects   按方面看什么：事业、财运、感情、健康、学业各看哪些十神、宫位、星曜和宜忌（和网页 AI 解读同一张表）；
             可只列一项，如 aspects 感情
   schools   列出所有流派选项（--school 用的键和值）
@@ -111,7 +113,7 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
   --month YYYY-MM       steps 看这个月（流月）
   --aspect 事业         steps 只看这一方面：事业、财运、感情、健康、学业（默认整体）
   --from 流年           steps 只打印这一层及以下的完整依据，上面各层只给摘要（同一个对话里换时间再问时用）
-  --layer 流年          steps 只打印这一层的依据和出处（用户要看某层的理由时用）；verify 时是要核对的层
+  --layer 流年          steps 只打印这一层的依据和出处（用户要看某层的理由时用）；verify、recall 时是要核对、要打印的层
   --transit YYYY-MM-DD[THH:MM]   星盘行运，出生地时区的时刻（默认中午）
   --progress YYYY-MM-DD          星盘次限推运
   --partner-date / --partner-time / --partner-place / --partner-lunar / --partner-leap
@@ -132,7 +134,7 @@ const FLAGS = new Set(['lunar', 'leap', 'clock', 'help', 'version', 'partner-lun
 const VALUES = new Set([
   'date', 'time', 'gender', 'place', 'year', 'on', 'transit', 'progress', 'days', 'school',
   'partner-date', 'partner-time', 'partner-place', 'partner-gender',
-  'month', 'aspect', 'from', 'basis', 'answer', 'layer',
+  'month', 'aspect', 'from', 'basis', 'answer', 'layer', 'file',
 ])
 
 export function parseArgs(argv: string[]): Args {
@@ -637,9 +639,23 @@ function verify(args: Args, read: (path: string) => string): string {
   ].join('\n')
 }
 
+/** A layer as it was written, word for word: its section of the saved file, heading to the next heading */
+function recall(args: Args, read: (path: string) => string): string {
+  const file = str(args, 'file')
+  const layer = str(args, 'layer')
+  if (!file || !layer) throw new UsageError('recall 要两样：--file <各层全文的文件> --layer 流年')
+  if (![...LAYER_KINDS, '结论'].includes(layer)) throw new UsageError(`--layer 写：${[...LAYER_KINDS, '结论'].join('、')}`)
+  const lines = read(file).replace(/\r\n/g, '\n').split('\n')
+  const heading = (l: string) => /^#{1,3} /.test(l)
+  const start = lines.findIndex((l) => heading(l) && l.replace(/^#+\s*[①②③④⑤]?\s*/, '').startsWith(layer))
+  if (start < 0) throw new UsageError(`在 ${file} 里找不到「${layer}」这一层（要有「## ③ ${layer} …」这样的小标题）`)
+  const end = lines.findIndex((l, i) => i > start && heading(l))
+  return lines.slice(start, end < 0 ? undefined : end).join('\n').trimEnd()
+}
+
 // ---- Main ----
 
-const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'steps', 'verify', 'aspects', 'schools', 'cities']
+const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'steps', 'verify', 'recall', 'aspects', 'schools', 'cities']
 
 /** What the script prints for these arguments; a UsageError for a mistake in them */
 export function run(argv: string[], now = new Date(), read: (path: string) => string = () => {
@@ -658,6 +674,7 @@ export function run(argv: string[], now = new Date(), read: (path: string) => st
   }
   if (args._.length > (kind === 'steps' ? 2 : 1)) throw new UsageError(`多出来的参数：${args._.slice(kind === 'steps' ? 2 : 1).join(' ')}（选项都要用 --名字）`)
   if (kind === 'verify') return verify(args, read)
+  if (kind === 'recall') return recall(args, read)
   const schools = parseSchools(args.school)
   switch (kind) {
     case 'bazi':
