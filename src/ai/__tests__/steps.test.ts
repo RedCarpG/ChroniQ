@@ -22,7 +22,7 @@ function fake(answers: string[]) {
 
 describe('分步推演的请求', () => {
   it('sends each layer as one clean user message with the rules as the system prompt', async () => {
-    const f = fake(['旺衰：偏弱。底子偏弱。\n\n小结：靠金水。'])
+    const f = fake(['旺衰：偏弱。底子偏弱。\n\n要留意：别硬扛。\n能做的：先找帮手。\n\n小结：靠金水。'])
     const r = await runLayer(f.send, S, 0, { chartText: '（盘面）' }, 'zh', () => {})
     expect(f.sent).toHaveLength(1)
     expect(f.sent[0].turns).toHaveLength(1)
@@ -42,7 +42,7 @@ describe('分步推演的请求', () => {
   })
 
   it('re-runs once with what was wrong, then marks it', async () => {
-    const f = fake(['方向：偏助力。还不错。', '方向：阻力。改好了。\n\n小结：压力为主。'])
+    const f = fake(['方向：偏助力。还不错。', '方向：阻力。改好了。\n\n要留意：钱。\n能做的：理账。\n\n小结：压力为主。'])
     const r = await runLayer(f.send, S, 2, {}, 'zh', () => {})
     expect(f.sent).toHaveLength(2)
     expect(f.sent[1].turns).toHaveLength(1)
@@ -56,7 +56,7 @@ describe('分步推演的请求', () => {
   })
 
   it('does not re-run for a 断语 alone', async () => {
-    const f = fake(['方向：阻力。一定会很累。\n\n小结：累。'])
+    const f = fake(['方向：阻力。一定会很累。\n\n要留意：累。\n能做的：歇。\n\n小结：累。'])
     const r = await runLayer(f.send, S, 2, {}, 'zh', () => {})
     expect(f.sent).toHaveLength(1)
     expect(r.check.onlyAbsolutes).toBe(true)

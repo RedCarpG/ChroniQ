@@ -96,6 +96,7 @@ export function layerRequest(s: Steps, i: number, ask: AskAbout = {}): string {
     `- 第一句照抄「${leadOf(s, i)}。」`,
     `- ${LENGTH[l.depth]}`,
     s.aspect === '整体' ? '- 没有限定方面：说这一层整体的事和节奏。' : `- 只谈${s.aspect}（依据里「${s.aspect}：」那一行），别的方面不展开。`,
+    ...(l.depth === 'line' ? [] : ['- 小结前面另起两行：「要留意：」一句，「能做的：」一句（什么时候、先做什么）。']),
     '- 最后一句以「小结：」开头，一句话。',
   )
   return lines.join('\n')

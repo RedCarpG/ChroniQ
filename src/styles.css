@@ -3201,7 +3201,7 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
 .ai-rail-step.on { background: var(--accent-soft); border-bottom-width: 3px; border-bottom-color: var(--tone, var(--accent)); padding-bottom: 5px; }
 .ai-rail-step.on .nm { color: var(--text); }
 .ai-conclusion { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 8px; background: var(--accent-soft); }
-.ai-conclusion-head, .ai-layer summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-conclusion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-conclusion-title { font-family: var(--font-title); font-size: 15px; font-weight: 600; color: var(--accent); }
 .ai-fold { margin-left: auto; min-height: 32px; padding: 0 8px; font-size: 12.5px; color: var(--muted); }
 .ai-conclusion-body { display: grid; gap: 8px; }
@@ -3216,23 +3216,25 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
 .ai-conclusion-line { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--text); }
 /* 程序挑的日子 (择日) before anything is asked */
 .ai-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 12.5px; }
-.ai-layer { padding: 6px 0 6px 12px; border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-.ai-layer summary { cursor: pointer; list-style: none; }
-.ai-layer summary::-webkit-details-marker { display: none; }
-.ai-layer summary { position: relative; padding-left: 14px; }
-.ai-layer summary::before { content: '▸'; position: absolute; left: 0; top: 0.2em; color: var(--accent); font-size: 11px; }
-.ai-layer[open] summary::before { content: '▾'; }
-.ai-layer-name { flex: 0 1 auto; min-width: 0; font-family: var(--font-title); font-weight: 600; }
-.ai-layer[open] > summary { margin-bottom: 6px; }
-.ai-layer-meta { display: flex; justify-content: flex-end; margin: 0 0 6px; font-size: 12px; }
-.ai-layer-note { font-size: 11.5px; }
-.ai-layer summary .ai-rerun { margin-left: auto; }
-.ai-layer-gist { flex: 1 0 100%; font-size: 13.5px; line-height: 1.6; }
-.ai-layer[open] .ai-layer-gist { color: var(--muted); }
-.ai-layer-ref { margin-top: 10px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); }
-.ai-layer-ref-title { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
-.ai-layer-ref pre { margin: 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.6; border-radius: 8px; background: var(--surface); }
-.ai-layer-sources { margin: 6px 0 0; padding-left: 1.2em; font-size: 11.5px; line-height: 1.6; }
+/* A layer: name and 方向, the 小结, then 为什么 / 要留意 / 能做的, the program's basis */
+.ai-layer { display: grid; gap: 8px; padding: 12px 0 14px; border-top: 1px solid var(--border); }
+.ai-layer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-layer-name { flex: 0 1 auto; min-width: 0; margin: 0; font-family: var(--font-title); font-size: 15.5px; font-weight: 600; color: var(--text); }
+.ai-layer-head .ai-rerun { margin-left: auto; }
+.ai-layer-meta { display: flex; justify-content: flex-end; font-size: 12px; }
+.ai-layer-note { font-size: 12px; }
+.ai-layer-gist { display: block; font-size: 14px; line-height: 1.7; }
+.ai-part { display: grid; gap: 2px; }
+.ai-part > h5, .ai-part > summary { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--accent); }
+.ai-part > p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.ai-why > summary { display: flex; align-items: center; gap: 6px; width: max-content; min-height: 32px; cursor: pointer; list-style: none; }
+.ai-why > summary::-webkit-details-marker { display: none; }
+.ai-why > summary::after { content: '+'; color: var(--muted); }
+.ai-why[open] > summary::after { content: '−'; }
+.ai-layer-ref { padding-top: 4px; border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); }
+.ai-layer-ref > summary { display: flex; align-items: center; min-height: 32px; width: max-content; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.ai-layer-ref pre { margin: 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.6; border-radius: 8px; background: var(--surface-2); }
+.ai-layer-sources { margin: 6px 0 0; padding-left: 1.2em; font-size: 12px; line-height: 1.6; }
 .ai-layer-ref .ai-check { margin: 6px 0 0; }
 .ai-rerun, .ai-note-btn { height: 24px; padding: 0 8px; font-size: 12px; }
 .ai-check { font-size: 11.5px; color: var(--muted); }

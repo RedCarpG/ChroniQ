@@ -284,7 +284,6 @@ export function SteppedView({
 }) {
   const t = useT()
   const s = state.ask.steps
-  const { language } = useSettings()
   const root = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLElement>(null)
@@ -384,70 +383,22 @@ export function SteppedView({
           )}
         </section>
       )}
-      {s.layers.map((l, i) => {
-        const v = state.layers[i]
-        return (
-          <details key={l.period} id={id(i)} className="ai-layer" open={full}>
-            <summary>
-              <span className="ai-layer-name">{layerName(s, i)}</span>
-              {l.kind !== '本命' && <Tone verdict={l.verdict} />}
-              <LayerMarks view={v} />
-              {v.reused && (
-                <span className="ai-layer-note muted">
-                  {t('沿用 {month}月{day}日的推演', md(v.reused.createdAt))}
-                  {v.reused.model !== model && ` · ${v.reused.model}`}
-                </span>
-              )}
-              {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
-              {(v.status === 'done' || v.status === 'error') && !busy && (
-                <button
-                  type="button"
-                  className="ghost ai-rerun"
-                  title={t('重推这一层')}
-                  aria-label={t('重推这一层')}
-                  onClick={(e) => {
-                    // not a click on the summary: the layer stays as folded
-                    e.preventDefault()
-                    onRerun(i)
-                  }}
-                >
-                  ↻
-                </button>
-              )}
-              <LayerGist view={v} />
-            </summary>
-            {v.record && (
-              <div className="ai-layer-meta">
-                <RecordNote record={v.record} onSaved={(r) => onNoted(i, r)} />
-              </div>
-            )}
-            {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
-            {v.status === 'error' ? (
-              <p className="ai-error">{v.error}</p>
-            ) : v.text ? (
-              <LayerReasons text={v.text} />
-            ) : (
-              <p className="muted ai-thinking">{v.status === 'writing' ? t('正在推演…') : t('等待中…')}</p>
-            )}
-            <div className="ai-layer-ref">
-              <p className="ai-layer-ref-title">{t('程序算的依据')}</p>
-              <pre>{layerText(s, i)}</pre>
-              <ul className="ai-layer-sources muted">
-                {layerSources(s, i, language === 'en' ? 'en' : 'zh').map((x) => (
-                  <li key={x}>{t('出处')}：{x}</li>
-                ))}
-              </ul>
-              {v.status === 'done' && v.check && (
-                <p className={`ai-check ${v.check.passed ? 'ok' : 'bad'}`}>
-                  {v.check.passed ? t('已核对引用') : t('未通过核对')}
-                  {v.retried && v.check.passed ? ` · ${t('第一次没通过，重推了一次')}` : ''}
-                </p>
-              )}
-              {v.check && !v.check.passed && v.check.problems.length > 0 && <CheckDetails check={v.check} />}
-            </div>
-          </details>
-        )
-      })}
+      {s.layers.map((l, i) => (
+        <LayerCard
+          key={l.period}
+          s={s}
+          i={i}
+          view={state.layers[i]}
+          id={id(i)}
+          // the layer asked about shows why; the layers above only their 小结 (all open in 详细)
+          open={full || i === s.layers.length - 1}
+          full={full}
+          busy={busy}
+          model={model}
+          onRerun={onRerun}
+          onNoted={onNoted}
+        />
+      ))}
       {full && (
         <details className="ai-basis-text">
           <summary>{t('整份程序依据')}</summary>
@@ -455,6 +406,108 @@ export function SteppedView({
         </details>
       )}
     </div>
+  )
+}
+
+/**
+ * One layer: its name and 方向, the 小结, then 为什么 (folded but for the layer asked about), 要留意 and
+ * 能做的 (written since rules version 3; an older layer has neither, and they are not shown), and the
+ * program's basis with its sources and the check.
+ */
+function LayerCard({
+  s,
+  i,
+  view: v,
+  id,
+  open,
+  full,
+  busy,
+  model,
+  onRerun,
+  onNoted,
+}: {
+  s: Steps
+  i: number
+  view: LayerView
+  id: string
+  open: boolean
+  full: boolean
+  busy: boolean
+  model: string
+  onRerun: (i: number) => void
+  onNoted: (target: number, r: ReadingRecord) => void
+}) {
+  const t = useT()
+  const { language } = useSettings()
+  const l = s.layers[i]
+  const parts = v.text ? splitLayer(v.text) : null
+  // the sections only once the layer is written: while streaming a half line would flicker
+  const done = v.status === 'done'
+  return (
+    <article id={id} className="ai-layer" data-layer={i}>
+      <header className="ai-layer-head">
+        <h4 className="ai-layer-name">{layerName(s, i)}</h4>
+        {l.kind !== '本命' && <Tone verdict={l.verdict} />}
+        <LayerMarks view={v} />
+        {v.reused && (
+          <span className="ai-layer-note muted">
+            {t('沿用 {month}月{day}日的推演', md(v.reused.createdAt))}
+            {v.reused.model !== model && ` · ${v.reused.model}`}
+          </span>
+        )}
+        {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
+        {(v.status === 'done' || v.status === 'error') && !busy && (
+          <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
+            ↻
+          </button>
+        )}
+      </header>
+      <LayerGist view={v} />
+      {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
+      {v.status === 'error' ? (
+        <p className="ai-error">{v.error}</p>
+      ) : v.text ? (
+        <details className="ai-part ai-why" open={open}>
+          <summary>{t('为什么')}</summary>
+          <LayerReasons text={v.text} />
+        </details>
+      ) : null}
+      {done && parts?.watch && (
+        <section className="ai-part">
+          <h5>{t('要留意')}</h5>
+          <p>{parts.watch}</p>
+        </section>
+      )}
+      {done && parts?.todo && (
+        <section className="ai-part">
+          <h5>{t('能做的')}</h5>
+          <p>{parts.todo}</p>
+        </section>
+      )}
+      <details className="ai-layer-ref" open={full}>
+        <summary>{t('程序算的依据')}</summary>
+        <pre>{layerText(s, i)}</pre>
+        <ul className="ai-layer-sources muted">
+          {layerSources(s, i, language === 'en' ? 'en' : 'zh').map((x) => (
+            <li key={x}>
+              {t('出处')}：{x}
+            </li>
+          ))}
+        </ul>
+        {v.status === 'done' && v.check && (
+          <p className={`ai-check ${v.check.passed ? 'ok' : 'bad'}`}>
+            {v.check.passed ? t('已核对引用') : t('未通过核对')}
+            {v.retried && v.check.passed ? ` · ${t('第一次没通过，重推了一次')}` : ''}
+          </p>
+        )}
+        {v.check && !v.check.passed && v.check.problems.length > 0 && <CheckDetails check={v.check} />}
+      </details>
+      {v.record && (
+        <div className="ai-layer-meta">
+          <RecordNote record={v.record} onSaved={(r) => onNoted(i, r)} />
+        </div>
+      )}
+    </article>
   )
 }
 

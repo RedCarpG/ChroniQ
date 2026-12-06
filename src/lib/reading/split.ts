@@ -1,7 +1,8 @@
 // A written layer cut into what is read first and what is opened for the reasons
 // (docs/rfc/RFC-ai-steps.md §7.4): the fixed opening (「方向：…」「旺衰：…」「命宫：…」「结论：…」) and the
-// 「小结：」 line are the layer's conclusion, what lies between is the reasoning. No new format: the two
-// markers the reading rules already ask for are enough, so the split costs no tokens.
+// 「小结：」 line are the layer's conclusion, what lies between is the reasoning. Since rules version 3 a
+// layer written out also has a 「要留意：」 and a 「能做的：」 line before its 小结; older layers have
+// neither, and show as before.
 import type { Steps } from '../stepsText'
 
 export interface SplitLayer {
@@ -13,7 +14,14 @@ export interface SplitLayer {
   reasons: string
   /** The 小结 sentence without its label, or '' while not written yet */
   summary: string
+  /** The 「要留意：」 line without its label, when written */
+  watch?: string
+  /** The 「能做的：」 line without its label, when written */
+  todo?: string
 }
+
+/** A labelled line (「要留意：」「能做的：」) on its own line, bold or listed or not; `label` may be alternatives */
+const labelled = (label: string) => new RegExp(String.raw`(?:^|\n)[\s>*_-]*(?:${label})\**[：:]\**\s*([^\n]*)`)
 
 const OPENING = /^[\s#>*_]*(?:方向|旺衰|命宫|结论)\**[：:]/
 
@@ -32,10 +40,19 @@ export function splitLayer(text: string): SplitLayer | null {
   // 小结 is the last sentence: on its own line, or after the last 。 of a paragraph
   const marks = [...rest.matchAll(/(?:^|\n|(?<=[。！？]))[\s>*_]*小结\**[：:]/g)]
   const at = marks.length ? marks[marks.length - 1].index! : -1
-  const reasons = (at < 0 ? rest : rest.slice(0, at)).trim()
+  let reasons = (at < 0 ? rest : rest.slice(0, at)).trim()
+  const take = (label: string) => {
+    const m = labelled(label).exec(reasons)
+    if (!m) return undefined
+    reasons = (reasons.slice(0, m.index) + reasons.slice(m.index + m[0].length)).trim()
+    return m[1].replace(/[*_]+$/, '').trim() || undefined
+  }
+  // an English answer may put the labels in English, though the rules keep them in Chinese
+  const watch = take('要留意|Watch out')
+  const todo = take('能做的|What to do')
   const summary = at < 0 ? '' : rest.slice(at).replace(/^[\s>*_]*小结\**[：:]\s*/, '').split('\n')[0].trim()
   const leadRest = lead.replace(OPENING, '').replace(/^\s*\**[^。，,\s*]*\**[。，,]?\s*/, '').replace(/。$/, '')
-  return { lead, leadRest, reasons, summary }
+  return { lead, leadRest, reasons, summary, ...(watch ? { watch } : {}), ...(todo ? { todo } : {}) }
 }
 
 /** Where each part of a layer's program basis comes from (docs/schools.md, with its A / B / C) */

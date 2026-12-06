@@ -4,7 +4,7 @@
 // 「不能编」 and 「不宿命」 lines.
 
 /** Raised by hand whenever the rules or the scoring change, so layers written before are not reused */
-export const READING_RULES_VERSION = 2
+export const READING_RULES_VERSION = 3
 
 export type ReadingLang = 'zh' | 'en'
 
@@ -29,6 +29,7 @@ export const STEP_RULES = [
   '依据里「参考（各家说法不一，不改方向）」那几条神煞、空亡，可以提一句，不能拿它改变方向，也不要因为它把阻力说成顺、把助力说成不顺。',
   '下一层只引用上一层的结论摘要（程序给的），不要重写上一层。',
   '问了某一方面的，只谈那一方面（依据里那一行），不要把性格、事业、财运、感情、健康都铺开。',
+  '展开写和写一两句的层，在小结前面另起两行：「要留意：」一句话，这一层最需要当心的事，从依据里标「坏」或「忌」的那几条来，没有就说最弱的一处；「能做的：」一句话，具体到什么时候、先做什么。只写一句的层不写这两行。',
   '每一层最后一句以「小结：」开头，用一句话说这一层给下一层的底色。',
   '把术语用一句话讲明白；好的和需要留意的都说，语气温和，建议要具体（什么时候、先做什么），不要「保持积极」「多沟通」这类空话。',
   '用 Markdown，不加小标题（界面按层分好了），要点可以用短列表，不要表格。',
@@ -43,7 +44,7 @@ export const CONCLUSION_RULES = [
 
 const LANG_LINE: Record<ReadingLang, string> = {
   zh: '用简体中文回答。',
-  en: 'Write in English, but keep the fixed openings (方向：…, 旺衰：…, 命宫：…, 结论：…, 小结：) and the Chinese terms (干支, 十神, 星曜, 宫位) in Chinese, each term with a short English gloss the first time.',
+  en: 'Write in English, but keep the fixed openings (方向：…, 旺衰：…, 命宫：…, 结论：…, 要留意：, 能做的：, 小结：) and the Chinese terms (干支, 十神, 星曜, 宫位) in Chinese, each term with a short English gloss the first time.',
 }
 
 /** The system prompt of a layer request and of the conclusion request */

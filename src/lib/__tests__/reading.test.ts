@@ -3,7 +3,7 @@ import { buildBazi } from '../bazi'
 import { baziSteps } from '../baziSteps'
 import { conclusionRequest, favorSets, layerRequest, layerSummary, leadOf, noteOf } from '../reading/requests'
 import { READING_RULES_VERSION, readingRules, readingRulesMarkdown, STEP_RULES } from '../reading/rules'
-import { checkFavor, checkHelpHarm, checkLead, checkSplit, favoredIn, helpHarmOf, verifyLayer } from '../reading/verify'
+import { checkFavor, checkHelpHarm, checkLead, checkSections, checkSplit, favoredIn, helpHarmOf, verifyLayer } from '../reading/verify'
 import { layerSources, splitLayer } from '../reading/split'
 
 const A = buildBazi({ year: 1992, month: 3, day: 8, hour: 14, minute: 20, gender: 0 })
@@ -88,13 +88,17 @@ describe('核对', () => {
 
   it('passes a layer that keeps to its 依据, and lists what a layer got wrong', () => {
     const request = layerRequest(S, 2)
-    const good = verifyLayer(request, '方向：阻力。丁未年丁火是财，对偏弱的日主是耗；壬丁合木合住了年干的喜用。\n\n小结：压力为主。', { lead: '方向：阻力', favor: favorSets(S) })
+    const good = verifyLayer(
+      request,
+      '方向：阻力。丁未年丁火是财，对偏弱的日主是耗；壬丁合木合住了年干的喜用。\n\n要留意：花钱的事多看一眼。\n能做的：上半年先把账理清。\n\n小结：压力为主。',
+      { lead: '方向：阻力', favor: favorSets(S) },
+    )
     expect(good.passed).toBe(true)
     const bad = verifyLayer(request, '方向：偏助力。喜用神是火，2029 年己酉会更好，一定会升职。', { lead: '方向：阻力', favor: favorSets(S) })
     expect(bad.passed).toBe(false)
-    expect(bad.problems.map((p) => p.id)).toEqual(['P11', 'P1', 'P5', 'P12', 'P7', 'P13'])
+    expect(bad.problems.map((p) => p.id)).toEqual(['P11', 'P1', 'P5', 'P12', 'P7', 'P13', 'P15'])
     expect(bad.onlyAbsolutes).toBe(false)
-    const abs = verifyLayer(request, '方向：阻力。这一年一定会辛苦。\n\n小结：辛苦。', { lead: '方向：阻力' })
+    const abs = verifyLayer(request, '方向：阻力。这一年一定会辛苦。\n\n要留意：别硬扛。\n能做的：早点求助。\n\n小结：辛苦。', { lead: '方向：阻力' })
     expect(abs.onlyAbsolutes).toBe(true)
   })
 })
@@ -119,6 +123,25 @@ describe('结论和理由分开（7.4）', () => {
     expect(splitLayer('方向：平。理由在这。小结：守住。')!.reasons).toBe('理由在这。')
     expect(splitLayer('## 整体\n今年……')).toBeNull()
     expect(splitLayer('')).toBeNull()
+  })
+  it('takes out the 要留意 and 能做的 lines (rules version 3); an older layer has neither', () => {
+    const p = splitLayer('方向：偏阻力。今年压力偏多。\n\n- **壬丁合**：合住喜用。\n\n**要留意**：三月别签长约。\n- 能做的：先把手头的事收尾。\n\n小结：宜守。')!
+    expect(p.reasons).toBe('今年压力偏多。\n\n- **壬丁合**：合住喜用。')
+    expect(p.watch).toBe('三月别签长约。')
+    expect(p.todo).toBe('先把手头的事收尾。')
+    expect(p.summary).toBe('宜守。')
+    // an English answer may put the labels in English
+    expect(splitLayer('方向：平。理由。\nWatch out: March.\nWhat to do: wrap up.\n小结：守。')).toMatchObject({ watch: 'March.', todo: 'wrap up.', reasons: '理由。' })
+    const old = splitLayer(layer)!
+    expect(old.watch).toBeUndefined()
+    expect(old.todo).toBeUndefined()
+  })
+  it('P15: checks the two lines only where the request asked for them', () => {
+    const asked = '怎么写：\n- 小结前面另起两行：「要留意：」一句，「能做的：」一句（什么时候、先做什么）。'
+    expect(checkSections(asked, '方向：平。理由。\n要留意：甲。\n能做的：乙。\n小结：守。').score).toBe(1)
+    expect(checkSections(asked, '方向：平。理由。\n要留意：甲。\n小结：守。').score).toBe(0.5)
+    expect(checkSections(asked, '方向：平。理由。\n小结：守。')).toMatchObject({ score: 0, plain: { text: 'AI 漏了「要留意」和「能做的」两行' } })
+    expect(checkSections('怎么写：\n- 最后一句以「小结：」开头', '方向：平。理由。\n小结：守。').score).toBeNull()
   })
   it('names where each layer’s basis comes from', () => {
     expect(layerSources(S, 0).join('\n')).toMatch(/穷通宝鉴/)
