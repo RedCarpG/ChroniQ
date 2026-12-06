@@ -13,7 +13,7 @@ import { almanacText, baziText, fortuneText, qizhengText, starChartText, ziweiHo
 import { DEFAULT_SCHOOLS, type SchoolSettings } from '../lib/schools'
 import { aspectGuideText, type AspectSystem } from '../lib/aspects'
 import { solarToLunar } from '../lib/birth'
-import { NATAL, whenText, type AiFocus, type AiWhen } from './focus'
+import { NATAL, stepWhen as toStepWhen, whenText, type AiFocus, type AiWhen } from './focus'
 import type { QizhengChart } from '../lib/qizheng'
 import type { QizhengSchoolSettings } from '../lib/qizhengSchools'
 import type { StarSettings } from '../lib/starPrefs'
@@ -118,7 +118,7 @@ function monthNote(year: number, month: number): string {
  *  about (this year's when none: its 大运, 流年 and twelve 流月, with all they 刑冲合会; for a day,
  *  that day's 大运, 流年, 流月 and 流日, and its 黄历), and what to write */
 export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_SCHOOLS, now = new Date(), focus: AskFocus = WHOLE): string {
-  const when = focus.when
+  const when = toStepWhen(focus.when)
   // The 干支 year the data is for: the one asked about, or this one
   const year =
     when.kind === 'natal' ? baziYearOf(now) : when.kind === 'year' ? when.year : baziYearOf(new Date(when.year, when.month - 1, when.kind === 'day' ? when.day : 15))
@@ -171,7 +171,7 @@ export function ziweiPrompt(
   now = new Date(),
   focus: AskFocus = WHOLE,
 ): string {
-  const when = focus.when
+  const when = toStepWhen(focus.when)
   // The lunar date the 运限 are read at: a year's from the middle of its lunar year, past 正月 and
   // 立春 alike (as the skill does); a month's from its 15th; a day's from the day
   const at =

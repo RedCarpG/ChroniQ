@@ -18,18 +18,18 @@ import { buildHoroscope, type LayerKind, type ZiweiChart } from '../lib/ziwei'
 import type { ZiweiPattern } from '../lib/ziweiPatterns'
 import type { ZiweiSchoolSettings } from '../lib/ziweiSchools'
 import { ziweiSteps, type ZiweiStepWhen } from '../lib/ziweiSteps'
-import type { AiFocus } from './focus'
+import { stepWhen, type AiFocus } from './focus'
 import { baziYearOf, lunarYearOf, type AskFocus } from './prompts'
 import type { AiSettings } from './settings'
 import { streamAnswer, type AiTurn } from './stream'
 
 export function baziStepsFor(chart: BaziChart, focus: AiFocus, schools: SchoolSettings, now = new Date()): Steps {
-  return baziSteps(chart, focus.when, focus.aspect, schools, now)
+  return baziSteps(chart, stepWhen(focus.when), focus.aspect, schools, now)
 }
 
 /** The 紫微 steps of a focus: the 运限 read at the lunar date of the time asked about (as ziweiPrompt reads them) */
 export function ziweiStepsFor(chart: ZiweiChart, patterns: ZiweiPattern[], input: BaziInput, schools: ZiweiSchoolSettings, focus: AiFocus, now = new Date()): Steps {
-  const w = focus.when
+  const w = stepWhen(focus.when)
   const at =
     w.kind === 'natal' || w.kind === 'year'
       ? { year: w.kind === 'year' ? w.year : lunarYearOf(now), month: 6, day: 1 }
@@ -166,6 +166,26 @@ export function daySteppedFor(
     ...(western.length ? ['', '这一天的西方星象（程序算的）：', ...western.map((w) => `- ${w}`)] : []),
   ].join('\n')
   return { steps, about: { question: focus.question, chartText: baziText(bazi), extra }, chart: chartFingerprint(input), name, schools, input }
+}
+
+/** 今日 with a chart chosen and 紫微 picked: the 运限 steps down to the 流日, the day's 黄历 and sky given to it */
+export function dayZiweiSteppedFor(
+  chart: ZiweiChart,
+  patterns: ZiweiPattern[],
+  input: BaziInput,
+  schools: ZiweiSchoolSettings,
+  day: { year: number; month: number; day: number },
+  focus: Pick<AskFocus, 'aspect' | 'question'>,
+  name: string,
+  western: string[] = [],
+): SteppedAsk {
+  const sa = ziweiStepped(chart, patterns, input, schools, { ...focus, when: { kind: 'day', ...day } }, name)
+  const extra = [
+    '这一天的黄历（程序算的，宜忌放在这一层讲）：',
+    almanacText(day.year, day.month, day.day),
+    ...(western.length ? ['', '这一天的西方星象（程序算的）：', ...western.map((w) => `- ${w}`)] : []),
+  ].join('\n')
+  return { ...sa, about: { ...sa.about, extra } }
 }
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']

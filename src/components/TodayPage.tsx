@@ -24,8 +24,13 @@ import { useLocate } from './useLocate'
 import { useStoredFlag } from './useStoredFlag'
 import { AiAnalysis, type AiAsk } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { dayPrompt, type AskFocus } from '../ai/prompts'
-import { daySteppedFor } from '../ai/steps'
+import { dayPrompt, ziweiPrompt, type AskFocus } from '../ai/prompts'
+import { daySteppedFor, dayZiweiSteppedFor } from '../ai/steps'
+import { pickAskFor } from '../ai/pick'
+import { buildZiwei } from '../lib/ziwei'
+import { almanacText } from '../lib/chartText'
+import { findPatterns } from '../lib/ziweiPatterns'
+import { loadZiweiSchools } from '../lib/ziweiSchools'
 import { SIGNS, type Aspect } from '../lib/astrology'
 import { loadStarSettings } from '../lib/starPrefs'
 import { transitsToday, westernToday } from '../lib/westernToday'
@@ -49,6 +54,8 @@ const BODY_NAME: Record<string, string> = { moon: '月亮', mercury: '水星', v
  * place, and how today meets the chart chosen in the 命盘 drawer.
  */
 const TONIGHT_DETAIL_KEY = 'chroniq-today-tonight-detail'
+/** The AI 解读 of the day by the chart's 紫微 rather than its 八字 */
+const AI_ZIWEI_KEY = 'chroniq-today-ai-ziwei'
 
 export function TodayPage({
   fallbackPlace,
@@ -151,27 +158,57 @@ export function TodayPage({
     western.retrograde.length > 0 ? `逆行中：${western.retrograde.map((p) => p.name).join('、')}` : '没有行星逆行',
     ...western.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
   ]
-  const aiPrompt = dayPrompt(today.getYear(), today.getMonth(), today.getDay(), chart && bazi ? { name: chart.name, bazi, schools, notes: aiNotes } : undefined, aiWestern)
+  // 八字 or 紫微 for the reading of the day (with a chart chosen); 择日 goes by the 八字 and 黄历 either way
+  const [aiZiwei, toggleAiZiwei] = useStoredFlag(AI_ZIWEI_KEY, false)
+  const ziweiSchools = useMemo(loadZiweiSchools, [])
+  const zw = useMemo(() => {
+    if (!chart || !aiZiwei) return null
+    const c = buildZiwei(chart.input, ziweiSchools)
+    return { chart: c, patterns: findPatterns(c) }
+  }, [chart, aiZiwei, ziweiSchools])
+  const todayYmd = { year: today.getYear(), month: today.getMonth(), day: today.getDay() }
+  const ziweiDayPrompt = (w: { year: number; month: number; day: number }, west: string[], focus?: Pick<AskFocus, 'aspect' | 'question'>) =>
+    zw && chart
+      ? [
+          ziweiPrompt(zw.chart, zw.patterns, chart.input, ziweiSchools, new Date(w.year, w.month - 1, w.day, 12), { aspect: focus?.aspect ?? '整体', question: focus?.question, when: { kind: 'day', ...w } }),
+          '',
+          `这一天（${w.year}年${w.month}月${w.day}日）的黄历：`,
+          almanacText(w.year, w.month, w.day),
+          ...(west.length ? ['', '这一天的西方星象（程序算的）：', ...west.map((x) => `- ${x}`)] : []),
+        ].join('\n')
+      : null
+  const aiPrompt =
+    ziweiDayPrompt(todayYmd, aiWestern) ??
+    dayPrompt(today.getYear(), today.getMonth(), today.getDay(), chart && bazi ? { name: chart.name, bazi, schools, notes: aiNotes } : undefined, aiWestern)
   // Asked about another day (or one 方面): that day's 黄历, 岁运, relations to the chart and sky
   const aiAsk: AiAsk = {
     times: 'day',
     today: { year: today.getYear(), month: today.getMonth(), day: today.getDay() },
     thisYear: year,
     build: (focus) => {
+      if (focus.when.kind === 'range') return pickOf(focus).request
       const w = dayOfFocus(focus)
       const { notes, west } = dayData(w)
-      return dayPrompt(w.year, w.month, w.day, chart && bazi ? { name: chart.name, bazi, schools, notes } : undefined, west, focus)
+      return ziweiDayPrompt(w, west, focus) ?? dayPrompt(w.year, w.month, w.day, chart && bazi ? { name: chart.name, bazi, schools, notes } : undefined, west, focus)
     },
-    // With a chart chosen: the 分步推演 down to the day
+    // With a chart chosen: the 分步推演 down to the day, by the 八字 or the 紫微
     steps: (focus) => {
-      if (!chart || !bazi) return null
+      if (!chart || !bazi || focus.when.kind === 'range') return null
       const w = dayOfFocus(focus)
       const { notes, west } = dayData(w)
+      if (zw) return dayZiweiSteppedFor(zw.chart, zw.patterns, chart.input, ziweiSchools, w, focus, chart.name, west)
       return daySteppedFor(bazi, chart.input, schools, w, focus, chart.name, notes, west)
     },
+    // 择日 of a stretch of days: by the 八字 (if a chart is chosen) and the 黄历
+    pick: (focus) => (focus.when.kind === 'range' ? pickOf(focus) : null),
+    pickNote: zw ? t('择日只看八字和黄历，不看紫微。') : chart ? undefined : t('没选命盘：只按黄历挑日子。'),
+  }
+  function pickOf(focus: AskFocus) {
+    const range = focus.when.kind === 'range' ? focus.when : { kind: 'range' as const, from: todayYmd, to: todayYmd }
+    return pickAskFor(range, todayYmd, focus.aspect, focus.question, chart && bazi ? { bazi, schools } : undefined)
   }
   function dayOfFocus(focus: AskFocus) {
-    return focus.when.kind === 'day' ? focus.when : { year: today.getYear(), month: today.getMonth(), day: today.getDay() }
+    return focus.when.kind === 'day' ? focus.when : todayYmd
   }
   /** The chart's relations and the sky on a day: today's as worked out above, another day's afresh */
   function dayData(w: { year: number; month: number; day: number }) {
@@ -450,6 +487,17 @@ export function TodayPage({
 
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
+        {/* With a chart: read the day by its 八字 or its 紫微 */}
+        {chart && (
+          <div className="seg small today-ai-system" role="group" aria-label={t('解读用')}>
+            <button type="button" className={aiZiwei ? undefined : 'on'} aria-pressed={!aiZiwei} onClick={() => aiZiwei && toggleAiZiwei()}>
+              {t('八字')}
+            </button>
+            <button type="button" className={aiZiwei ? 'on' : undefined} aria-pressed={aiZiwei} onClick={() => !aiZiwei && toggleAiZiwei()}>
+              {t('紫微')}
+            </button>
+          </div>
+        )}
         {/* What the reading goes by: the chart chosen in the drawer, or the day alone */}
         <p className={`ai-basis${chart ? '' : ' none'}`}>
           {chart

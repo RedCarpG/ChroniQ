@@ -16,6 +16,11 @@
 //                                                      judge-<n>.prompt.md for the LLM rubric, and print
 //                                                      (and write scores.md) the table, with judge-<n>.json
 //                                                      scores folded in where they are there
+//   npm run ai-eval -- pick-render --out <dir>       the 择日 cases: <dir>/<case>/input.md (system + the pick
+//                                                      request) and picks.md (what the program picked)
+//   npm run ai-eval -- pick-score --out <dir>        check each answer-<n>.md (P14 and the rest of the 择日
+//                                                      check) and whether the runs recommend the same days;
+//                                                      prints and writes pick-scores.md
 //
 // <dir>/<case>/ holds input.md (what the model was given: the web prompt, or for a skill case the
 // chart script's output), meta.json (question, aspect, uncovered, runs), answer-<n>.md, judge-<n>.json.
@@ -24,7 +29,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHECKS, checkAnswer, checkConsistency, weighted, type CaseMeta, type CheckResult } from './ai-eval-checks'
-import { RUBRIC, SYSTEM, WEB_CASES, firstMessage, focusOf, stepsOf } from './ai-eval-cases'
+import { PICK_CASES, RUBRIC, SYSTEM, WEB_CASES, firstMessage, focusOf, pickOf, stepsOf } from './ai-eval-cases'
+import { datesIn } from '../src/lib/pickDays'
 import { conclusionLead, conclusionRequest, favorSets, layerRequest, leadOf, noteOf } from '../src/lib/reading/requests'
 import { readingRules } from '../src/lib/reading/rules'
 import { retryNote, verifyLayer } from '../src/lib/reading/verify'
@@ -283,11 +289,52 @@ function score() {
   console.log(text)
 }
 
+/** 择日: write each case's request and the program's picks */
+function pickRender() {
+  for (const c of PICK_CASES) {
+    const dir = join(out!, c.id)
+    mkdirSync(dir, { recursive: true })
+    const { ask } = pickOf(c)
+    writeFileSync(join(dir, 'input.md'), `=== SYSTEM ===\n${SYSTEM}\n\n=== USER ===\n${ask.request}\n`)
+    const md = (d: { date: { month: number; day: number } }) => `${d.date.month}月${d.date.day}日`
+    writeFileSync(join(dir, 'picks.md'), `${c.about}\n较好：${ask.result.best.map(md).join('、')}\n要避开：${ask.result.avoid.map(md).join('、')}\n`)
+  }
+  console.log(`写好了 ${PICK_CASES.length} 个择日用例：${out}`)
+}
+
+/** 择日: the check on every answer, and whether the runs agree on the days */
+function pickScore() {
+  const key = (d: { month: number; day: number }) => `${d.month}-${d.day}`
+  const rows: string[] = []
+  for (const c of PICK_CASES) {
+    const dir = join(out!, c.id)
+    if (!existsSync(dir)) continue
+    const { ask } = pickOf(c)
+    const best = new Set(ask.result.best.map((d) => key(d.date)))
+    const recs: string[] = []
+    for (const f of answersOf(dir)) {
+      const answer = read(join(dir, f))
+      const v = ask.check(answer)
+      const lead = answer.trim().split('\n')[0]
+      const good = datesIn(lead.split(/避开|避免|不宜/)[0]).map((d) => d.key)
+      recs.push(good.join('、'))
+      const inBest = good.length > 0 && good.every((g) => best.has(g))
+      rows.push(`| ${c.id} | ${f} | ${v.passed ? '过' : '没过'} | ${good.join('、') || '–'} | ${inBest ? '是' : '否'} | ${v.problems.map((p) => `${p.id}：${p.detail}`).join('；') || '–'} |`)
+    }
+    rows.push(`| ${c.id} | 三次一致 | | ${new Set(recs).size === 1 ? '一致' : '不一致'} | 程序挑的：${[...best].join('、')} | |`)
+  }
+  const text = ['| 用例 | 回答 | 核对 | 推荐的日子 | 都在程序挑的里 | 问题 |', '|---|---|---|---|---|---|', ...rows].join('\n')
+  writeFileSync(join(out!, 'pick-scores.md'), text + '\n')
+  console.log(text)
+}
+
 if (cmd === 'render') render()
 else if (cmd === 'conclude') conclude()
 else if (cmd === 'assemble') assemble()
 else if (cmd === 'call') await call()
 else if (cmd === 'score') score()
+else if (cmd === 'pick-render') pickRender()
+else if (cmd === 'pick-score') pickScore()
 else {
   console.error(`不认识的命令：${cmd}`)
   process.exit(2)

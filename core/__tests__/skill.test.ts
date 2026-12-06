@@ -186,6 +186,20 @@ describe('分步推演', () => {
     expect(() => run(['verify', '--basis', 'b'], NOW2)).toThrow(/verify 要三样/)
   })
 
+  it('picks days for a matter (择日) and checks an answer against them', () => {
+    const text = run(['pick-days', '--on', '2026-12-07', '--to', '2026-12-13', '--matter', '签合同', ...BIRTH], NOW2)
+    expect(text).toMatch(/问的事：签约（黄历看 立券、交易）/)
+    const lead = text.match(/^结论：[^\n]*/m)![0]
+    const files: Record<string, string> = { b: text, good: `${lead}\n这几天……`, bad: '结论：较好的是 12月20日。' }
+    const verify = (answer: string) => run(['verify', '--basis', 'b', '--answer', answer, '--layer', '择日'], NOW2, (p) => files[p])
+    expect(verify('good')).toMatch(/核对通过/)
+    expect(verify('bad')).toMatch(/核对没通过/)
+    // Without a birth: by the 黄历 alone; a week from today by default; a stretch past a month refused
+    expect(run(['pick-days', '--matter', '搬家'], NOW2)).toMatch(/只按黄历挑/)
+    expect(() => run(['pick-days', '--days', '40'], NOW2)).toThrow(UsageError)
+    expect(() => run(['pick-days', '--on', '2026-12-01', '--to', '2027-02-01'], NOW2)).toThrow(/范围超过 31 天/)
+  })
+
   it('prints a saved layer word for word', () => {
     const saved = '## ① 本命 癸未日\r\n旺衰：偏弱。……\r\n\r\n小结：喜金水。\r\n\r\n## ③ 流年 丙午（2026）\n方向：阻力。壬丙相冲，冲到喜用的壬水。\n\n小结：宜守不宜攻。\n\n## 结论\n结论：阻力。……\n'
     const recall = (layer: string) => run(['recall', '--file', 'f', '--layer', layer], NOW2, () => saved)

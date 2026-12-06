@@ -17,7 +17,7 @@ const byId = (id: string) => {
 describe('the eval cases', () => {
   it('pick the 方面 and time the way the AI 解读 panel does', () => {
     const src = readFileSync(new URL('../../components/AiAnalysis.tsx', import.meta.url), 'utf8')
-    expect(src).toContain('readQuestion(text, dateOf(asking.today), asking.thisYear)')
+    expect(src).toContain("readQuestion(text, dateOf(asking.today), asking.thisYear, asking.times === 'day' && !!asking.pick)")
     expect(focusOf(byId('web-bazi-next-year'))).toMatchObject({ aspect: '事业', when: { kind: 'year', year: 2027 } })
     expect(focusOf(byId('web-bazi-next-month'))).toMatchObject({ aspect: '财运', when: { kind: 'month', year: 2027, month: 1 } })
     expect(focusOf(byId('web-bazi-love'))).toMatchObject({ aspect: '感情', when: { kind: 'natal' } })
