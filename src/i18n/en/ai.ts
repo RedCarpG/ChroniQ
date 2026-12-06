@@ -193,6 +193,7 @@ export const AI: Record<string, string> = {
   '为什么{layer}是「{verdict}」？': 'Why is the {layer} “{verdict}”?',
   '哪个月最适合动？': 'Which month is best to make a move?',
   '换成{what}看': 'Read it for {what} instead',
+  '换成 {what}看': 'Read it for {what} instead',
   // What a word in an answer means (src/ai/terms.ts)
   '{stem}是阳{el}；{branch}里主要是{main}（{mainEl}）。': '{stem} is yang {el}; {branch} holds mainly {main} ({mainEl}).',
   '{stem}是阴{el}；{branch}里主要是{main}（{mainEl}）。': '{stem} is yin {el}; {branch} holds mainly {main} ({mainEl}).',

@@ -29,7 +29,7 @@ describe('流月色条', () => {
     fireEvent.click(dec)
     const m = s.months!.find((x) => x.period === '2026/m11')!
     expect(document.querySelector('.ai-strip-detail p')?.textContent).toBe(m.because)
-    fireEvent.click(screen.getByText(/^换成.+看$/))
+    fireEvent.click(screen.getByText('换成 2026 年 12 月看'))
     expect(onMonth).toHaveBeenCalledWith({ year: 2026, month: 12 })
     // the twelfth 流月 is in January of the next year
     expect(monthOf(2026, s.months!.find((x) => x.period === '2026/m12')!)).toEqual({ year: 2027, month: 1 })
