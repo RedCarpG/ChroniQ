@@ -25,6 +25,7 @@ import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
 import { PickCalendar, readInstead } from './AiStrips'
 import { useFoldLead } from './RightDrawer'
+import { ScrollRow } from './ScrollRow'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -370,7 +371,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const s = st.ask.steps
     const worst = s.layers.filter((l) => l.kind !== '本命').sort((x, y) => x.score - y.score)[0]
     if (worst) {
-      const q = t('为什么{layer}是「{verdict}」？', { layer: [t(worst.kind), worst.ganzhi].filter(Boolean).join(' '), verdict: t(worst.verdict) })
+      const q = t('为什么{layer}是「{verdict}」？', { layer: [t(worst.kind), worst.ganzhi].filter(Boolean).join(lang === 'en' ? ' ' : ''), verdict: t(worst.verdict) })
       follows.push({ label: q, run: () => follow(q) })
     }
     const nw = nextWhen(when)
@@ -546,7 +547,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           />
         )}
         {!answered && !busy && prompt && starters.length > 0 && <Chips label={t('可以直接问')} items={starters.map((x) => ({ label: x.q, run: () => starter(x.q, x.aspect, x.when) }))} />}
-        <div className="ai-actions">
+        <ScrollRow className="ai-actions">
           {busy ? (
             <button
               type="button"
@@ -603,7 +604,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
               {t('打开 Claude')}
             </a>
           )}
-        </div>
+        </ScrollRow>
 
         {follows.length > 0 && !busy && ready && <Chips label={t('可以接着问')} items={follows} />}
         {turns.length > 0 && !busy && ready && (
@@ -805,16 +806,18 @@ function weekEnd(d: { year: number; month: number; day: number }) {
   return { year: end.getFullYear(), month: end.getMonth() + 1, day: end.getDate() }
 }
 
-/** A row of questions to tap: starters before the first answer, follow-ups after one */
+/** A row of questions to tap: starters before the first answer, follow-ups after one; on one line, scrolled sideways when long */
 function Chips({ label, items }: { label: string; items: { label: string; run: () => void }[] }) {
   return (
     <div className="ai-chips" role="group" aria-label={label}>
       <span className="ai-chips-label">{label}</span>
-      {items.map((x) => (
-        <button key={x.label} type="button" className="ai-chip" onClick={x.run}>
-          {x.label}
-        </button>
-      ))}
+      <ScrollRow className="ai-chips-row">
+        {items.map((x) => (
+          <button key={x.label} type="button" className="ai-chip" onClick={x.run}>
+            {x.label}
+          </button>
+        ))}
+      </ScrollRow>
     </div>
   )
 }
