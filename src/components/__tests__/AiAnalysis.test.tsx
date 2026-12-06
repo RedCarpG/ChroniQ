@@ -304,7 +304,7 @@ describe('分步推演', () => {
 
     // The follow-ups: why the layer that holds back most, the best month (asked), the other 方面 (run again)
     const chips = [...document.querySelectorAll('.ai-chips .ai-chip')].map((b) => b.textContent)
-    expect(chips).toEqual(['为什么流年 丁未是「阻力」？', '哪个月最适合动？', '换成感情看'])
+    expect(chips).toEqual(['为什么流年丁未是「阻力」？', '哪个月最适合动？', '换成感情看'])
     fireEvent.click(screen.getByText('换成感情看'))
     await waitFor(() => expect(document.querySelector('.ai-exchange-q')?.textContent).toBe('感情 · 2027 年'))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
