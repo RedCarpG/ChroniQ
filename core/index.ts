@@ -24,6 +24,23 @@ export {
 } from '../src/lib/bazi'
 export { type Relation } from '../src/lib/relations'
 export { baziReading, type BaziReading } from '../src/lib/baziReading'
+// 分步推演的依据 (AI 解读): 旺衰, 格局, 喜忌, and each layer's 方向
+export {
+  baziBasis,
+  basisOf,
+  strengthOf,
+  patternOf,
+  standing,
+  BANDS,
+  type BaziBasis,
+  type BaziStrength,
+  type BaziFavor,
+  type BaziPattern,
+  type Band,
+  type TenGroup,
+} from '../src/lib/baziBasis'
+export { TIAOHOU } from '../src/lib/tiaohou'
+export { VERDICTS, verdictOf, blend, type Verdict, type StepLayer, type Because, type LayerKind as StepLayerKind } from '../src/lib/steps'
 export { ASPECTS, ASPECT_GUIDE, aspectGuideText, aspectTableText, type Aspect as ReadingAspect, type AspectGuide, type AspectSystem } from '../src/lib/aspects'
 export { DEFAULT_SCHOOLS, SCHOOLS, JIE_SCHOOL, DEFAULT_JIE, type SchoolSettings } from '../src/lib/schools'
 

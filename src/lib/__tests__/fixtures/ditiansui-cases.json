@@ -1,0 +1,272 @@
+[
+ {
+  "pillars": "壬辰 壬寅 甲寅 庚午",
+  "verdict": "强",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》通神论·四、知命",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "大凡旺之极者，宜泄而不宜克"
+ },
+ {
+  "pillars": "庚申 辛巳 丙辰 乙未",
+  "verdict": "弱",
+  "yongshen": null,
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》通神论·十、形象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "此财多身弱，所谓帮之则有功也"
+ },
+ {
+  "pillars": "壬子 癸丑 丙午 壬辰",
+  "verdict": "弱",
+  "yongshen": "木",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》通神论·十、形象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "满局官星，日主孤弱"
+ },
+ {
+  "pillars": "癸亥 甲子 丁酉 癸卯",
+  "verdict": "弱",
+  "yongshen": "木",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·二、子女",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "所谓身衰印作和"
+ },
+ {
+  "pillars": "癸卯 乙丑 丙子 己丑",
+  "verdict": "弱",
+  "yongshen": "木",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·三、父母",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "日主衰弱，全赖乙木生火而卫官"
+ },
+ {
+  "pillars": "癸酉 丁巳 丙午 壬辰",
+  "verdict": "强",
+  "yongshen": "水",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·五、何知章",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "身旺者，必要官杀混杂而发也"
+ },
+ {
+  "pillars": "乙巳 辛巳 庚辰 甲申",
+  "verdict": "强",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·五、何知章",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "生扶并旺，身强杀浅"
+ },
+ {
+  "pillars": "丙申 己亥 庚辰 戊寅",
+  "verdict": "强",
+  "yongshen": "火",
+  "method": "调候",
+  "source": "任铁樵《滴天髓阐微》六亲论·五、何知章",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "必先身旺。妙在年支坐禄，三印贴生"
+ },
+ {
+  "pillars": "丁未 庚戌 庚辰 丙子",
+  "verdict": "强",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·五、何知章",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "两藏财库，身旺用官"
+ },
+ {
+  "pillars": "乙卯 丙戌 乙卯 丁亥",
+  "verdict": "强",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·六、女命章",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "四柱无金，日元旺矣"
+ },
+ {
+  "pillars": "丁卯 辛亥 丙寅 丙申",
+  "verdict": "强",
+  "yongshen": "水",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·十一、闲神",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "兼之比劫并透，身旺足以用杀"
+ },
+ {
+  "pillars": "己丑 丙子 辛酉 壬辰",
+  "verdict": "强",
+  "yongshen": "水",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十五、疾病",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "此造日元虽旺，局中少木"
+ },
+ {
+  "pillars": "甲戌 丙子 庚子 丙戌",
+  "verdict": "弱",
+  "yongshen": "土",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十五、疾病",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "其不用火者，身衰之故也"
+ },
+ {
+  "pillars": "己丑 庚午 戊申 癸亥",
+  "verdict": "弱",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十六、出身",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "日元反弱，则印绶暗伤"
+ },
+ {
+  "pillars": "庚申 庚辰 戊辰 戊午",
+  "verdict": "弱",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》通神论·四、知命",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "日主过泄，用神必在午火"
+ },
+ {
+  "pillars": "辛巳 甲午 癸卯 癸亥",
+  "verdict": "中和",
+  "yongshen": "金",
+  "method": null,
+  "source": "任铁樵《滴天髓阐微》通神论·十八、中和",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "体用不伤，中和纯粹"
+ },
+ {
+  "pillars": "丙子 庚寅 辛巳 戊子",
+  "verdict": "中和",
+  "yongshen": "火",
+  "method": "扶抑",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十七、地位",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "中和纯粹，精神两足"
+ },
+ {
+  "pillars": "癸酉 戊午 庚寅 丁丑",
+  "verdict": "中和",
+  "yongshen": null,
+  "method": null,
+  "source": "任铁樵《滴天髓阐微》六亲论·八、才德",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "年时酉丑通根，正得中和之气"
+ },
+ {
+  "pillars": "壬子 甲辰 戊戌 丙辰",
+  "verdict": "中和",
+  "yongshen": null,
+  "method": null,
+  "source": "任铁樵《滴天髓阐微》六亲论·二十六、出身",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "非身强煞浅也"
+ },
+ {
+  "pillars": "己巳 辛未 壬午 乙巳",
+  "verdict": "从弱",
+  "yongshen": "火",
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·九、干支总论",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "其意向必在午中丁火而合从矣"
+ },
+ {
+  "pillars": "己丑 丙子 丁亥 庚子",
+  "verdict": "从弱",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·九、干支总论",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "此为天地合而从官也"
+ },
+ {
+  "pillars": "庚戌 甲申 甲戌 乙丑",
+  "verdict": "从弱",
+  "yongshen": "土",
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·三十三、震兑",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "木凋金锐，用土以从之也"
+ },
+ {
+  "pillars": "辛巳 辛丑 乙酉 乙酉",
+  "verdict": "从弱",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》六亲论·十二、从象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "支全金局，干透两辛，从杀斯真"
+ },
+ {
+  "pillars": "丙戌 壬辰 癸巳 甲寅",
+  "verdict": "从弱",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》六亲论·十二、从象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "日主休囚无根，惟官星当令"
+ },
+ {
+  "pillars": "庚辰 己丑 己亥 壬申",
+  "verdict": "从弱",
+  "yongshen": "水",
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十五、疾病",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "反以水为用而从财也"
+ },
+ {
+  "pillars": "癸酉 甲子 癸亥 辛酉",
+  "verdict": "专旺",
+  "yongshen": "水",
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·四、知命",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "此造水旺逢金，其势冲奔"
+ },
+ {
+  "pillars": "癸亥 甲子 壬申 庚子",
+  "verdict": "专旺",
+  "yongshen": "金",
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》六亲论·二十四、性情",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "反用庚金顺其气势"
+ },
+ {
+  "pillars": "丁卯 乙巳 丁卯 乙巳",
+  "verdict": "专旺",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·十、形象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "木从火势，格成炎上"
+ },
+ {
+  "pillars": "己未 丁丑 戊子 己未",
+  "verdict": "专旺",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·十、形象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "子丑化土，斯真格象，已成稼穑"
+ },
+ {
+  "pillars": "庚申 乙酉 庚戌 庚辰",
+  "verdict": "专旺",
+  "yongshen": null,
+  "method": "从格",
+  "source": "任铁樵《滴天髓阐微》通神论·十、形象",
+  "url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE",
+  "quote": "地支申酉戌全，格成从革"
+ }
+]

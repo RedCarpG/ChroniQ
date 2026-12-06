@@ -49,7 +49,7 @@ describe('the data each case needs is in its prompt', () => {
   it('八字: the chart, its 旺衰, the year’s 大运, 流年 and twelve 流月 with their 刑冲合会', () => {
     const p = firstMessage(byId('web-bazi-love'))
     expect(p).toContain('日主：癸水')
-    expect(p).toContain('旺衰：日主偏弱')
+    expect(p).toContain('旺衰：偏弱')
     expect(p).toContain('岁运（2026年）：')
     expect(p).toMatch(/^ {2}流年 丙午（2026年立春起/m)
     expect(p).toContain('壬丙相冲（年、流年）')
