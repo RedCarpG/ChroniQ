@@ -183,45 +183,89 @@ export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', error
   return { state, setState, busy, run, stop, updateRecord }
 }
 
-/** A 方向 word as a small badge: 助力 one colour, 阻力 another, 平 the text's */
-export function VerdictBadge({ verdict, near }: { verdict: Verdict; near?: Verdict }) {
+// 方向 in five tones (docs/DESIGN.md「方向五档色」): each always with its word and a mark, never colour alone
+const TONE: Record<Verdict, string> = { 助力: 'p2', 偏助力: 'p1', 平: 'z0', 偏阻力: 'n1', 阻力: 'n2' }
+const MARK: Record<Verdict, string> = { 助力: '++', 偏助力: '+', 平: '·', 偏阻力: '−', 阻力: '−−' }
+/** The class that puts a 方向's colour in --tone */
+export const toneClass = (v: Verdict) => `t-${TONE[v]}`
+
+/** A 方向 as a small label: its mark and word in its tone */
+export function Tone({ verdict, near }: { verdict: Verdict; near?: Verdict }) {
   const t = useT()
-  const tone = verdict.includes('助力') ? 'good' : verdict.includes('阻力') ? 'bad' : 'even'
   return (
-    <span className={`verdict-badge ${tone}`} title={near ? t('接近{verdict}', { verdict: t(near) }) : undefined}>
+    <span className={`verdict-badge ${toneClass(verdict)}`} title={near ? t('接近{verdict}', { verdict: t(near) }) : undefined}>
+      <span className="tone-mark" aria-hidden="true">
+        {MARK[verdict]}
+      </span>
       {t(verdict)}
     </span>
   )
 }
 
-/** The layers in a line, each with the program's 方向: shown before anything is written */
-export function LayerChain({ steps, onPick }: { steps: Steps; onPick?: (i: number) => void }) {
+/** Where 本命 stands, in place of a 方向: the day master's strength, or the 命宫's */
+const natalWord = (t: ReturnType<typeof useT>, s: Steps) =>
+  s.system === 'bazi' ? t('日主{band}', { band: t(s.basis.strength.band) }) : t('命宫{band}', { band: t(s.natal.soul.band) })
+
+/**
+ * The layers side by side, each with the program's 方向 in its tone: shown before anything is written,
+ * and over the reading, where the layer being read is lit and a click goes to it
+ */
+export function LayerRail({ steps, active = -1, onPick }: { steps: Steps; active?: number; onPick?: (i: number) => void }) {
   const t = useT()
   return (
-    <p className="ai-chain" aria-label={t('推演层次')}>
-      {steps.layers.map((l, i) => (
-        <span key={l.period} className="ai-chain-step">
-          {i > 0 && <span className="ai-chain-arrow">→</span>}
-          <button type="button" className="ai-chain-name" onClick={() => onPick?.(i)} disabled={!onPick}>
-            {l.kind === '本命'
-              ? steps.system === 'bazi'
-                ? `${t('本命')} ${steps.basis.strength.band}`
-                : `${t('本命')} ${t('命宫')}${steps.natal.soul.band}`
-              : l.label.split('（')[0]}
+    <nav className="ai-rail" aria-label={t('推演层次')}>
+      {steps.layers.map((l, i) => {
+        const v = l.kind === '本命' ? null : l.verdict
+        const inner = (
+          <>
+            <span className="nm">{t(l.kind)}</span>
+            {l.ganzhi && <span className="gz">{l.ganzhi}</span>}
+            <span className="vd">
+              {v ? (
+                <>
+                  <span aria-hidden="true">{MARK[v]}</span> {t(v)}
+                </>
+              ) : (
+                natalWord(t, steps)
+              )}
+            </span>
+          </>
+        )
+        const cls = `ai-rail-step${v ? ` ${toneClass(v)}` : ' natal'}${active === i ? ' on' : ''}`
+        return onPick ? (
+          <button key={l.period} type="button" className={cls} aria-current={active === i ? 'step' : undefined} onClick={() => onPick(i)}>
+            {inner}
           </button>
-          {l.kind !== '本命' && <VerdictBadge verdict={l.verdict} />}
-        </span>
-      ))}
-    </p>
+        ) : (
+          <span key={l.period} className={cls}>
+            {inner}
+          </span>
+        )
+      })}
+    </nav>
   )
 }
+
+/** The 结论's text without its fixed opening (the 方向 is in the label beside it) */
+const conclusionBody = (text: string) => text.replace(/^[\s#>*_]*结论\**[：:]\s*[^。\n]*。\s*/, '')
+/** Its first line, for the 结论 folded to a line */
+const firstLine = (text: string) =>
+  conclusionBody(text)
+    .split('\n')
+    .map((x) => x.replace(/[*_#>]/g, '').trim())
+    .find(Boolean) ?? ''
 
 const md = (iso: string) => {
   const d = new Date(iso)
   return { month: d.getMonth() + 1, day: d.getDate() }
 }
 
-/** The written reading: the 结论 (always open), the chain, each layer folded, the program's basis */
+/**
+ * The written reading. The layer rail stays at the top of the panel while it is read (the layer
+ * under it lit, a click goes there); the 结论 under it, which can be folded by hand. Once the 结论
+ * is scrolled past, a line of it hangs under the rail (over the text, so nothing moves). Under them
+ * each layer, folded in 简洁, then the program's basis.
+ */
 export function SteppedView({
   state,
   full,
@@ -241,45 +285,112 @@ export function SteppedView({
   const t = useT()
   const s = state.ask.steps
   const { language } = useSettings()
+  const root = useRef<HTMLDivElement>(null)
+  const head = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLElement>(null)
+  // the layer being read (-1: still over the 结论), and whether the 结论 is scrolled past
+  const [active, setActive] = useState(-1)
+  const [past, setPast] = useState(false)
+  // the 结论 folded by hand: kept till the next reading
+  const [folded, setFolded] = useState(false)
+  useEffect(() => setFolded(false), [state.ask])
   const id = (i: number) => `ai-layer-${state.ask.chart}-${i}`
+  const panelOf = () => root.current?.closest('.right-drawer-panel') as HTMLElement | null
+  // how far down the head (and the line hanging under it) reaches
+  const headBottom = (panel: HTMLElement) => panel.getBoundingClientRect().top + (head.current?.offsetHeight ?? 0) - 16
+
+  useEffect(() => {
+    const panel = panelOf()
+    if (!panel) return
+    const onScroll = () => {
+      const bottom = headBottom(panel)
+      const gone = !!card.current && card.current.getBoundingClientRect().bottom < bottom + 8
+      setPast(gone)
+      const layers = [...(root.current?.querySelectorAll<HTMLElement>('.ai-layer') ?? [])]
+      let on = -1
+      // a layer counts as read once its top is under the head and the hanging line
+      if (gone || !card.current) layers.forEach((el, i) => el.getBoundingClientRect().top <= bottom + 64 && (on = i))
+      // at the end of the panel the last layer is the one being read
+      if (on >= 0 && panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4) on = layers.length - 1
+      setActive(on)
+    }
+    onScroll()
+    panel.addEventListener('scroll', onScroll, { passive: true })
+    return () => panel.removeEventListener('scroll', onScroll)
+  }, [state, folded])
+
+  const scrollTo = (el: HTMLElement, gap: number) => {
+    const panel = panelOf()
+    if (!panel) return el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    panel.scrollTo({ top: panel.scrollTop + el.getBoundingClientRect().top - headBottom(panel) - gap, behavior: 'smooth' })
+  }
   const jump = (i: number) => {
     const el = document.getElementById(id(i)) as HTMLDetailsElement | null
-    if (el) {
-      el.open = true
-      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
+    if (!el) return
+    el.open = true
+    // under the line that will hang there
+    scrollTo(el, card.current ? 56 : 8)
+  }
+  const back = () => {
+    setFolded(false)
+    if (card.current) scrollTo(card.current, 8)
   }
   const c = state.conclusion
+  const line = c?.text ? firstLine(c.text) : ''
+  const lineText = line || (c?.status === 'writing' ? t('正在推演…') : t('各层写完后写结论'))
   return (
-    <div className="ai-steps">
-      {c && (
-        <div className="ai-conclusion">
-          <div className="ai-conclusion-head">
-            <span>{t('结论')}</span>
-            <VerdictBadge verdict={s.verdict} near={s.near} />
-            <LayerMarks view={c} />
-            {c.record && <RecordNote record={c.record} onSaved={(r) => onNoted(-1, r)} />}
+    <div className="ai-steps" ref={root}>
+      <div className="ai-steps-head" ref={head}>
+        <LayerRail steps={s} active={active} onPick={jump} />
+        {c && past && (
+          <div className="ai-conclusion-pin">
+            <span className="ai-conclusion-title">{t('结论')}</span>
+            <Tone verdict={s.verdict} near={s.near} />
+            <span className="ai-conclusion-line">{lineText}</span>
+            <button type="button" className="ghost ai-fold" onClick={back}>
+              {t('回到结论')}
+            </button>
           </div>
-          {c.status === 'done' && c.check && !c.check.passed && <CheckProblems check={c.check} rerun={t('可以点「全部重推」')} />}
-          {c.status === 'done' ? (
-            <AiText text={c.text} />
-          ) : c.status === 'error' ? (
-            <p className="ai-error">{c.error}</p>
-          ) : c.text ? (
-            <AiText text={c.text} />
-          ) : (
-            <p className="muted ai-thinking">{c.status === 'writing' ? t('正在推演…') : t('各层写完后写结论')}</p>
+        )}
+      </div>
+      {c && (
+        <section ref={card} className={`ai-conclusion${folded ? ' compact' : ''}`} aria-label={t('结论')}>
+          <div className="ai-conclusion-head">
+            <span className="ai-conclusion-title">{t('结论')}</span>
+            <Tone verdict={s.verdict} near={s.near} />
+            {folded ? (
+              <span className="ai-conclusion-line">{lineText}</span>
+            ) : (
+              <>
+                <LayerMarks view={c} />
+                {c.record && <RecordNote record={c.record} onSaved={(r) => onNoted(-1, r)} />}
+              </>
+            )}
+            <button type="button" className="ghost ai-fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+              {folded ? t('展开') : t('收起')}
+            </button>
+          </div>
+          {!folded && (
+            <div className="ai-conclusion-body">
+              {c.status === 'done' && c.check && !c.check.passed && <CheckProblems check={c.check} rerun={t('可以点「全部重推」')} />}
+              {c.status === 'error' ? (
+                <p className="ai-error">{c.error}</p>
+              ) : c.text ? (
+                <AiText text={conclusionBody(c.text)} />
+              ) : (
+                <p className="muted ai-thinking">{c.status === 'writing' ? t('正在推演…') : t('各层写完后写结论')}</p>
+              )}
+            </div>
           )}
-        </div>
+        </section>
       )}
-      <LayerChain steps={s} onPick={jump} />
       {s.layers.map((l, i) => {
         const v = state.layers[i]
         return (
           <details key={l.period} id={id(i)} className="ai-layer" open={full}>
             <summary>
               <span className="ai-layer-name">{layerName(s, i)}</span>
-              {l.kind !== '本命' && <VerdictBadge verdict={l.verdict} />}
+              {l.kind !== '本命' && <Tone verdict={l.verdict} />}
               <LayerMarks view={v} />
               {v.reused && (
                 <span className="ai-layer-note muted">

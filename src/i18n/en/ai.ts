@@ -70,6 +70,8 @@ export const AI: Record<string, string> = {
   偏阻力: 'Somewhat hindering',
   阻力: 'Hindering',
   '接近{verdict}': 'close to {verdict}',
+  '命宫{band}': '命宫: {band}',
+  回到结论: 'Back to the conclusion',
   大运: '大运 (decade)',
   大限: '大限 (decade)',
   流年: '流年 (year)',

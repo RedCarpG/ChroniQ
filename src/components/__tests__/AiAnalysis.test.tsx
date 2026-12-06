@@ -163,8 +163,8 @@ describe('分步推演', () => {
     const first = render(<AiAnalysis id="x" prompt="盘" ask={ask} />)
     fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
     // The chain is the program's: there before a key, with the 方向 of each layer
-    await waitFor(() => expect(document.querySelector('.ai-chain')?.textContent).toContain('流年 丁未'))
-    expect(document.querySelector('.ai-chain')?.textContent).toContain('阻力')
+    await waitFor(() => expect(document.querySelector('.ai-rail')?.textContent).toContain('流年丁未'))
+    expect(document.querySelector('.ai-rail')?.textContent).toContain('−− 阻力')
     first.unmount()
 
     useService()
@@ -184,7 +184,9 @@ describe('分步推演', () => {
     expect(bodies.slice(0, 3).some((b) => b.messages[1].content.includes('这里写'))).toBe(false)
     expect(document.querySelectorAll('details.ai-layer')).toHaveLength(3)
     expect(screen.getAllByText('已核对引用').length).toBeGreaterThanOrEqual(4)
-    expect(document.querySelector('.ai-conclusion .verdict-badge')?.textContent).toBe('阻力')
+    expect(document.querySelector('.ai-conclusion .verdict-badge')?.textContent).toBe('−−阻力')
+    // the rail over the reading: a button per layer, each with its 方向 in words and a mark
+    expect([...document.querySelectorAll('.ai-steps-head button.ai-rail-step')].map((b) => b.textContent)).toEqual(['本命日主偏弱', '大运己亥+ 偏助力', '流年丁未−− 阻力'])
     // 简洁: every layer folded, its row the 小结; opened, the reasons, then the program's basis and its sources
     const layers = [...document.querySelectorAll<HTMLDetailsElement>('details.ai-layer')]
     expect(layers.every((d) => !d.open)).toBe(true)

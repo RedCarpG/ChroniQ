@@ -16,7 +16,7 @@ import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
 import { modelOf, type SteppedAsk } from '../ai/steps'
-import { LayerChain, SteppedView, useSteppedReading } from './AiSteps'
+import { LayerRail, SteppedView, useSteppedReading } from './AiSteps'
 import { LibraryPanel } from './AiLibrary'
 import type { PickAsk } from '../ai/pick'
 import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } from '../lib/pickDays'
@@ -398,7 +398,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           pickNote={asking.pickNote}
         />
       )}
-      {!answered && !busy && preview && <LayerChain steps={preview} />}
+      {!answered && !busy && preview && <LayerRail steps={preview} />}
       {!answered && !busy && pickPreview && <PickPreview pick={pickPreview} />}
       {!answered && !busy && prompt && (
         <textarea

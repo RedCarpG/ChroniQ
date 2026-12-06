@@ -12,6 +12,12 @@
   --festive: #b23a2e;
   --good: #2f7d4f;
   --bad: #b23a2e;
+  /* 方向 in five tones (AI 解读; docs/DESIGN.md「方向五档色」): 石绿 苍绿 骨白 赭石 朱砂 */
+  --v-p2: #21603f;
+  --v-p1: #4b6118;
+  --v-z0: #5c5546;
+  --v-n1: #7f470c;
+  --v-n2: #9c2d22;
   --wood: #3f8f4f;
   --fire: #d1452f;
   --earth: #a9772a;
@@ -64,6 +70,11 @@
     --festive: #ec7b68;
     --good: #6cc08b;
     --bad: #e66e5e;
+    --v-p2: #7dcaa3;
+    --v-p1: #bcd48f;
+    --v-z0: #c6bca4;
+    --v-n1: #e9a462;
+    --v-n2: #f17d66;
     --wood: #6cc08b;
     --fire: #ef7360;
     --earth: #d5a55a;
@@ -109,6 +120,11 @@
   --festive: #ec7b68;
   --good: #6cc08b;
   --bad: #e66e5e;
+  --v-p2: #7dcaa3;
+  --v-p1: #bcd48f;
+  --v-z0: #c6bca4;
+  --v-n1: #e9a462;
+  --v-n2: #f17d66;
   --wood: #6cc08b;
   --fire: #ef7360;
   --earth: #d5a55a;
@@ -3149,22 +3165,57 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
 .ai-settings :is(input, select) { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
 .ai-settings .row-note { margin: 0; font-size: 12px; }
 .ai-privacy { margin: 0; font-size: 12px; }
-/* 分步推演: the 结论 always open, the chain of layers, each layer folded, the program's basis */
+/* 分步推演: a head that stays at the top of the panel (the layer rail, the 结论), each layer folded, the program's basis */
 .ai-steps { display: grid; gap: 8px; }
+/* 方向's five tones: the class puts the colour in --tone, the styles read --tone */
+.t-p2 { --tone: var(--v-p2); }
+.t-p1 { --tone: var(--v-p1); }
+.t-z0 { --tone: var(--v-z0); }
+.t-n1 { --tone: var(--v-n1); }
+.t-n2 { --tone: var(--v-n2); }
 .verdict-badge {
-  display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; line-height: 20px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 4px; font-size: 12px; line-height: 20px; white-space: nowrap;
   border: 1px solid var(--border); color: var(--text);
 }
+.verdict-badge[class*='t-'] { color: var(--tone); border-color: color-mix(in srgb, var(--tone) 45%, transparent); }
+.tone-mark { font-weight: 700; letter-spacing: -0.04em; }
 .verdict-badge.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); background: color-mix(in srgb, var(--good) 12%, transparent); }
 .verdict-badge.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.ai-conclusion { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 10px; background: var(--accent-soft); }
+/* The head (the rail): on the panel's own ground, edge to edge (the panel's padding is 16px) */
+.ai-steps-head {
+  position: sticky; top: -16px; z-index: 3; display: grid; gap: 8px; margin: 0 -16px; padding: 10px 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.ai-rail { display: flex; gap: 2px; }
+.ai-rail-step {
+  flex: 1 1 0; min-width: 0; display: grid; justify-items: start; align-content: start; padding: 4px 6px 6px; text-align: left; font: inherit;
+  color: var(--muted); background: none; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--tone, var(--border)) 70%, transparent);
+  border-radius: 4px 4px 0 0;
+}
+button.ai-rail-step { cursor: pointer; }
+button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.ai-rail-step.natal { border-bottom-color: var(--border); }
+.ai-rail-step .nm { font-size: 12px; line-height: 1.4; }
+.ai-rail-step .gz { font-family: var(--font-title); font-size: 15px; line-height: 1.3; color: var(--text); }
+.ai-rail-step .vd { font-size: 12px; line-height: 1.4; color: var(--tone, var(--muted)); overflow-wrap: anywhere; }
+.ai-rail-step.on { background: var(--accent-soft); border-bottom-width: 3px; border-bottom-color: var(--tone, var(--accent)); padding-bottom: 5px; }
+.ai-rail-step.on .nm { color: var(--text); }
+.ai-conclusion { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 8px; background: var(--accent-soft); }
 .ai-conclusion-head, .ai-layer summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ai-conclusion-head > span:first-child { font-family: var(--font-title); font-weight: 600; color: var(--accent); }
+.ai-conclusion-title { font-family: var(--font-title); font-size: 15px; font-weight: 600; color: var(--accent); }
+.ai-fold { margin-left: auto; min-height: 32px; padding: 0 8px; font-size: 12.5px; color: var(--muted); }
+.ai-conclusion-body { display: grid; gap: 8px; }
+/* Folded by hand to one line */
+.ai-conclusion.compact { padding: 2px 4px 2px 12px; }
+.ai-conclusion.compact .ai-conclusion-head { flex-wrap: nowrap; }
+/* Once the 结论 is scrolled past: a line of it hangs under the rail, over the text (nothing moves) */
+.ai-conclusion-pin {
+  position: absolute; top: 100%; left: 0; right: 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 8px 2px 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.35);
+}
+.ai-conclusion-line { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--text); }
+/* 程序挑的日子 (择日) before anything is asked */
 .ai-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 12.5px; }
-.ai-chain-step { display: inline-flex; align-items: center; gap: 4px; }
-.ai-chain-arrow { color: var(--muted); }
-.ai-chain-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.ai-chain-name:disabled { cursor: default; }
 .ai-layer { padding: 6px 0 6px 12px; border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .ai-layer summary { cursor: pointer; list-style: none; }
 .ai-layer summary::-webkit-details-marker { display: none; }
