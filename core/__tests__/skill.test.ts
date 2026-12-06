@@ -186,6 +186,16 @@ describe('分步推演', () => {
     expect(() => run(['verify', '--basis', 'b'], NOW2)).toThrow(/verify 要三样/)
   })
 
+  it('prints a saved layer word for word', () => {
+    const saved = '## ① 本命 癸未日\r\n旺衰：偏弱。……\r\n\r\n小结：喜金水。\r\n\r\n## ③ 流年 丙午（2026）\n方向：阻力。壬丙相冲，冲到喜用的壬水。\n\n小结：宜守不宜攻。\n\n## 结论\n结论：阻力。……\n'
+    const recall = (layer: string) => run(['recall', '--file', 'f', '--layer', layer], NOW2, () => saved)
+    expect(recall('流年')).toBe('## ③ 流年 丙午（2026）\n方向：阻力。壬丙相冲，冲到喜用的壬水。\n\n小结：宜守不宜攻。')
+    expect(recall('本命')).toBe('## ① 本命 癸未日\n旺衰：偏弱。……\n\n小结：喜金水。')
+    expect(recall('结论')).toBe('## 结论\n结论：阻力。……')
+    expect(() => recall('大运')).toThrow(/找不到「大运」这一层/)
+    expect(() => run(['recall', '--layer', '流年'], NOW2)).toThrow(/recall 要两样/)
+  })
+
   it('refuses what it cannot read', () => {
     expect(() => steps('qizheng', ...A)).toThrow(/steps 后面写 bazi 或 ziwei/)
     expect(() => steps('bazi', ...A, '--year', '2027', '--from', '流日')).toThrow(/没有「流日」这一层/)
