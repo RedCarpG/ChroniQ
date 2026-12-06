@@ -108,7 +108,8 @@ export function LibraryPanel({ current }: { current?: { chart: string; name: str
             {list.map((r) => (
               <li key={r.key}>
                 <span>
-                  {t(r.layer)} {r.period !== 'natal' ? r.period : ''} · {t(r.aspect)} · {t(r.basis.verdict)}
+                  {t(r.layer)} {r.period !== 'natal' ? r.period : ''} · {t(r.aspect)}
+                  {r.layer !== '本命' && ` · ${t(r.basis.verdict)}`}
                 </span>
                 <span className="muted">
                   {day(r.createdAt)} · {r.model}

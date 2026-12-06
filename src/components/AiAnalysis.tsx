@@ -77,6 +77,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     return prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt
   }
   const [copied, setCopied] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
   /** The focus as asked: on a 'day' page always a day */
@@ -126,7 +127,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     return err instanceof Error ? err.message : String(err)
   }
 
-  const stepped = useSteppedReading(settings, lang, errorText)
+  const stepped = useSteppedReading(settings, lang, errorText, t('有一层没写成，结论要等它：点那一层的 ↻ 再试，或「全部重推」。'))
   /** Writes a 分步推演 (all of it, or one layer again), then starts the follow-up from its 结论 and summaries */
   const runSteps = async (sa: SteppedAsk, asked: string, focus: AiFocus | null, force?: 'all' | number) => {
     abort.current?.abort()
@@ -452,9 +453,10 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       )}
 
       {asking?.steps && (
-        <details className="ai-library-entry">
+        <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
           <summary>{t('命理库')}</summary>
-          <LibraryPanel current={libraryChart} />
+          {/* Read when opened, so it lists what was just written */}
+          {libraryOpen && <LibraryPanel current={libraryChart} />}
         </details>
       )}
 

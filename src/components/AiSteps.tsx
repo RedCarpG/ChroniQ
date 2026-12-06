@@ -41,7 +41,7 @@ const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 export const layerName = (s: Steps, i: number) => `${CIRCLED[i]} ${s.layers[i].kind === '本命' ? '本命' : s.layers[i].label}`
 
 /** Writes a 分步推演: each layer at once, reused where the library has it, then the 结论 */
-export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', errorText: (err: unknown) => string) {
+export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', errorText: (err: unknown) => string, stalled: string) {
   const [state, setState] = useState<SteppedState | null>(null)
   const [busy, setBusy] = useState(false)
   const abort = useRef<AbortController | null>(null)
@@ -72,7 +72,7 @@ export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', error
             layers: current.layers.map((l, j) => (j === one ? { status: 'waiting', text: '' } : j > one ? { ...l, aboveRerun: true } : l)),
           }
         : { ask, layers: s.layers.map(() => ({ status: 'waiting', text: '' })), conclusion: withConclusion ? { status: 'waiting', text: '' } : null }
-    setState(start)
+    setState(one !== undefined && start.conclusion && start.conclusion.status !== 'done' ? { ...start, conclusion: { status: 'waiting', text: '' } } : start)
     setBusy(true)
     const store = await openLibrary()
     void store.putChart({ chart: ask.chart, name: ask.name })
@@ -129,8 +129,11 @@ export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', error
 
     const notes = await Promise.all(s.layers.map((_, i) => layer(i)))
     const failed = notes.some((n) => n === false)
+    // A layer not written: the 结论 waits for it, and says so
+    if (failed && withConclusion && one === undefined && !signal.aborted) setConclusion({ status: 'error', error: stalled })
     let conclusionText: string | undefined
-    if (withConclusion && !failed && !signal.aborted && one === undefined) {
+    // After one layer again, the 结论 is written only if it was not (a layer had failed)
+    if (withConclusion && !failed && !signal.aborted && (one === undefined || start.conclusion?.status !== 'done')) {
       const key = stepsConclusionKey(s, ctx)
       const kept = !wrote && force === undefined ? await reusable(store, key, s.verdict) : undefined
       if (kept) {
@@ -276,22 +279,34 @@ export function SteppedView({
               <span className="ai-layer-name">{layerName(s, i)}</span>
               {l.kind !== '本命' && <VerdictBadge verdict={l.verdict} />}
               <LayerMarks view={v} />
-            </summary>
-            <div className="ai-layer-meta muted">
               {v.reused && (
-                <span>
+                <span className="ai-layer-note muted">
                   {t('沿用 {month}月{day}日的推演', md(v.reused.createdAt))}
                   {v.reused.model !== model && ` · ${v.reused.model}`}
                 </span>
               )}
-              {v.aboveRerun && <span>{t('上一层已重推')}</span>}
+              {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
               {(v.status === 'done' || v.status === 'error') && !busy && (
-                <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
+                <button
+                  type="button"
+                  className="ghost ai-rerun"
+                  title={t('重推这一层')}
+                  aria-label={t('重推这一层')}
+                  onClick={(e) => {
+                    // not a click on the summary: the layer stays as folded
+                    e.preventDefault()
+                    onRerun(i)
+                  }}
+                >
                   ↻
                 </button>
               )}
-              {v.record && <RecordNote record={v.record} onSaved={(r) => onNoted(i, r)} />}
-            </div>
+            </summary>
+            {v.record && (
+              <div className="ai-layer-meta">
+                <RecordNote record={v.record} onSaved={(r) => onNoted(i, r)} />
+              </div>
+            )}
             {v.status === 'error' ? (
               <p className="ai-error">{v.error}</p>
             ) : v.text ? (

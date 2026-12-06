@@ -116,4 +116,5 @@ export const AI: Record<string, string> = {
   '{n} 条格式不对，不导入。': '{n} entries are malformed and are skipped.',
   '已导入。': 'Imported.',
   确定: 'OK',
+  '有一层没写成，结论要等它：点那一层的 ↻ 再试，或「全部重推」。': 'A layer was not written, and the conclusion waits for it: try that layer again with ↻, or Write it all again.',
 }
