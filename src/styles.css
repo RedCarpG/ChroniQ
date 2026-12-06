@@ -3158,6 +3158,29 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
   background: var(--surface); color: inherit; font: inherit;
 }
 .ai-follow .primary { padding: 8px 16px; }
+/* Questions to tap: starters before the first answer, follow-ups after one */
+.ai-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ai-chips-label { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.ai-chip {
+  min-height: 32px; padding: 4px 12px; font: inherit; font-size: 13px; line-height: 1.4; color: var(--text); text-align: left;
+  background: transparent; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 16px; cursor: pointer;
+}
+.ai-chip:hover { border-color: var(--accent); color: var(--accent); }
+/* 干支, 十神 and terms in an answer: a dotted underline (a 干支 in its 天干's element colour), a note under the word when tapped */
+.ai-term-wrap { position: relative; display: inline; }
+.ai-term {
+  display: inline; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 0; cursor: pointer;
+  border-bottom: 1px dotted color-mix(in srgb, var(--el, var(--accent)) 80%, transparent);
+}
+.ai-term:hover, .ai-term.on { color: var(--accent); border-bottom-style: solid; }
+.ai-term[style] { border-bottom-width: 1.5px; }
+.ai-term-pop {
+  position: absolute; z-index: 6; top: calc(100% + 6px); display: grid; gap: 4px; width: 248px; padding: 10px 12px;
+  font-size: 13px; line-height: 1.65; font-weight: 400; color: var(--text); text-align: left; white-space: normal;
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+}
+.ai-term-pop b { font-family: var(--font-title); font-size: 15px; color: var(--accent); }
 .ai-settings { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .ai-settings .seg { justify-self: start; }
 .ai-settings .seg button { flex: none; padding: 0 14px; white-space: nowrap; }

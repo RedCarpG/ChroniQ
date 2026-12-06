@@ -1,6 +1,8 @@
 // The Markdown an AI answers in, drawn as the page's own text: headings, lists, paragraphs, bold and
-// code. Built as React elements (never as HTML), so nothing in an answer can run or reach the page.
+// code; inside a TermsProvider its 干支 and terms are tappable (AiTerms). Built as React elements
+// (never as HTML), so nothing in an answer can run or reach the page.
 import type { ReactNode } from 'react'
+import { Termed } from './AiTerms'
 
 /** **bold**, *italic* and `code` within a line */
 function inline(text: string, key: string): ReactNode[] {
@@ -9,15 +11,15 @@ function inline(text: string, key: string): ReactNode[] {
   let last = 0
   let i = 0
   for (const m of text.matchAll(re)) {
-    if (m.index > last) out.push(text.slice(last, m.index))
+    if (m.index > last) out.push(<Termed key={`${key}-t${i}`} text={text.slice(last, m.index)} />)
     const s = m[0]
     const k = `${key}-${i++}`
-    if (s.startsWith('**')) out.push(<strong key={k}>{s.slice(2, -2)}</strong>)
+    if (s.startsWith('**')) out.push(<strong key={k}><Termed text={s.slice(2, -2)} /></strong>)
     else if (s.startsWith('`')) out.push(<code key={k}>{s.slice(1, -1)}</code>)
-    else out.push(<em key={k}>{s.slice(1, -1)}</em>)
+    else out.push(<em key={k}><Termed text={s.slice(1, -1)} /></em>)
     last = m.index + s.length
   }
-  if (last < text.length) out.push(text.slice(last))
+  if (last < text.length) out.push(<Termed key={`${key}-end`} text={text.slice(last)} />)
   return out
 }
 

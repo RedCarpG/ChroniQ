@@ -15,6 +15,7 @@ import type { Verdict } from '../lib/steps'
 import { stepsText, type Steps } from '../lib/stepsText'
 import { useSettings, useT } from '../settingsContext'
 import { AiText } from './AiText'
+import { Termed } from './AiTerms'
 import { RecordNote } from './AiLibrary'
 
 export interface LayerView {
@@ -475,13 +476,17 @@ function LayerCard({
       {done && parts?.watch && (
         <section className="ai-part">
           <h5>{t('要留意')}</h5>
-          <p>{parts.watch}</p>
+          <p>
+            <Termed text={parts.watch} />
+          </p>
         </section>
       )}
       {done && parts?.todo && (
         <section className="ai-part">
           <h5>{t('能做的')}</h5>
-          <p>{parts.todo}</p>
+          <p>
+            <Termed text={parts.todo} />
+          </p>
         </section>
       )}
       <details className="ai-layer-ref" open={full}>
