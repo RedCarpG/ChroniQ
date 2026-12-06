@@ -210,7 +210,8 @@ function scoreZiweiLayer(
       lands.push(`${where}，入${target ? palaceWord(target) : '命宫'}（${fmt(MUT[m])}）`)
     } else if (facing) {
       adj += MUT[m] / 2
-      lands.push(`${where}，冲${target ? palaceWord(target) : '命宫'}（${fmt(MUT[m] / 2)}）`)
+      // From the opposite palace a 忌 冲s; a 禄, 权 or 科 照s
+      lands.push(`${where}，${m === '忌' ? '冲' : '照'}${target ? palaceWord(target) : '命宫'}（${fmt(MUT[m] / 2)}）`)
     } else lands.push(where)
   }
   because.push({ text: lands.join('；') || `${word}四化不全` })
@@ -237,7 +238,7 @@ function scoreZiweiLayer(
     const b = byName[target]
     const ms = ['禄', '权', '科', '忌'].filter((m) => hits.at[m] === b)
     const faced = ['禄', '权', '科', '忌'].filter((m) => hits.at[m] === sanFangSiZheng(b).opposite)
-    aspectNote = `${aspect}：${word}${palaceWord(target)}在本命${natalName(chart, b)}，${palaceScore(chart, b).band}${ms.length ? `；${ms.map((m) => `化${m}入`).join('、')}` : ''}${faced.length ? `；${faced.map((m) => `化${m}冲`).join('、')}` : ''}`
+    aspectNote = `${aspect}：${word}${palaceWord(target)}在本命${natalName(chart, b)}，${palaceScore(chart, b).band}${ms.length ? `；${ms.map((m) => `化${m}入`).join('、')}` : ''}${faced.length ? `；${faced.map((m) => `化${m}${m === '忌' ? '冲' : '照'}`).join('、')}` : ''}`
   }
   return { score: round2(clamp(score)), because, aspectNote, ming }
 }
