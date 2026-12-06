@@ -42,6 +42,8 @@ export {
 export { TIAOHOU } from '../src/lib/tiaohou'
 export { VERDICTS, verdictOf, blend, type Verdict, type StepLayer, type Because, type LayerKind as StepLayerKind } from '../src/lib/steps'
 export { baziSteps, baziStepsText, favorLines, type BaziSteps, type MonthRank, type StepWhen } from '../src/lib/baziSteps'
+export { ziweiSteps, ziweiStepsText, ziweiNatal, palaceScore, palaceBand, PALACE_BANDS, ASPECT_PALACE, type ZiweiSteps, type ZiweiNatal, type PalaceScore, type ZiweiStepWhen } from '../src/lib/ziweiSteps'
+export { stepsText, type Steps } from '../src/lib/stepsText'
 export { ASPECTS, ASPECT_GUIDE, aspectGuideText, aspectTableText, type Aspect as ReadingAspect, type AspectGuide, type AspectSystem } from '../src/lib/aspects'
 export { DEFAULT_SCHOOLS, SCHOOLS, JIE_SCHOOL, DEFAULT_JIE, type SchoolSettings } from '../src/lib/schools'
 
