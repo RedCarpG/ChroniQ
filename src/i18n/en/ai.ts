@@ -223,4 +223,14 @@ export const AI: Record<string, string> = {
   '四化之一：掌控、主动、有压力的推进。': 'One of the four transformations: control and push, with pressure.',
   '四化之一：名声、贵人、体面。': 'One of the four transformations: reputation, help, standing.',
   '四化之一：卡住、执着、要多花力气的地方。': 'One of the four transformations: where things stick and take effort.',
+  // The 流月 strip and the 择日 calendar
+  十二个流月: 'The twelve 流月',
+  点一个月看程序的理由: 'Tap a month for the program’s reasons',
+  '{month}月': '{month}',
+  '{ganzhi}月': '{ganzhi} month',
+  '{start}起': 'from {start}',
+  已过: 'Over',
+  本月: 'This month',
+  已经过去: 'Already over',
+  '一 二 三 四 五 六 日': 'M T W T F S S',
 }

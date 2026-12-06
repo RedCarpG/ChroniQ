@@ -23,6 +23,7 @@ import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } 
 import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
+import { PickCalendar } from './AiStrips'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -384,6 +385,12 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             ? [{ q: t('这周哪天适合签合同？'), aspect: '整体' as Aspect, when: { kind: 'range', from: asking.today, to: weekEnd(asking.today), matter: '签约' } as AiWhen }]
             : []),
         ]
+  // A 择日 answered: the program's picks for the range it was about, drawn over the answer
+  const pickShown = useMemo(
+    () => (asking?.pick && focusShown?.when.kind === 'range' && !st ? asking.pick({ aspect: focusShown.aspect, when: focusShown.when }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asking?.pick, focusShown, st],
+  )
   // The program's picks for a range, before anything is written (no key needed)
   const pickPreview = useMemo(
     () => (asking?.pick && prompt && when.kind === 'range' && !tooLong ? asking.pick({ aspect, when }) : null),
@@ -439,11 +446,13 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             model={modelOf(settings)}
             onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
             onNoted={stepped.updateRecord}
+            onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
           />
         )}
         {shown.map((turn, i) =>
           turn.role === 'assistant' ? (
             <div key={i}>
+              {i === 0 && pickShown && <PickCalendar pick={pickShown.result} />}
               <AiText text={turn.content} />
               {i === 0 && pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
             </div>
@@ -477,7 +486,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           />
         )}
         {!answered && !busy && preview && <LayerRail steps={preview} />}
-        {!answered && !busy && pickPreview && <PickPreview pick={pickPreview} />}
+        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} />)}
         {!answered && !busy && prompt && (
           <textarea
             className="ai-first-question"
