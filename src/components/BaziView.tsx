@@ -9,6 +9,7 @@ import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
 import { baziPrompt, baziYearOf } from '../ai/prompts'
+import { baziStepped, chartName } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
 import { useScrollHints } from './useScrollHints'
 import {
@@ -61,8 +62,9 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       today: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() },
       thisYear: baziYearOf(now),
       build: (focus) => baziPrompt(chart, schools, now, focus),
+      steps: (focus) => baziStepped(chart, input, schools, focus, chartName(input, chart), now),
     }
-  }, [chart, schools])
+  }, [chart, schools, input])
   const term = useTerm()
   const t = useT()
   const { language, birthSky, uiStyle } = useSettings()
@@ -541,7 +543,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
         <BaziReadingCard chart={chart} />
-        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={aiAsk} />
+        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart }} />
       </RightDrawer>
     </div>
   )

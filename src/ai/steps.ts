@@ -4,7 +4,11 @@
 // what was wrong, and marked if it still fails.
 import type { BaziChart, BaziInput } from '../lib/bazi'
 import { baziSteps } from '../lib/baziSteps'
-import { conclusionLead, conclusionRequest, favorSets, layerRequest, leadOf, noteOf, type AskAbout } from '../lib/reading/requests'
+import { conclusionLead, conclusionRequest, favorSets, layerRequest, layerSummary, leadOf, noteOf, type AskAbout } from '../lib/reading/requests'
+import { baziReading } from '../lib/baziReading'
+import { almanacText, baziText, ziweiText } from '../lib/chartText'
+import { chartFingerprint, stableJson } from '../lib/library/keys'
+import { loadCharts } from '../lib/savedCharts'
 import { readingRules, type ReadingLang } from '../lib/reading/rules'
 import { retryNote, verifyLayer, type VerifyResult } from '../lib/reading/verify'
 import type { SchoolSettings } from '../lib/schools'
@@ -15,7 +19,7 @@ import type { ZiweiPattern } from '../lib/ziweiPatterns'
 import type { ZiweiSchoolSettings } from '../lib/ziweiSchools'
 import { ziweiSteps, type ZiweiStepWhen } from '../lib/ziweiSteps'
 import type { AiFocus } from './focus'
-import { lunarYearOf } from './prompts'
+import { baziYearOf, lunarYearOf, type AskFocus } from './prompts'
 import type { AiSettings } from './settings'
 import { streamAnswer, type AiTurn } from './stream'
 
@@ -106,3 +110,97 @@ export function runConclusion(
 
 /** Whether a reading needs a 结论 request: a whole reading (no time, no question) does not */
 export const needsConclusion = (s: Steps, ask: AskAbout) => s.when.kind !== 'natal' || !!ask.question?.trim()
+
+/** What a page hands the panel for a 分步推演: the steps, what each request carries, and the library's keys */
+export interface SteppedAsk {
+  steps: Steps
+  about: AskAbout
+  /** The chart's fingerprint (lib/library/keys chartFingerprint) */
+  chart: string
+  /** The chart's name, for the 命理库 list */
+  name: string
+  schools: unknown
+  /** The birth information, offered in the 命理库 export only when the user ticks it */
+  input?: BaziInput
+}
+
+/** The model a reading is written by, as the library records it */
+export const modelOf = (s: AiSettings) => (s.provider === 'openai' ? s.openai.model || s.openai.baseUrl : s.anthropic.model)
+
+/** The 八字 page's steps for a focus */
+export function baziStepped(chart: BaziChart, input: BaziInput, schools: SchoolSettings, focus: AskFocus, name: string, now = new Date()): SteppedAsk {
+  const steps = baziStepsFor(chart, focus, schools, now)
+  return { steps, about: { question: focus.question, chartText: baziText(chart, baziReading(chart, baziYearOf(now))) }, chart: chartFingerprint(input), name, schools, input }
+}
+
+/** The 紫微 page's steps for a focus */
+export function ziweiStepped(
+  chart: ZiweiChart,
+  patterns: ZiweiPattern[],
+  input: BaziInput,
+  schools: ZiweiSchoolSettings,
+  focus: AskFocus,
+  name: string,
+  now = new Date(),
+): SteppedAsk {
+  const steps = ziweiStepsFor(chart, patterns, input, schools, focus, now)
+  return { steps, about: { question: focus.question, chartText: ziweiText(chart, patterns) }, chart: chartFingerprint(input), name, schools, input }
+}
+
+/** 今日 with a chart chosen: the day's steps, the day's 黄历 and sky given to the 流日 layer */
+export function daySteppedFor(
+  bazi: BaziChart,
+  input: BaziInput,
+  schools: SchoolSettings,
+  day: { year: number; month: number; day: number },
+  focus: Pick<AskFocus, 'aspect' | 'question'>,
+  name: string,
+  notes: string[] = [],
+  western: string[] = [],
+): SteppedAsk {
+  const steps = baziSteps(bazi, { kind: 'day', ...day }, focus.aspect, schools)
+  const extra = [
+    '这一天的黄历（程序算的，宜忌放在这一层讲）：',
+    almanacText(day.year, day.month, day.day),
+    ...(notes.length ? ['', '这一天和这张盘的其他关系（程序算的）：', ...notes.map((n) => `- ${n}`)] : []),
+    ...(western.length ? ['', '这一天的西方星象（程序算的）：', ...western.map((w) => `- ${w}`)] : []),
+  ].join('\n')
+  return { steps, about: { question: focus.question, chartText: baziText(bazi), extra }, chart: chartFingerprint(input), name, schools, input }
+}
+
+const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
+
+/** The start of the follow-up conversation (§3.6): the 结论 and the layers' summaries, not the layers' requests */
+export function followStart(s: Steps, about: AskAbout): string {
+  const q = about.question?.trim()
+  return [
+    q ? `我问的是：${q}` : `这是一次${s.aspect === '整体' ? '整份' : s.aspect}的分步推演。`,
+    '',
+    '各层的结论（程序给的摘要）：',
+    ...s.layers.map((_, i) => layerSummary(s, i)),
+    ...(needsConclusion(s, about) ? ['', `程序合成的结论：${conclusionLead(s)}`] : []),
+    '',
+    '下面是写好的推演，我会接着问。',
+  ].join('\n')
+}
+
+/** The written reading as one Markdown text: the 结论 first, then each layer under its heading */
+export function assembled(s: Steps, layers: (string | undefined)[], conclusion?: string): string {
+  const parts = conclusion ? [conclusion.trim()] : []
+  s.layers.forEach((l, i) => {
+    if (layers[i]) parts.push(`## ${CIRCLED[i]} ${l.kind === '本命' ? '本命' : l.label}\n\n${layers[i]!.trim()}`)
+  })
+  return parts.join('\n\n')
+}
+
+/** The name a chart goes by in the 命理库: its saved name, else its four pillars */
+export function chartName(input: BaziInput, bazi: BaziChart): string {
+  const same = stableJson(stripName(input))
+  const saved = loadCharts().find((c) => stableJson(stripName(c.input)) === same)
+  return saved?.name ?? bazi.pillars.map((p) => p.stem.char + p.branch.char).join(' ')
+}
+const stripName = (x: object) => {
+  const { name: _n, ...rest } = x as Record<string, unknown>
+  void _n
+  return rest
+}

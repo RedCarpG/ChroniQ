@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { BaziInput } from '../lib/bazi'
-import { ELEMENTS, formatTime } from '../lib/bazi'
+import { buildBazi, ELEMENTS, formatTime } from '../lib/bazi'
 import {
   BOARD,
   buildHoroscope,
@@ -34,6 +34,7 @@ import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
 import { lunarYearOf, ziweiPrompt } from '../ai/prompts'
+import { chartName, ziweiStepped } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
 import { ZiweiReadingCard } from './ChartReadingCards'
 import { ChartViewSwitch, useChartFull } from './ChartViewSwitch'
@@ -261,6 +262,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
       today: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() },
       thisYear: lunarYearOf(now),
       build: (focus) => ziweiPrompt(chart, patterns, input, schools, now, focus),
+      steps: (focus) => ziweiStepped(chart, patterns, input, schools, focus, chartName(input, buildBazi(input)), now),
     }
   }, [chart, patterns, input, schools])
   const patternPick = usePick<string>()
@@ -677,7 +679,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
         <ZiweiReadingCard chart={chart} />
-        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} ask={aiAsk} />
+        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart }} />
       </RightDrawer>
     </div>
   )

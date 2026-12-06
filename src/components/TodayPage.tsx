@@ -24,7 +24,8 @@ import { useLocate } from './useLocate'
 import { useStoredFlag } from './useStoredFlag'
 import { AiAnalysis, type AiAsk } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { dayPrompt } from '../ai/prompts'
+import { dayPrompt, type AskFocus } from '../ai/prompts'
+import { daySteppedFor } from '../ai/steps'
 import { SIGNS, type Aspect } from '../lib/astrology'
 import { loadStarSettings } from '../lib/starPrefs'
 import { transitsToday, westernToday } from '../lib/westernToday'
@@ -157,26 +158,41 @@ export function TodayPage({
     today: { year: today.getYear(), month: today.getMonth(), day: today.getDay() },
     thisYear: year,
     build: (focus) => {
-      const w = focus.when.kind === 'day' ? focus.when : { year: today.getYear(), month: today.getMonth(), day: today.getDay() }
-      const isToday = w.year === today.getYear() && w.month === today.getMonth() && w.day === today.getDay()
-      let notes = aiNotes
-      let west = aiWestern
-      if (!isToday) {
-        const day = SolarDay.fromYmd(w.year, w.month, w.day)
-        const noon = new Date(w.year, w.month - 1, w.day, 12)
-        const sky = westernToday(noon, starSettings)
-        notes = [
-          ...chartDays.daysOf(day, day.getSixtyCycleDay().getSixtyCycle().getName()).filter((d) => d.chartId === chart?.id && d.kind !== 'pillar').map((d) => chartText(d)),
-          ...(chart ? transitsToday(chart.input, noon, starSettings).aspects.map((a) => `星盘行运：${plainAspect(a, true)}`) : []),
-        ]
-        west = [
-          `太阳在${SIGNS[sky.sun.sign]}座，月亮在${SIGNS[sky.moon.sign]}座（当天中午）`,
-          sky.retrograde.length > 0 ? `逆行中：${sky.retrograde.map((p) => p.name).join('、')}` : '没有行星逆行',
-          ...sky.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
-        ]
-      }
+      const w = dayOfFocus(focus)
+      const { notes, west } = dayData(w)
       return dayPrompt(w.year, w.month, w.day, chart && bazi ? { name: chart.name, bazi, schools, notes } : undefined, west, focus)
     },
+    // With a chart chosen: the 分步推演 down to the day
+    steps: (focus) => {
+      if (!chart || !bazi) return null
+      const w = dayOfFocus(focus)
+      const { notes, west } = dayData(w)
+      return daySteppedFor(bazi, chart.input, schools, w, focus, chart.name, notes, west)
+    },
+  }
+  function dayOfFocus(focus: AskFocus) {
+    return focus.when.kind === 'day' ? focus.when : { year: today.getYear(), month: today.getMonth(), day: today.getDay() }
+  }
+  /** The chart's relations and the sky on a day: today's as worked out above, another day's afresh */
+  function dayData(w: { year: number; month: number; day: number }) {
+    const isToday = w.year === today.getYear() && w.month === today.getMonth() && w.day === today.getDay()
+    let notes = aiNotes
+    let west = aiWestern
+    if (!isToday) {
+      const day = SolarDay.fromYmd(w.year, w.month, w.day)
+      const noon = new Date(w.year, w.month - 1, w.day, 12)
+      const sky = westernToday(noon, starSettings)
+      notes = [
+        ...chartDays.daysOf(day, day.getSixtyCycleDay().getSixtyCycle().getName()).filter((d) => d.chartId === chart?.id && d.kind !== 'pillar').map((d) => chartText(d)),
+        ...(chart ? transitsToday(chart.input, noon, starSettings).aspects.map((a) => `星盘行运：${plainAspect(a, true)}`) : []),
+      ]
+      west = [
+        `太阳在${SIGNS[sky.sun.sign]}座，月亮在${SIGNS[sky.moon.sign]}座（当天中午）`,
+        sky.retrograde.length > 0 ? `逆行中：${sky.retrograde.map((p) => p.name).join('、')}` : '没有行星逆行',
+        ...sky.aspects.map((a) => `天上的相位：${plainAspect(a, false)}`),
+      ]
+    }
+    return { notes, west }
   }
 
   const chartHint = chartDays.charts.length === 0
