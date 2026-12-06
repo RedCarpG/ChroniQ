@@ -18,13 +18,9 @@ if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', ste
 
 export default {
   setup: async () => ({ base, close: async () => {} }),
-  // The checker has no reduced-motion switch: the media query is faked, so 起盘 (useCasting) shows its last
-  // stage at once rather than being measured half lit. The demo chart is the one docs/screenshots.md uses.
+  // The checker emulates reduced motion by default, so 起盘 (useCasting) shows its last stage at once.
+  // The demo chart is the one docs/screenshots.md uses.
   init: ({ theme }) => `(() => {
-    const mm = window.matchMedia.bind(window)
-    window.matchMedia = (m) => /prefers-reduced-motion:\\s*reduce/.test(m)
-      ? { matches: true, media: m, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false } }
-      : mm(m)
     const q = new URLSearchParams(location.search)
     sessionStorage.setItem('chroniq-page', q.get('p') || 'calendar')
     localStorage.setItem('chroniq-chart-full', q.get('full') || 'off')
@@ -38,7 +34,6 @@ export default {
   // Meant to be there; why each one, in docs/DESIGN.md「截图检查」
   ignore: [
     '.bz-ink', '.tl-ink', '.birth-sky', '.splash', '#splash',
-    'text:.bd-jiazi', 'text:.zodiac-name', 'spill:.star-wheel',
-    'under:footer', 'under:.page-nav', 'small:.foot-sep',
+    'spill:.star-wheel', 'under:.page-nav', 'small:.foot-sep',
   ],
 }
