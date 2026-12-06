@@ -2620,7 +2620,9 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .footer-close > span { transform: translateY(-3px) rotate(45deg); }
 /* Pointing up (put the bar away, bring the footer up) */
 .topbar-fold.up > span { transform: translateY(3px) rotate(-135deg); }
-.footer-tab > span { transform: translateY(-1px) rotate(-135deg); }
+/* The footer's tab 32px tall to tap (the floor in DESIGN.md), its chevron left where it was over the bottom line */
+.footer-tab { height: 32px; }
+.footer-tab > span { transform: translateY(5px) rotate(-135deg); }
 .topbar-fold.up { bottom: -20px; }
 .footer-close { top: -20px; }
 
@@ -3355,9 +3357,9 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
 }
 /* 人生时间轴: each year as wide as TimelinePage's YEAR_W makes it on a touch screen */
 @media (pointer: coarse) { .tl-year { width: 24px; } }
-/* The tab that brings the footer up: a finger-sized place to tap, not 18px */
+/* The tab that brings the footer up: wider for a finger */
 @media (pointer: coarse) {
-  .footer-tab { height: 26px; width: 60px; }
+  .footer-tab { width: 60px; }
 }
 /* Phones turned sideways: the page kept clear of the notch (viewport-fit=cover in index.html) */
 @media screen { .app { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); } }
