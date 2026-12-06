@@ -37,6 +37,33 @@ describe('八字 分步推演', () => {
     expect(s.months!.at(-1)!.verdict).toBe('阻力')
   })
 
+  it('marks the 流月 against the caller\'s today and keeps those over out of the advice', () => {
+    const at = (y: number, m: number, d: number) => baziSteps(A, { kind: 'year', year: 2027 }, '整体', undefined, new Date(y, m - 1, d))
+    const state = (s: ReturnType<typeof at>) => Object.fromEntries(s.months!.map((m) => [m.ganzhi, m.when]))
+    // 丙午月 starts on 芒种, 2027-06-06: that day it is the current one, the day before 乙巳 still is
+    const mid = at(2027, 6, 6)
+    expect(mid.months!.find((m) => m.ganzhi === '丙午')!.start).toBe('6月6日')
+    expect(state(mid)).toMatchObject({ 壬寅: 'past', 乙巳: 'past', 丙午: 'current', 丁未: 'ahead', 癸丑: 'ahead' })
+    expect(state(at(2027, 6, 5))).toMatchObject({ 乙巳: 'current', 丙午: 'ahead' })
+    const text = baziStepsText(mid)
+    const [good, watch, over] = text.split('\n').slice(-3)
+    expect(good).toMatch(/^流月较顺（从当前这个月起）：/)
+    expect(watch).toMatch(/^流月要留意（从当前这个月起）：/)
+    expect(over).toBe('已过的流月：壬寅月（2月4日起）、癸卯月（3月6日起）、甲辰月（4月5日起）、乙巳月（5月6日起）。这些已经过去，不要当成往后的建议。')
+    for (const gz of ['壬寅', '癸卯', '甲辰', '乙巳']) expect(`${good}${watch}`).not.toContain(gz)
+    expect(text).toMatch(/丙午月（6月6日起，当前，/)
+    expect(watch).not.toMatch(/，(偏)?助力：/)
+    // the last month of the year, today in it
+    const late = baziStepsText(at(2028, 1, 10))
+    expect(late).toMatch(/流月较顺（从当前这个月起）：癸丑月（1月6日起，当前，/)
+    // before the year, or with it over, or with no today given: all twelve ranked as before
+    for (const s of [at(2026, 12, 6), at(2028, 3, 1), baziSteps(A, { kind: 'year', year: 2027 })]) {
+      expect(baziStepsText(s)).not.toContain('已过的流月')
+      expect(baziStepsText(s)).toMatch(/\n流月较顺：/)
+    }
+    expect(state(baziSteps(A, { kind: 'year', year: 2027 }))).toMatchObject({ 壬寅: 'ahead' })
+  })
+
   it('goes down to the 流月 and the 流日 asked about', () => {
     const m = baziSteps(A, { kind: 'month', year: 2027, month: 3 }, '整体', undefined, NOW)
     expect(m.layers.map((l) => l.kind)).toEqual(['本命', '大运', '流年', '流月'])

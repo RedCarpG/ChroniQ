@@ -27,6 +27,8 @@ export interface MonthRank {
   /** Blended with the 大运 and 流年 above it (what the months are ranked by) */
   combined: number
   because: string
+  /** Against the caller's today: already over, the one today is in, or still to come */
+  when: 'past' | 'current' | 'ahead'
 }
 
 export interface BaziSteps {
@@ -252,14 +254,16 @@ const yearRange = (year: number) => {
 
 /**
  * The step reading of a 八字 for a time: 本命, the 大运 then, and down to the layer asked about. With
- * no particular time, 本命 and the 大运 and 流年 of `now`. Asked about a year, its 流月 ranked.
+ * no particular time, 本命 and the 大运 and 流年 of `now`. Asked about a year, its 流月 ranked; with
+ * `now` given, each 流月 is marked past / current / ahead of it (left out, nothing is marked: the
+ * library reads no clock for that).
  */
 export function baziSteps(
   chart: BaziChart,
   when: StepWhen,
   aspect: Aspect = '整体',
   schools: SchoolSettings = DEFAULT_SCHOOLS,
-  now = new Date(),
+  now?: Date,
 ): BaziSteps {
   const basis = baziBasis(chart, schools)
   const layers: StepLayer[] = [natalLayer(chart, basis, aspect)]
@@ -269,7 +273,8 @@ export function baziSteps(
       : when.kind === 'month'
         ? SolarDay.fromYmd(when.year, when.month, 15)
         : null
-  const nowDay = SolarDay.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate())
+  const clock = now ?? new Date()
+  const nowDay = SolarDay.fromYmd(clock.getFullYear(), clock.getMonth() + 1, clock.getDate())
   const year = when.kind === 'year' ? when.year : ganzhiYear(day ?? nowDay)
   const di = decadeAt(chart, year, when.kind === 'year' ? undefined : (day ?? nowDay))
   const above: Column[] = []
@@ -319,15 +324,19 @@ export function baziSteps(
   const timed = layers.slice(1).map((l) => l.score)
   const score = whole ? (timed.length ? blend(timed) : 0) : blend(timed)
   const result: BaziSteps = { system: 'bazi', basis, layers, score, verdict: verdictOf(score), near: nearVerdict(score), aspect, when }
-  if (when.kind === 'year') result.months = rankMonths(chart, basis, year, above.slice(0, -1), yearCol)
+  if (when.kind === 'year') result.months = rankMonths(chart, basis, year, above.slice(0, -1), yearCol, now && nowDay)
   return result
 }
 
 const CLASH = (a: string, b: string) => ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'].some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a))
 
 /** A year's twelve 流月, each blended with the 大运 and 流年 above it, best first */
-function rankMonths(chart: BaziChart, basis: BaziBasis, year: number, decade: Column[], yearCol: Column): MonthRank[] {
+function rankMonths(chart: BaziChart, basis: BaziBasis, year: number, decade: Column[], yearCol: Column, today?: SolarDay): MonthRank[] {
   const months = SixtyCycleYear.fromYear(year).getMonths()
+  // A month is over once the next one has started; the one today is in is 'current'
+  const starts = [...months, SixtyCycleYear.fromYear(year + 1).getMonths()[0]].map((m) => ymd(m.getFirstDay().getSolarDay()))
+  const t = today ? ymd(today) : ''
+  const whenOf = (i: number): MonthRank['when'] => (!t ? 'ahead' : t >= starts[i + 1] ? 'past' : t >= starts[i] ? 'current' : 'ahead')
   const upper = [...decade, yearCol]
   const upperScores = upper.map((c, i) => scoreLayer(chart, basis.favor, c, upper.slice(0, i), c.label === '大运' ? 0.6 : 0.5).score)
   return months
@@ -345,6 +354,7 @@ function rankMonths(chart: BaziChart, basis: BaziBasis, year: number, decade: Co
         verdict: verdictOf(score),
         combined,
         because: [because[0].text, because[1].text, ...why].slice(0, 3).join('；'),
+        when: whenOf(i),
       }
     })
     .sort((a, b) => b.combined - a.combined || a.period.localeCompare(b.period))
@@ -397,11 +407,27 @@ export function baziLayerText(s: BaziSteps, i: number): string {
   return lines.join('\n')
 }
 
-/** The 流月 picked out of a year: the three best and the three to watch */
+/**
+ * The 流月 picked out of a year: the three best and the three to watch. When part of the year is over,
+ * only the months from the current one on are picked, and those already over are named apart so they
+ * are not given as advice; a year wholly over is picked as it is (a look back).
+ */
 export function baziMonthsText(s: BaziSteps): string {
   if (!s.months) return ''
-  const pick = (ms: MonthRank[]) => ms.map((m) => `${m.ganzhi}月（${m.start}起，${m.verdict}：${m.because}）`).join('；')
-  return [`流月较顺：${pick(s.months.slice(0, 3))}`, `流月要留意：${pick(s.months.slice(-3).reverse())}`].join('\n')
+  const pick = (ms: MonthRank[]) =>
+    ms.map((m) => `${m.ganzhi}月（${m.start}起${m.when === 'current' ? '，当前' : ''}，${m.verdict}：${m.because}）`).join('；')
+  const left = s.months.filter((m) => m.when !== 'past')
+  const past = s.months.filter((m) => m.when === 'past')
+  if (!left.length || !past.length) return [`流月较顺：${pick(s.months.slice(0, 3))}`, `流月要留意：${pick(s.months.slice(-3).reverse())}`].join('\n')
+  const n = Math.min(3, Math.ceil(left.length / 2))
+  const byStart = (ms: MonthRank[]) => [...ms].sort((a, b) => a.period.localeCompare(b.period))
+  // with few months left the worst of them may still help: not one to watch
+  const watch = left.slice(n).slice(-n).reverse().filter((m) => m.verdict !== '助力' && m.verdict !== '偏助力')
+  return [
+    `流月较顺（从当前这个月起）：${pick(left.slice(0, n))}`,
+    `流月要留意（从当前这个月起）：${watch.length ? pick(watch) : '剩下的月份没有偏阻力的'}`,
+    `已过的流月：${byStart(past).map((m) => `${m.ganzhi}月（${m.start}起）`).join('、')}。这些已经过去，不要当成往后的建议。`,
+  ].join('\n')
 }
 
 /** The 结论 line: the combined 方向 of the time asked about */

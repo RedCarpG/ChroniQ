@@ -112,7 +112,7 @@ export function conclusionRequest(s: Steps, notes: (string | undefined)[], ask: 
   lines.push('', `程序合成的结论：${conclusionLead(s)}${s.near ? `（接近${s.near}）` : ''}`)
   if (months) lines.push(months)
   lines.push('', '怎么写：', `- 第一句照抄「${conclusionLead(s)}。」，再用一两句话直接回答${ask.question?.trim() ? '这个问题' : '这段时间怎么样'}。`)
-  if (months) lines.push('- 提一句比较顺和要留意的月份（照上面的流月）。')
+  if (months) lines.push('- 提一句比较顺和要留意的月份（照上面的流月；「已过的流月」不要当成往后的建议）。')
   lines.push('- 然后写「能做的事」两三条，具体到什么时候、先做什么。')
   return lines.join('\n')
 }

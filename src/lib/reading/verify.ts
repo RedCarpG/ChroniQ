@@ -227,11 +227,11 @@ export function yongshenOf(answer: string): string {
   for (const m of plain.matchAll(/(?:喜用神?|用神|喜神)[^。；;\n]{0,40}/g)) {
     const cut = /忌|不喜|看情况/
     // a colon after the elements, or a clause about a year, starts something else
-    // (「喜用神是金和水，2026 年对你偏阻力：流年火旺」→ 金水)
+    // (「喜用神是金和水，2026 年对你偏阻力：流年火旺」「…，今年丙午流年火旺」→ 金水)
     const first = m[0].search(/[木火土金水]/)
     const colon = first < 0 ? -1 : m[0].slice(first).search(/[：:]/)
     const clauses = (colon < 0 ? m[0] : m[0].slice(0, first + colon)).split(/[，,]/)
-    const end = clauses.findIndex((c, i) => i > 0 && /\d{4}/.test(c))
+    const end = clauses.findIndex((c, i) => i > 0 && /\d{4}|今年|明年|流年|大运/.test(c))
     const kept = (end < 0 ? clauses : clauses.slice(0, end)).filter((c, i) => i === 0 || !cut.test(c))
     const els = kept.map((c) => c.split(cut)[0]).join('').match(/[木火土金水]/g)
     if (els) return [...new Set(els)].sort().join('')
