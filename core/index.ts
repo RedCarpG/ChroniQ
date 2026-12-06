@@ -24,6 +24,32 @@ export {
 } from '../src/lib/bazi'
 export { type Relation } from '../src/lib/relations'
 export { baziReading, type BaziReading } from '../src/lib/baziReading'
+// 分步推演的依据 (AI 解读): 旺衰, 格局, 喜忌, and each layer's 方向
+export {
+  baziBasis,
+  basisOf,
+  strengthOf,
+  patternOf,
+  standing,
+  BANDS,
+  type BaziBasis,
+  type BaziStrength,
+  type BaziFavor,
+  type BaziPattern,
+  type Band,
+  type TenGroup,
+} from '../src/lib/baziBasis'
+export { TIAOHOU } from '../src/lib/tiaohou'
+export { VERDICTS, verdictOf, blend, type Verdict, type StepLayer, type Because, type LayerKind as StepLayerKind } from '../src/lib/steps'
+export { baziSteps, baziStepsText, baziLayerText, baziMonthsText, baziConclusionLine, favorLines, type BaziSteps, type MonthRank, type StepWhen } from '../src/lib/baziSteps'
+export { ziweiSteps, ziweiStepsText, ziweiLayerText, ziweiConclusionLine, ziweiNatal, palaceScore, palaceBand, PALACE_BANDS, ASPECT_PALACE, type ZiweiSteps, type ZiweiNatal, type PalaceScore, type ZiweiStepWhen } from '../src/lib/ziweiSteps'
+export { stepsText, type Steps } from '../src/lib/stepsText'
+export { READING_RULES_VERSION, readingRules, readingRulesMarkdown, type ReadingLang } from '../src/lib/reading/rules'
+export { layerRequest, conclusionRequest, layerSummary, layerText, leadOf, conclusionLead, favorSets, noteOf, type AskAbout, type FavorSets } from '../src/lib/reading/requests'
+export { verifyLayer, retryNote, expectedFromBasis, checkLead, checkFavor, checkHelpHarm, type VerifyResult, type LayerExpected, type CheckResult } from '../src/lib/reading/verify'
+// 命理库 (docs/rfc/RFC-ai-steps.md §6): the format, keys, query and export; openLibrary only in a browser
+export * from '../src/lib/library'
+export { openLibrary, IdbStore, LIBRARY_DB } from '../src/lib/library/idb'
 export { ASPECTS, ASPECT_GUIDE, aspectGuideText, aspectTableText, type Aspect as ReadingAspect, type AspectGuide, type AspectSystem } from '../src/lib/aspects'
 export { DEFAULT_SCHOOLS, SCHOOLS, JIE_SCHOOL, DEFAULT_JIE, type SchoolSettings } from '../src/lib/schools'
 

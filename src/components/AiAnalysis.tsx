@@ -4,7 +4,7 @@
 // without one, copies the whole prompt to paste into a chat they already pay for (claude.ai …).
 // On the 八字, 紫微 and 今日 pages it can be asked about one 方面 and one time (or one day), chosen
 // above the question or read off it; the page then hands over the data of that time.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { promptForPasting, QUESTION_LEAD, systemPrompt, type AskFocus } from '../ai/prompts'
 import { NATAL, readQuestion, sameWhen, type AiFocus, type AiWhen } from '../ai/focus'
 import { ASPECTS, type Aspect } from '../lib/aspects'
@@ -15,6 +15,9 @@ import { useSettings, useT } from '../settingsContext'
 import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
+import { modelOf, type SteppedAsk } from '../ai/steps'
+import { LayerChain, SteppedView, useSteppedReading } from './AiSteps'
+import { LibraryPanel } from './AiLibrary'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -26,6 +29,11 @@ export interface AiAsk {
   thisYear: number
   /** The first message for a focus; on 'day' pages the focus's time is always a day */
   build: (focus: AskFocus) => string | null
+  /** The 分步推演 of a focus (docs/rfc/RFC-ai-steps.md): each layer its own request, kept in the 命理库;
+   *  null (or left out) for the single request of build() */
+  steps?: (focus: AskFocus) => SteppedAsk | null
+  /** The page's 详细 view: every layer open and the program's basis shown */
+  full?: boolean
 }
 
 interface Props {
@@ -65,16 +73,21 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const [readNote, setReadNote] = useState('')
   /** The first message: the chart, and the question if one is asked */
   const firstMessage = (q: string) => {
-    if (asking) return asking.build({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when, question: q.trim() })
+    if (asking) return asking.build(focusOf(q))
     return prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt
   }
   const [copied, setCopied] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
+  /** The focus as asked: on a 'day' page always a day */
+  const focusOf = (q: string): AskFocus => ({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when, question: q.trim() })
 
   // Another chart, day or language: its own conversation, as it was left if it was had before
   useEffect(() => {
     abort.current?.abort()
+    stepped.stop()
+    stepped.setState(null)
     const kept = prompt ? loadChat(lang, prompt) : null
     setTurns(kept?.turns ?? [])
     setAskedFirst(kept?.asked ?? '')
@@ -112,6 +125,22 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     // The page outlived its build: the AI library's file has been replaced on the server
     if (isStaleBuild(err)) return t('网站已经更新，这个页面还是旧版本。请刷新页面后再试。')
     return err instanceof Error ? err.message : String(err)
+  }
+
+  const stepped = useSteppedReading(settings, lang, errorText, t('有一层没写成，结论要等它：点那一层的 ↻ 再试，或「全部重推」。'))
+  /** Writes a 分步推演 (all of it, or one layer again), then starts the follow-up from its 结论 and summaries */
+  const runSteps = async (sa: SteppedAsk, asked: string, focus: AiFocus | null, force?: 'all' | number) => {
+    abort.current?.abort()
+    setError(null)
+    setCut(false)
+    const done = await stepped.run(sa, force, stepped.state)
+    if (!done) return
+    const next: AiTurn[] = [
+      { role: 'user', content: done.first },
+      { role: 'assistant', content: done.text },
+    ]
+    setTurns(next)
+    keep(next, asked, focus)
   }
 
   const ask = async (next: AiTurn[], asked = askedFirst, focus = focusShown) => {
@@ -163,6 +192,12 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const focus = asking && (aspect !== '整体' || (when.kind !== 'natal' && !(pageDay && sameWhen(when, pageDay)))) ? { aspect, when } : null
     setAskedFirst(asked)
     setFocusShown(focus)
+    const sa = asking?.steps?.(focusOf(firstQuestion))
+    if (sa) {
+      setTurns([])
+      void runSteps(sa, asked, focus)
+      return
+    }
     void ask([{ role: 'user', content: message }], asked, focus)
   }
   const follow = () => {
@@ -214,9 +249,23 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   }
 
   const ready = aiReady(settings)
-  const busy = live !== null
-  // The conversation as shown: the first message (the chart) is not, the answers and later questions are
-  const shown = turns.slice(1)
+  const busy = live !== null || stepped.busy
+  const st = stepped.state
+  // The conversation as shown: the first message (the chart) is not, the answers and later questions are;
+  // under a 分步推演 its layers are shown instead of the first answer
+  const shown = turns.slice(st ? 2 : 1)
+  const answered = shown.length > 0 || !!st
+  const libraryChart = useMemo(() => {
+    const sa = asking?.steps?.({ aspect: '整体', when: NATAL })
+    return sa ? { chart: sa.chart, name: sa.name, input: sa.input } : undefined
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asking?.steps])
+  // The layer chain for the focus chosen, before anything is written (no key needed)
+  const preview = useMemo(
+    () => (asking?.steps && prompt ? asking.steps({ aspect, when: pageDay && when.kind !== 'day' ? pageDay : when })?.steps : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asking?.steps, prompt, aspect, when],
+  )
 
   return (
     <section className="card ai-card" id={id}>
@@ -238,7 +287,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
 
       {editing && <AiSettingsForm settings={settings} onSave={save} onDone={() => setEditing(false)} />}
 
-      {shown.length === 0 && !busy && (
+      {!answered && !busy && (
         <p className="muted ai-intro">
           {ready
             ? t('交给 AI 写一份解读，之后可以接着问。')
@@ -249,14 +298,24 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       )}
 
       {/* The 方面 and time it was asked about, and the question asked with the chart, shown as the others are */}
-      {focusShown && (shown.length > 0 || busy) && (
+      {focusShown && (answered || busy) && (
         <p className="muted ai-focus-shown">
           {[focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : '']
             .filter(Boolean)
             .join(' · ')}
         </p>
       )}
-      {askedFirst && (shown.length > 0 || busy) && <p className="ai-question">{askedFirst}</p>}
+      {askedFirst && (answered || busy) && <p className="ai-question">{askedFirst}</p>}
+      {st && (
+        <SteppedView
+          state={st}
+          full={!!asking?.full}
+          busy={busy}
+          model={modelOf(settings)}
+          onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
+          onNoted={stepped.updateRecord}
+        />
+      )}
       {shown.map((turn, i) =>
         turn.role === 'assistant' ? (
           <AiText key={i} text={turn.content} />
@@ -266,7 +325,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           </p>
         ),
       )}
-      {busy && (live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>)}
+      {live !== null && (live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>)}
       {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
       {error && (
         <p className="ai-error" role="alert">
@@ -275,7 +334,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       )}
 
       {/* Before the first answer: the 方面 and time, and a question of one's own (or nothing for the whole reading) */}
-      {shown.length === 0 && !busy && prompt && asking && (
+      {!answered && !busy && prompt && asking && (
         <FocusPicker
           times={asking.times}
           today={asking.today}
@@ -287,7 +346,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           note={readNote}
         />
       )}
-      {shown.length === 0 && !busy && prompt && (
+      {!answered && !busy && preview && <LayerChain steps={preview} />}
+      {!answered && !busy && prompt && (
         <textarea
           className="ai-first-question"
           rows={2}
@@ -309,18 +369,30 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       )}
       <div className="ai-actions">
         {busy ? (
-          <button type="button" className="ghost" onClick={() => abort.current?.abort()}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              abort.current?.abort()
+              stepped.stop()
+            }}
+          >
             {t('停止')}
           </button>
         ) : (
           ready &&
           prompt && (
             <button type="button" className="primary" data-sound="gong" onClick={start}>
-              {shown.length ? t('重新解读') : firstQuestion.trim() ? t('提问') : t('生成解读')}
+              {answered ? t('重新解读') : firstQuestion.trim() ? t('提问') : t('生成解读')}
             </button>
           )
         )}
-        {shown.length > 0 && !busy && (
+        {st && !busy && ready && (
+          <button type="button" className="ghost" title={t('这次问到的各层和结论都重新写')} onClick={() => void runSteps(st.ask, askedFirst, focusShown, 'all')}>
+            {t('全部重推')}
+          </button>
+        )}
+        {answered && !busy && (
           <button
             type="button"
             className="ghost"
@@ -331,6 +403,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
               setAskedFirst('')
               setFocusShown(null)
               setCut(false)
+              stepped.setState(null)
             }}
           >
             {t('清除对话')}
@@ -352,7 +425,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         )}
       </div>
 
-      {shown.length > 0 && !busy && ready && (
+      {turns.length > 0 && !busy && ready && (
         <form
           className="ai-follow"
           onSubmit={(e) => {
@@ -377,6 +450,14 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             {t('发送')}
           </button>
         </form>
+      )}
+
+      {asking?.steps && (
+        <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
+          <summary>{t('命理库')}</summary>
+          {/* Read when opened, so it lists what was just written */}
+          {libraryOpen && <LibraryPanel current={libraryChart} />}
+        </details>
       )}
 
       <p className="muted row-note ai-privacy">

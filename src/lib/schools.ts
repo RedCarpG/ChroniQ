@@ -17,6 +17,8 @@ export interface SchoolSettings {
   branchRef: 'yearAndDay' | 'yearOnly' | 'dayOnly'
   /** 午未六合 */
   wuWei: '土' | '火'
+  /** 喜用神取法 (AI 解读的分步依据, lib/baziBasis) */
+  yongshen: 'fuyi' | 'tiaohou'
 }
 
 export type SchoolKey = keyof SchoolSettings
@@ -29,6 +31,7 @@ export const DEFAULT_SCHOOLS: SchoolSettings = {
   stemRef: 'dayAndYear',
   branchRef: 'yearAndDay',
   wuWei: '土',
+  yongshen: 'fuyi',
 }
 
 export interface SchoolInfo<K extends SchoolKey = SchoolKey> {
@@ -97,6 +100,14 @@ export const SCHOOLS: { [K in SchoolKey]: SchoolInfo<K> } = {
     options: [
       { value: '土', label: '化土', source: '六合歌诀「午未合土」，最常见' },
       { value: '火', label: '化火', source: '以午未同属南方火地立论' },
+    ],
+  },
+  yongshen: {
+    title: '喜用神取法',
+    summary: '喜用神先看日主强弱（扶抑），还是先看出生季节的寒暖（调候），各家侧重不同。只影响 AI 解读的分步依据。',
+    options: [
+      { value: 'fuyi', label: '扶抑为主，冬夏调候优先', source: '先按强弱扶抑；冬夏出生而原局缺调候之物时，调候优先（《滴天髓》「天道有寒暖」）' },
+      { value: 'tiaohou', label: '调候为主', source: '《穷通宝鉴》：按日主和月令查调候用神，扶抑只调整次序' },
     ],
   },
 }

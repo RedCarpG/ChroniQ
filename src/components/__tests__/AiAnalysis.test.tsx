@@ -2,7 +2,11 @@
 import './dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AiAnalysis } from '../AiAnalysis'
+import { AiAnalysis, type AiAsk } from '../AiAnalysis'
+import { buildBazi } from '../../lib/bazi'
+import { DEFAULT_SCHOOLS } from '../../lib/schools'
+import { baziPrompt } from '../../ai/prompts'
+import { baziStepped } from '../../ai/steps'
 import { blocks } from '../AiText'
 import { DEFAULT_AI, saveAi } from '../../ai/settings'
 
@@ -126,5 +130,84 @@ describe('AiAnalysis', () => {
     await waitFor(() => expect(screen.getByText('第一张。')).toBeTruthy())
     await act(async () => rerender(<AiAnalysis id="x" prompt="盘二" />))
     expect(screen.queryByText('第一张。')).toBeNull()
+  })
+})
+
+describe('分步推演', () => {
+  // 样例 A（虚构）
+  const INPUT = { year: 1992, month: 3, day: 8, hour: 14, minute: 20, gender: 0 as const }
+  const NOW = new Date(2026, 11, 6)
+  const askFor = (): AiAsk => {
+    const chart = buildBazi(INPUT)
+    return {
+      times: 'chart',
+      today: { year: 2026, month: 12, day: 6 },
+      thisYear: 2026,
+      build: (f) => baziPrompt(chart, DEFAULT_SCHOOLS, NOW, f),
+      steps: (f) => baziStepped(chart, INPUT, DEFAULT_SCHOOLS, f, '样例 A', NOW),
+    }
+  }
+  /** A model that copies the opening it is told to and ends with a 小结 */
+  const model = (bodies: { messages: { role: string; content: string }[] }[]) =>
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string)
+      bodies.push(body)
+      const user = body.messages[body.messages.length - 1].content as string
+      const lead = /第一句照抄「([^」]+?)。?」/.exec(user)?.[1] ?? ''
+      const which = /只写「([^」]+)」/.exec(user)?.[1] ?? '结论'
+      return sse(`${lead}。`, `这里写${which}。\n小结：${which}写完。`)
+    })
+
+  it('shows the layers before any key, writes each in its own clean request, and reuses them', async () => {
+    const ask = askFor()
+    const first = render(<AiAnalysis id="x" prompt="盘" ask={ask} />)
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
+    // The chain is the program's: there before a key, with the 方向 of each layer
+    await waitFor(() => expect(document.querySelector('.ai-chain')?.textContent).toContain('流年 丁未'))
+    expect(document.querySelector('.ai-chain')?.textContent).toContain('阻力')
+    first.unmount()
+
+    useService()
+    const bodies: { messages: { role: string; content: string }[] }[] = []
+    vi.stubGlobal('fetch', model(bodies))
+    render(<AiAnalysis id="x" prompt="盘" ask={ask} />)
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    // 本命, 大运, 流年 and the 结论: four requests, each one user message under the rules, no tools
+    expect(bodies).toHaveLength(4)
+    for (const b of bodies) {
+      expect(b.messages.map((m) => m.role)).toEqual(['system', 'user'])
+      expect(b).not.toHaveProperty('tools')
+    }
+    // a layer's request has no other layer's AI text
+    expect(bodies.slice(0, 3).some((b) => b.messages[1].content.includes('这里写'))).toBe(false)
+    expect(document.querySelectorAll('details.ai-layer')).toHaveLength(3)
+    expect(screen.getAllByText('已核对引用').length).toBeGreaterThanOrEqual(4)
+    expect(document.querySelector('.ai-conclusion .verdict-badge')?.textContent).toBe('阻力')
+
+    // The same again: every layer and the 结论 come from the 命理库, nothing is sent
+    fireEvent.click(screen.getByText('清除对话'))
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    expect(bodies).toHaveLength(4)
+    expect(screen.getAllByText(/沿用 \d+月\d+日的推演/)).toHaveLength(3)
+
+    // One layer again: only it is sent; the layer below is marked
+    fireEvent.click(screen.getAllByLabelText('重推这一层')[1])
+    await waitFor(() => expect(bodies).toHaveLength(5))
+    await waitFor(() => expect(screen.getByText('上一层已重推')).toBeTruthy())
+    expect(bodies[4].messages[1].content).toContain('只写「② 大运')
+
+    // Follow-ups start from the 结论 and the summaries
+    await waitFor(() => expect(screen.getByLabelText('接着问')).toBeTruthy())
+    fireEvent.change(screen.getByLabelText('接着问'), { target: { value: '那几月最好？' } })
+    fireEvent.click(screen.getByText('发送'))
+    await waitFor(() => expect(bodies).toHaveLength(6))
+    const follow = bodies[5].messages
+    expect(follow.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
+    expect(follow[1].content).toContain('各层的结论（程序给的摘要）')
+    expect(follow[1].content).not.toContain('这是一张八字命盘')
   })
 })

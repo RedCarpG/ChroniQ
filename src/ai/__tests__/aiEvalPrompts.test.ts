@@ -49,7 +49,7 @@ describe('the data each case needs is in its prompt', () => {
   it('八字: the chart, its 旺衰, the year’s 大运, 流年 and twelve 流月 with their 刑冲合会', () => {
     const p = firstMessage(byId('web-bazi-love'))
     expect(p).toContain('日主：癸水')
-    expect(p).toContain('旺衰：日主偏弱')
+    expect(p).toContain('旺衰：偏弱')
     expect(p).toContain('岁运（2026年）：')
     expect(p).toMatch(/^ {2}流年 丙午（2026年立春起/m)
     expect(p).toContain('壬丙相冲（年、流年）')
@@ -150,8 +150,16 @@ describe('what the prompts ask', () => {
 
   it('a focused request asks for the conclusion first, the grounds layer by layer, then what to do', () => {
     const m = firstMessage(byId('web-bazi-next-year'))
-    const order = ['1. 结论：开头一两句话直接回答', '2. 依据：本命', '3. 能做的事']
+    const order = ['1. 结论：第一句照抄「结论：', '2. 依据：照「分步依据」一层一个小标题（「## ① 本命」「## ② 大运」「## ③ 流年」）', '3. 能做的事（小标题「## 能做的事」）']
     expect(order.map((s) => m.indexOf(s)).every((i, k, all) => i > 0 && (k === 0 || i > all[k - 1]))).toBe(true)
+  })
+
+  it('hands over the 分步依据 with the 方向 and the 喜忌 the program worked out', () => {
+    const m = firstMessage(byId('web-bazi-next-year'))
+    expect(m).toMatch(/^分步依据（程序按规则算的/m)
+    expect(m).toMatch(/^结论：(助力|偏助力|平|偏阻力|阻力)（2027 年，事业/m)
+    expect(m).toMatch(/每层第一句照抄依据给的开头（旺衰：偏弱、方向：\S+、方向：\S+）/)
+    expect(firstMessage(byId('web-ziwei-career'))).toMatch(/^① 本命：命宫/m)
   })
 
   it('carries the 方面 table’s lines for the 方面 asked about, and only those', () => {

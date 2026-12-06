@@ -11,11 +11,7 @@ export function BaziReadingCard({ chart }: { chart: BaziChart }) {
   const year = new Date().getFullYear()
   const r = useMemo(() => baziReading(chart, year), [chart, year])
   const list = (items: string[]) => items.join(t('、'))
-  const tendency = {
-    strong: t('日主偏旺'),
-    weak: t('日主偏弱'),
-    balanced: t('比较平衡'),
-  }[r.tendency]
+  const tendency = t('日主{band}', { band: t(r.band) })
   return (
     <section className="card chart-reading" id="bazi-reading">
       <h3 className="section-title">
@@ -73,9 +69,11 @@ export function BaziReadingCard({ chart }: { chart: BaziChart }) {
             }
             title={t('强弱')}
           >
-            <span>{t('助力 {support}、消耗 {drain}，相差 2 以上才算偏旺或偏弱。', { support: r.support, drain: r.drain })}</span>
+            <span>
+              {t('生扶 {support}、克泄耗 {drain}，生扶占 {pct}%。', { support: r.support, drain: r.drain, pct: Math.round(r.ratio * 100) })}
+            </span>
             <span className="muted">
-              {t('算法：其余七个字各算 1 份，月支算 3 份，生助日主的算助力，其余算消耗；再加上中气的根 1 份、余气的根 0.5 份。这是简化的算法，没有考虑合化、调候等，各派判断不一。')}
+              {t('算法：年、月、时干各 1 份，月支 3 份，日支 1.5 份，年、时支各 1 份；地支按藏干分，本气 0.6、中气 0.3、余气 0.1。生扶占 62% 以上身强，54% 以上偏强，46–54% 中和，36% 以下身弱，其间偏弱。这是按规则的算法，没有考虑合化，各派判断不一。')}
             </span>
           </InfoTip>
         </dd>

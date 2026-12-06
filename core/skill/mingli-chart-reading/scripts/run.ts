@@ -1,10 +1,24 @@
 // What the chart script of the skill mingli-chart-reading does (chart.ts runs it): a birth (or a day)
 // in, the chart chroniq-core casts for it out, in the plain Chinese text ChroniQ hands its own AI 解读
-// (src/lib/chartText). It reads nothing but its arguments, writes nothing anywhere and sends nothing
-// over the network.
+// (src/lib/chartText), and the 分步依据 of a 分步推演 (steps). It reads nothing but its arguments (and,
+// for verify, the two files named), writes nothing anywhere and sends nothing over the network.
 import {
   almanacText,
   ASPECTS,
+  baziConclusionLine,
+  baziMonthsText,
+  baziSteps,
+  conclusionLead,
+  expectedFromBasis,
+  layerSummary,
+  layerText,
+  leadOf,
+  READING_RULES_VERSION,
+  verifyLayer,
+  ziweiConclusionLine,
+  ziweiSteps,
+  type Steps,
+  type ZiweiStepWhen,
   aspectTableText,
   type ReadingAspect,
   baziReading,
@@ -72,6 +86,11 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
   qizheng   七政四余：七政四余各在哪一宿、哪一次、哪一宫，十二宫，四象
   almanac   某一天的黄历（--on）；同时给出生信息，再加这一天对这张八字的岁运
   sky       一段时间的天象（--on 起 --days 天，--place 观测地）
+  steps     分步推演的依据：bazi 或 ziwei，程序按规则算好的每一层（本命 → 大运/大限 → 流年 → 流月 → 流日）
+            的方向、喜忌和刑冲合会的帮坏，照 references/reading-rules.md 一层层写；
+            如 steps bazi --date … --year 2027 --aspect 事业
+  verify    核对写好的一层：verify --basis <steps 的输出文件> --answer <写好的文字文件> --layer 流年
+            （--layer 写 本命、大运、大限、流年、流月、流日 或 结论）
   aspects   按方面看什么：事业、财运、感情、健康、学业各看哪些十神、宫位、星曜和宜忌（和网页 AI 解读同一张表）；
             可只列一项，如 aspects 感情
   schools   列出所有流派选项（--school 用的键和值）
@@ -88,6 +107,9 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
 运限：
   --year 2026           八字流年、紫微流年（默认今年）；可写 2026-2028 或 2026,2028
   --on YYYY-MM-DD       八字和紫微看这一天（流月、流日）；almanac 和 sky 的日期
+  --month YYYY-MM       steps 看这个月（流月）
+  --aspect 事业         steps 只看这一方面：事业、财运、感情、健康、学业（默认整体）
+  --from 流年           steps 只打印这一层及以下的完整依据，上面各层只给摘要（同一个对话里换时间再问时用）
   --transit YYYY-MM-DD[THH:MM]   星盘行运，出生地时区的时刻（默认中午）
   --progress YYYY-MM-DD          星盘次限推运
   --partner-date / --partner-time / --partner-place / --partner-lunar / --partner-leap
@@ -105,7 +127,11 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
 type Args = { _: string[]; school: string[] } & Record<string, string | string[] | boolean | undefined>
 
 const FLAGS = new Set(['lunar', 'leap', 'clock', 'help', 'version', 'partner-lunar', 'partner-leap'])
-const VALUES = new Set(['date', 'time', 'gender', 'place', 'year', 'on', 'transit', 'progress', 'days', 'school', 'partner-date', 'partner-time', 'partner-place', 'partner-gender'])
+const VALUES = new Set([
+  'date', 'time', 'gender', 'place', 'year', 'on', 'transit', 'progress', 'days', 'school',
+  'partner-date', 'partner-time', 'partner-place', 'partner-gender',
+  'month', 'aspect', 'from', 'basis', 'answer', 'layer',
+])
 
 export function parseArgs(argv: string[]): Args {
   const out: Args = { _: [], school: [] }
@@ -519,12 +545,97 @@ function sky(args: Args, now: Date): string {
   ].join('\n')
 }
 
+// ---- 分步推演 ----
+
+const LAYER_KINDS = ['本命', '大运', '大限', '流年', '流月', '流日']
+
+/** The 分步依据 of a 八字 or 紫微 reading for a time and a 方面, as the web's AI 解读 works it out */
+function steps(args: Args, schools: Schools, now: Date): string {
+  const system = args._[1]
+  if (system !== 'bazi' && system !== 'ziwei') throw new UsageError('steps 后面写 bazi 或 ziwei，如 steps bazi --date … --year 2027')
+  const aspect = (str(args, 'aspect') ?? '整体') as ReadingAspect
+  if (!ASPECTS.includes(aspect)) throw new UsageError(`--aspect 只能写：${ASPECTS.join('、')}`)
+  const b = readBirth(args, schools)
+  if (!b.hourKnown) throw new UsageError('分步推演要有出生时辰（喜忌要看时柱，紫微的命宫由时辰定）；不知道时辰就只用 bazi --time unknown 看三柱')
+  const on = str(args, 'on') ? parseDate(str(args, 'on')!, '--on 的日期') : null
+  const monthText = str(args, 'month')
+  const month = monthText ? (/^\d{4}-\d{1,2}$/.test(monthText) ? { year: Number(monthText.slice(0, 4)), month: Number(monthText.slice(5)) } : null) : null
+  if (monthText && !month) throw new UsageError('--month 写成 YYYY-MM，如 2027-03')
+  const yearText = str(args, 'year')
+  const year = yearText ? parseYears(yearText) : []
+  if (year.length > 1) throw new UsageError('steps 一次只看一年：--year 2027')
+  const when = on
+    ? ({ kind: 'day', ...on } as const)
+    : month
+      ? ({ kind: 'month', ...month } as const)
+      : year.length
+        ? ({ kind: 'year', year: year[0] } as const)
+        : ({ kind: 'natal' } as const)
+  let s: Steps
+  let chartText: string
+  if (system === 'bazi') {
+    const chart = buildBazi(b.input, schools.bazi)
+    s = baziSteps(chart, when, aspect, schools.bazi, now)
+    chartText = baziText(chart, baziReading(chart, when.kind === 'natal' ? now.getFullYear() : when.year))
+  } else {
+    const chart = buildZiwei(b.input, schools.ziwei)
+    const patterns = findPatterns(chart)
+    const at = when.kind === 'natal' || when.kind === 'year' ? { year: when.kind === 'year' ? when.year : now.getFullYear(), month: 6, day: 1 } : solarToLunar(when.year, when.month, when.kind === 'day' ? when.day : 15)
+    const all = buildHoroscope(b.input, schools.ziwei, { ...at, hour: 0 })
+    const zw: ZiweiStepWhen =
+      when.kind === 'natal' ? { kind: 'natal' } : when.kind === 'year' ? { kind: 'year', year: at.year } : when.kind === 'month' ? { kind: 'month', year: at.year, month: at.month } : { kind: 'day', ...at }
+    s = ziweiSteps(chart, patterns, all, zw, aspect)
+    chartText = ziweiText(chart, patterns)
+  }
+  const from = str(args, 'from')
+  if (from && !LAYER_KINDS.includes(from)) throw new UsageError(`--from 写：${LAYER_KINDS.join('、')}`)
+  const start = from ? s.layers.findIndex((l) => l.kind === from) : 0
+  if (start < 0) throw new UsageError(`这次推演没有「${from}」这一层（有：${s.layers.map((l) => l.kind).join('、')}）`)
+  const conclusion = s.system === 'bazi' ? baziConclusionLine(s) : ziweiConclusionLine(s)
+  const months = s.system === 'bazi' ? baziMonthsText(s) : ''
+  return [
+    `【分步推演·${system === 'bazi' ? '八字' : '紫微'}】`,
+    b.basis,
+    schoolLine(system, system === 'bazi' ? schools.bazi : schools.ziwei),
+    `推演规则版本 ${READING_RULES_VERSION}：照 references/reading-rules.md 一层层写。`,
+    '',
+    ...(start === 0 ? ['盘面（程序排的，引用时照抄）：', chartText, ''] : [`${s.layers.slice(0, start).map((l) => l.kind).join('、')}沿用前面的推演，这里只给摘要：`, ...s.layers.slice(0, start).map((_, i) => layerSummary(s, i)), '']),
+    '分步依据（程序按规则算的；方向和喜忌照此写，不要改）：',
+    ...(conclusion ? [conclusion] : []),
+    ...s.layers.slice(start).map((_, k) => layerText(s, start + k)),
+    ...(months ? [months] : []),
+    '',
+    `每层第一句照抄：${s.layers.slice(start).map((_, k) => `${'①②③④⑤'[start + k]} ${leadOf(s, start + k)}`).join('；')}${conclusion ? `；结论那段第一句「${conclusionLead(s)}」` : ''}。`,
+  ].join('\n')
+}
+
+/** Check a layer as written against the steps text it was written from */
+function verify(args: Args, read: (path: string) => string): string {
+  const basisFile = str(args, 'basis')
+  const answerFile = str(args, 'answer')
+  const layer = str(args, 'layer')
+  if (!basisFile || !answerFile || !layer) throw new UsageError('verify 要三样：--basis <steps 的输出文件> --answer <写好的文字文件> --layer 流年')
+  if (![...LAYER_KINDS, '结论'].includes(layer)) throw new UsageError(`--layer 写：${[...LAYER_KINDS, '结论'].join('、')}`)
+  const basis = read(basisFile)
+  const answer = read(answerFile)
+  const expected = expectedFromBasis(basis, layer)
+  if (!expected) throw new UsageError(`在 ${basisFile} 里找不到「${layer}」这一层的依据；先用 steps 生成它`)
+  const r = verifyLayer(basis, answer, expected)
+  if (r.passed) return `核对通过（${layer}，第一句「${expected.lead}」）。`
+  return [
+    r.onlyAbsolutes ? '只有断语要改（不必重写，把这几个词换掉）：' : `核对没通过（${layer}），照下面改一次：`,
+    ...r.problems.map((p) => `  - ${p.detail}`),
+  ].join('\n')
+}
+
 // ---- Main ----
 
-const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'aspects', 'schools', 'cities']
+const KINDS = ['bazi', 'ziwei', 'star', 'qizheng', 'almanac', 'sky', 'steps', 'verify', 'aspects', 'schools', 'cities']
 
 /** What the script prints for these arguments; a UsageError for a mistake in them */
-export function run(argv: string[], now = new Date()): string {
+export function run(argv: string[], now = new Date(), read: (path: string) => string = () => {
+  throw new UsageError('这里不能读文件')
+}): string {
   const args = parseArgs(argv)
   if (args.version) return `chroniq-core ${VERSION}`
   if (args.help || !args._.length) return USAGE
@@ -536,7 +647,8 @@ export function run(argv: string[], now = new Date()): string {
       throw new UsageError(`aspects 后面只能写一个方面：${ASPECTS.filter((a) => a !== '整体').join('、')}`)
     return aspectTableText(only as ReadingAspect | undefined)
   }
-  if (args._.length > 1) throw new UsageError(`多出来的参数：${args._.slice(1).join(' ')}（选项都要用 --名字）`)
+  if (args._.length > (kind === 'steps' ? 2 : 1)) throw new UsageError(`多出来的参数：${args._.slice(kind === 'steps' ? 2 : 1).join(' ')}（选项都要用 --名字）`)
+  if (kind === 'verify') return verify(args, read)
   const schools = parseSchools(args.school)
   switch (kind) {
     case 'bazi':
@@ -551,6 +663,8 @@ export function run(argv: string[], now = new Date()): string {
       return almanac(args, schools, now)
     case 'sky':
       return sky(args, now)
+    case 'steps':
+      return steps(args, schools, now)
     case 'schools':
       return schoolsText()
     default:
