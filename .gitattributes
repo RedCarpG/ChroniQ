@@ -1,0 +1,5 @@
+# Line endings. The index holds LF everywhere; on Windows checkouts with core.autocrlf=true the
+# working tree would get CRLF. Files that a script writes back into the repository (npm test,
+# npm run build:skill) are pinned to LF so a regenerated copy matches the checkout and git status
+# stays clean.
+core/skill/** text eol=lf
