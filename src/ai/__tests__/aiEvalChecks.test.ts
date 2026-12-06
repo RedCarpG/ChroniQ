@@ -117,6 +117,8 @@ describe('consistency across runs', () => {
     expect(yongshenOf('你的喜用神以金（印）为主、水（比劫）为辅，木、火是忌；')).toBe('水金')
     expect(yongshenOf('你的喜用神是金（印）和水（比劫，帮身），木、火是忌，土要看情况。')).toBe('水金')
     expect(yongshenOf('你的喜用神是水、金、木（水是主用神，用来化解偏重的印火；金帮你），忌火和土。')).toBe('木水金')
+    // what follows about the year is not part of the 喜用
+    expect(yongshenOf('你的喜用神是金和水，2026 年（丙午年）对你整体偏阻力：流年火旺，火对你是忌神。')).toBe('水金')
     const a = '结论：偏助力。整体偏向助力。\n\n喜用神取金水。'
     const b = '**结论：阻力**。整体是阻力。\n\n喜用金水。'
     expect(checkConsistency([a, a, a]).score).toBe(1)
