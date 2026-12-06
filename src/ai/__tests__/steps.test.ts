@@ -56,7 +56,7 @@ describe('分步推演的请求', () => {
   })
 
   it('does not re-run for a 断语 alone', async () => {
-    const f = fake(['方向：阻力。一定会很累。'])
+    const f = fake(['方向：阻力。一定会很累。\n\n小结：累。'])
     const r = await runLayer(f.send, S, 2, {}, 'zh', () => {})
     expect(f.sent).toHaveLength(1)
     expect(r.check.onlyAbsolutes).toBe(true)

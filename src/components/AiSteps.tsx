@@ -8,11 +8,12 @@ import { openLibrary } from '../lib/library/idb'
 import { conclusionRecord, layerKey, layerRecord, stepsConclusionKey, type RecordContext } from '../lib/library/record'
 import type { ReadingRecord } from '../lib/library/schema'
 import { putReplacing, reusable } from '../lib/library/store'
-import { noteOf } from '../lib/reading/requests'
+import { layerText, noteOf } from '../lib/reading/requests'
+import { layerSources, splitLayer } from '../lib/reading/split'
 import type { VerifyResult } from '../lib/reading/verify'
 import type { Verdict } from '../lib/steps'
 import { stepsText, type Steps } from '../lib/stepsText'
-import { useT } from '../settingsContext'
+import { useSettings, useT } from '../settingsContext'
 import { AiText } from './AiText'
 import { RecordNote } from './AiLibrary'
 
@@ -239,7 +240,7 @@ export function SteppedView({
 }) {
   const t = useT()
   const s = state.ask.steps
-  const asked = s.layers.length - 1
+  const { language } = useSettings()
   const id = (i: number) => `ai-layer-${state.ask.chart}-${i}`
   const jump = (i: number) => {
     const el = document.getElementById(id(i)) as HTMLDetailsElement | null
@@ -274,7 +275,7 @@ export function SteppedView({
       {s.layers.map((l, i) => {
         const v = state.layers[i]
         return (
-          <details key={l.period} id={id(i)} className="ai-layer" open={full || i === asked || v.status === 'writing' || v.status === 'error'}>
+          <details key={l.period} id={id(i)} className="ai-layer" open={full}>
             <summary>
               <span className="ai-layer-name">{layerName(s, i)}</span>
               {l.kind !== '本命' && <VerdictBadge verdict={l.verdict} />}
@@ -301,6 +302,7 @@ export function SteppedView({
                   ↻
                 </button>
               )}
+              <LayerGist view={v} />
             </summary>
             {v.record && (
               <div className="ai-layer-meta">
@@ -310,28 +312,63 @@ export function SteppedView({
             {v.status === 'error' ? (
               <p className="ai-error">{v.error}</p>
             ) : v.text ? (
-              <AiText text={v.text} />
+              <LayerReasons text={v.text} />
             ) : (
               <p className="muted ai-thinking">{v.status === 'writing' ? t('正在推演…') : t('等待中…')}</p>
             )}
-            {v.check && !v.check.passed && v.check.problems.length > 0 && (
-              <ul className="ai-check-problems muted">
-                {v.check.problems.map((p) => (
-                  <li key={p.id}>{p.detail}</li>
+            <div className="ai-layer-ref">
+              <p className="ai-layer-ref-title">{t('程序算的依据')}</p>
+              <pre>{layerText(s, i)}</pre>
+              <ul className="ai-layer-sources muted">
+                {layerSources(s, i, language === 'en' ? 'en' : 'zh').map((x) => (
+                  <li key={x}>{t('出处')}：{x}</li>
                 ))}
               </ul>
-            )}
+              {v.status === 'done' && v.check && (
+                <p className={`ai-check ${v.check.passed ? 'ok' : 'bad'}`}>
+                  {v.check.passed ? t('已核对引用') : t('未通过核对')}
+                  {v.retried && v.check.passed ? ` · ${t('第一次没通过，重推了一次')}` : ''}
+                </p>
+              )}
+              {v.check && !v.check.passed && v.check.problems.length > 0 && (
+                <ul className="ai-check-problems muted">
+                  {v.check.problems.map((p) => (
+                    <li key={p.id}>{p.detail}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </details>
         )
       })}
       {full && (
         <details className="ai-basis-text">
-          <summary>{t('程序算的依据')}</summary>
+          <summary>{t('整份程序依据')}</summary>
           <pre>{stepsText(s)}</pre>
         </details>
       )}
     </div>
   )
+}
+
+/** The line under a folded layer's name: its 小结, or where it stands while not written yet */
+function LayerGist({ view }: { view: LayerView }) {
+  const t = useT()
+  if (view.status === 'error') return <span className="ai-layer-gist ai-error">{t('这一层没写成，点 ↻ 重试')}</span>
+  if (view.status === 'waiting') return <span className="ai-layer-gist muted">{t('等待中…')}</span>
+  const parts = view.text ? splitLayer(view.text) : null
+  const gist = parts ? parts.summary || (view.status === 'done' ? parts.leadRest : '') : view.status === 'done' ? noteOf(view.text)?.replace(/^小结[：:]\s*/, '') : ''
+  if (gist) return <span className="ai-layer-gist">{gist}</span>
+  return <span className="ai-layer-gist muted ai-thinking">{view.status === 'writing' ? t('正在写，写完显示小结…') : t('展开看全文')}</span>
+}
+
+/** A layer opened: what the AI gave as reasons (the opening and 小结 are already in the row); a text
+ *  without the fixed markers is shown whole */
+function LayerReasons({ text }: { text: string }) {
+  const parts = splitLayer(text)
+  if (!parts) return <AiText text={text} />
+  const body = [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
+  return body ? <AiText text={body} /> : null
 }
 
 /** 已核对引用 / 未通过核对 on a written layer */

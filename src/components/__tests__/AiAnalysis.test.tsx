@@ -185,6 +185,16 @@ describe('分步推演', () => {
     expect(document.querySelectorAll('details.ai-layer')).toHaveLength(3)
     expect(screen.getAllByText('已核对引用').length).toBeGreaterThanOrEqual(4)
     expect(document.querySelector('.ai-conclusion .verdict-badge')?.textContent).toBe('阻力')
+    // 简洁: every layer folded, its row the 小结; opened, the reasons, then the program's basis and its sources
+    const layers = [...document.querySelectorAll<HTMLDetailsElement>('details.ai-layer')]
+    expect(layers.every((d) => !d.open)).toBe(true)
+    expect(layers[2].querySelector('summary .ai-layer-gist')?.textContent).toBe('③ 流年 丁未（2027）写完。')
+    const body = layers[2].querySelector('summary')!.nextElementSibling!.parentElement!
+    expect(body.textContent).toContain('这里写③ 流年 丁未（2027）')
+    expect(body.querySelector('.ai-layer-ref pre')?.textContent).toContain('流年 丁未')
+    expect(body.querySelector('.ai-layer-sources')?.textContent).toMatch(/出处/)
+    // the 小结 is in the row, not again in the reasons
+    expect([...body.querySelectorAll('.ai-text, p')].some((p) => p.textContent?.startsWith('小结'))).toBe(false)
 
     // The same again: every layer and the 结论 come from the 命理库, nothing is sent
     fireEvent.click(screen.getByText('清除对话'))

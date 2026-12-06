@@ -12,6 +12,7 @@ import {
   expectedFromBasis,
   layerSummary,
   layerText,
+  layerSources,
   leadOf,
   READING_RULES_VERSION,
   verifyLayer,
@@ -110,6 +111,7 @@ const USAGE = `用法：node chart.mjs <盘> [选项]
   --month YYYY-MM       steps 看这个月（流月）
   --aspect 事业         steps 只看这一方面：事业、财运、感情、健康、学业（默认整体）
   --from 流年           steps 只打印这一层及以下的完整依据，上面各层只给摘要（同一个对话里换时间再问时用）
+  --layer 流年          steps 只打印这一层的依据和出处（用户要看某层的理由时用）；verify 时是要核对的层
   --transit YYYY-MM-DD[THH:MM]   星盘行运，出生地时区的时刻（默认中午）
   --progress YYYY-MM-DD          星盘次限推运
   --partner-date / --partner-time / --partner-place / --partner-lunar / --partner-leap
@@ -591,6 +593,13 @@ function steps(args: Args, schools: Schools, now: Date): string {
   if (from && !LAYER_KINDS.includes(from)) throw new UsageError(`--from 写：${LAYER_KINDS.join('、')}`)
   const start = from ? s.layers.findIndex((l) => l.kind === from) : 0
   if (start < 0) throw new UsageError(`这次推演没有「${from}」这一层（有：${s.layers.map((l) => l.kind).join('、')}）`)
+  // One layer only, when asked to show a layer's reasons: its basis and where that comes from
+  const only = str(args, 'layer')
+  if (only) {
+    const i = s.layers.findIndex((l) => l.kind === only)
+    if (i < 0) throw new UsageError(`这次推演没有「${only}」这一层（有：${s.layers.map((l) => l.kind).join('、')}）`)
+    return [layerText(s, i), '出处：', ...layerSources(s, i).map((x) => `- ${x.replace('docs/schools.md', 'references/schools.md').replace('docs/rfc/', 'ChroniQ 仓库 docs/rfc/')}`)].join('\n')
+  }
   const conclusion = s.system === 'bazi' ? baziConclusionLine(s) : ziweiConclusionLine(s)
   const months = s.system === 'bazi' ? baziMonthsText(s) : ''
   return [

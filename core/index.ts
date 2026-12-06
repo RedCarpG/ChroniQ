@@ -47,6 +47,7 @@ export { stepsText, type Steps } from '../src/lib/stepsText'
 export { READING_RULES_VERSION, readingRules, readingRulesMarkdown, type ReadingLang } from '../src/lib/reading/rules'
 export { layerRequest, conclusionRequest, layerSummary, layerText, leadOf, conclusionLead, favorSets, noteOf, type AskAbout, type FavorSets } from '../src/lib/reading/requests'
 export { verifyLayer, retryNote, expectedFromBasis, checkLead, checkFavor, checkHelpHarm, type VerifyResult, type LayerExpected, type CheckResult } from '../src/lib/reading/verify'
+export { splitLayer, layerSources, type SplitLayer } from '../src/lib/reading/split'
 // 命理库 (docs/rfc/RFC-ai-steps.md §6): the format, keys, query and export; openLibrary only in a browser
 export * from '../src/lib/library'
 export { openLibrary, IdbStore, LIBRARY_DB } from '../src/lib/library/idb'

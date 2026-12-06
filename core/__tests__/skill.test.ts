@@ -158,6 +158,16 @@ describe('分步推演', () => {
     expect(text).toMatch(/^③ 流年 戊申（2028）/m)
   })
 
+  it('prints one layer’s 依据 and its sources when asked to show that layer’s reasons', () => {
+    const text = steps('bazi', ...A, '--year', '2028', '--layer', '本命')
+    expect(text).toMatch(/^① 本命：日主癸水，偏弱/)
+    expect(text).not.toContain('盘面（程序排的')
+    expect(text).toMatch(/^出处：\n- 旺衰：/m)
+    expect(text).toContain('穷通宝鉴')
+    expect(text).toContain('references/schools.md')
+    expect(() => steps('bazi', ...A, '--year', '2028', '--layer', '流日')).toThrow(/没有「流日」/)
+  })
+
   it('reads 紫微 too, and a month or a day', () => {
     expect(steps('ziwei', ...A, '--year', '2027', '--aspect', '事业')).toMatch(/^② 大限 \S\S（\d+–\d+岁，命宫在本命\S+宫）：/m)
     expect(steps('bazi', ...A, '--month', '2027-03')).toMatch(/^④ 流月 癸卯/m)
