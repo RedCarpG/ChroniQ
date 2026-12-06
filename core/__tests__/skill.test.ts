@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { run, UsageError } from '../skill/mingli-chart-reading/scripts/run'
+import { readingRulesMarkdown } from '../../src/lib/reading/rules'
 
 const NOW = new Date('2026-11-10T12:00:00+08:00')
 const BIRTH = ['--date', '1990-05-17', '--time', '10:30', '--gender', '男', '--place', '北京']
@@ -118,6 +119,10 @@ describe('the chart script', () => {
   it('lists the 流派 and cities, and says what was wrong with what it was asked', () => {
     expect(chart('schools')).toMatch(/^ {4}\* sameDay：日柱算当天。/m)
     expect(chart('cities')).toMatch(/^中国：北京、上海/m)
+    // The 方面 table the web AI 解读 uses (src/lib/aspects)
+    expect(chart('aspects')).toMatch(/^【事业】\n八字：\n {2}- 正官、七杀/)
+    expect(chart('aspects', '感情')).not.toContain('【事业】')
+    fails(['aspects', '运势'], /只能写一个方面/)
     expect(chart('--help')).toMatch(/^用法：node chart\.mjs <盘> \[选项\]/)
     expect(chart('--version')).toBe('chroniq-core dev')
     fails(['tarot'], /不认识的盘「tarot」/)
@@ -126,6 +131,94 @@ describe('the chart script', () => {
     fails(['bazi', ...BIRTH, '--school', 'bazi.ziHour=midnight'], /没有「midnight」，可选：sameDay/)
     fails(['bazi', ...BIRTH, '--school', 'bazi.nope=1'], /没有流派「bazi\.nope」/)
     fails(['bazi', ...BIRTH, '--colour', 'red'], /不认识的选项 --colour/)
+  })
+})
+
+describe('分步推演', () => {
+  const A = ['--date', '1992-03-08', '--time', '14:20', '--gender', '女']
+  const NOW2 = new Date('2026-12-06T12:00:00+08:00')
+  const steps = (...argv: string[]) => run(['steps', ...argv], NOW2)
+
+  it('prints the 分步依据 of a year, each layer’s opening to copy and the 结论', () => {
+    const text = steps('bazi', ...A, '--year', '2027', '--aspect', '事业')
+    expect(text).toMatch(/^【分步推演·八字】/)
+    expect(text).toContain('盘面（程序排的，引用时照抄）：')
+    expect(text).toMatch(/^结论：阻力（2027 年，事业）$/m)
+    expect(text).toMatch(/^① 本命：日主癸水，偏弱/m)
+    expect(text).toMatch(/^③ 流年 丁未（2027）：阻力。/m)
+    expect(text).toMatch(/^每层第一句照抄：① 旺衰：偏弱；② 方向：\S+；③ 方向：阻力；结论那段第一句「结论：阻力」。$/m)
+  })
+
+  it('gives only summaries above the layer --from names', () => {
+    const text = steps('bazi', ...A, '--year', '2028', '--from', '流年')
+    expect(text).not.toContain('盘面（程序排的')
+    expect(text).toContain('本命、大运沿用前面的推演，这里只给摘要：')
+    expect(text).toMatch(/^① 本命：日主癸水偏弱，食神格；喜 金、水/m)
+    expect(text).not.toMatch(/^① 本命：日主癸水，偏弱（生扶/m)
+    expect(text).toMatch(/^③ 流年 戊申（2028）/m)
+  })
+
+  it('prints one layer’s 依据 and its sources when asked to show that layer’s reasons', () => {
+    const text = steps('bazi', ...A, '--year', '2028', '--layer', '本命')
+    expect(text).toMatch(/^① 本命：日主癸水，偏弱/)
+    expect(text).not.toContain('盘面（程序排的')
+    expect(text).toMatch(/^出处：\n- 旺衰：/m)
+    expect(text).toContain('穷通宝鉴')
+    expect(text).toContain('references/schools.md')
+    expect(() => steps('bazi', ...A, '--year', '2028', '--layer', '流日')).toThrow(/没有「流日」/)
+  })
+
+  it('reads 紫微 too, and a month or a day', () => {
+    expect(steps('ziwei', ...A, '--year', '2027', '--aspect', '事业')).toMatch(/^② 大限 \S\S（\d+–\d+岁，命宫在本命\S+宫）：/m)
+    expect(steps('bazi', ...A, '--month', '2027-03')).toMatch(/^④ 流月 癸卯/m)
+    expect(steps('bazi', ...A, '--on', '2027-03-15')).toMatch(/^⑤ 流日 癸巳/m)
+  })
+
+  it('checks a layer as written against the 依据 it was written from', () => {
+    const basis = steps('bazi', ...A, '--year', '2027', '--aspect', '事业')
+    const files: Record<string, string> = { b: basis, good: '方向：阻力。丁火是财，对偏弱的日主是耗。\n\n小结：压力为主。', bad: '方向：偏助力。喜用神是火。' }
+    const verify = (answer: string, layer: string) => run(['verify', '--basis', 'b', '--answer', answer, '--layer', layer], NOW2, (p) => files[p])
+    expect(verify('good', '流年')).toBe('核对通过（流年，第一句「方向：阻力」）。')
+    const bad = verify('bad', '流年')
+    expect(bad).toMatch(/^核对没通过（流年）/)
+    expect(bad).toContain('写成了「方向：偏助力」，程序给的是「阻力」')
+    expect(bad).toContain('把忌的五行说成了喜用：火')
+    expect(() => run(['verify', '--basis', 'b'], NOW2)).toThrow(/verify 要三样/)
+  })
+
+  it('picks days for a matter (择日) and checks an answer against them', () => {
+    const text = run(['pick-days', '--on', '2026-12-07', '--to', '2026-12-13', '--matter', '签合同', ...BIRTH], NOW2)
+    expect(text).toMatch(/问的事：签约（黄历看 立券、交易）/)
+    const lead = text.match(/^结论：[^\n]*/m)![0]
+    const files: Record<string, string> = { b: text, good: `${lead}\n这几天……`, bad: '结论：较好的是 12月20日。' }
+    const verify = (answer: string) => run(['verify', '--basis', 'b', '--answer', answer, '--layer', '择日'], NOW2, (p) => files[p])
+    expect(verify('good')).toMatch(/核对通过/)
+    expect(verify('bad')).toMatch(/核对没通过/)
+    // Without a birth: by the 黄历 alone; a week from today by default; a stretch past a month refused
+    expect(run(['pick-days', '--matter', '搬家'], NOW2)).toMatch(/只按黄历挑/)
+    expect(() => run(['pick-days', '--days', '40'], NOW2)).toThrow(UsageError)
+    expect(() => run(['pick-days', '--on', '2026-12-01', '--to', '2027-02-01'], NOW2)).toThrow(/范围超过 31 天/)
+  })
+
+  it('prints a saved layer word for word', () => {
+    const saved = '## ① 本命 癸未日\r\n旺衰：偏弱。……\r\n\r\n小结：喜金水。\r\n\r\n## ③ 流年 丙午（2026）\n方向：阻力。壬丙相冲，冲到喜用的壬水。\n\n小结：宜守不宜攻。\n\n## 结论\n结论：阻力。……\n'
+    const recall = (layer: string) => run(['recall', '--file', 'f', '--layer', layer], NOW2, () => saved)
+    expect(recall('流年')).toBe('## ③ 流年 丙午（2026）\n方向：阻力。壬丙相冲，冲到喜用的壬水。\n\n小结：宜守不宜攻。')
+    expect(recall('本命')).toBe('## ① 本命 癸未日\n旺衰：偏弱。……\n\n小结：喜金水。')
+    expect(recall('结论')).toBe('## 结论\n结论：阻力。……')
+    expect(() => recall('大运')).toThrow(/找不到「大运」这一层/)
+    expect(() => run(['recall', '--layer', '流年'], NOW2)).toThrow(/recall 要两样/)
+  })
+
+  it('refuses what it cannot read', () => {
+    expect(() => steps('qizheng', ...A)).toThrow(/steps 后面写 bazi 或 ziwei/)
+    expect(() => steps('bazi', ...A, '--year', '2027', '--from', '流日')).toThrow(/没有「流日」这一层/)
+    expect(() => steps('bazi', '--date', '1992-03-08', '--time', 'unknown', '--gender', '女')).toThrow(/要有出生时辰/)
+  })
+
+  it('keeps the rules in the repository as rules.ts writes them (npm run build:skill)', () => {
+    const copy = readFileSync(fileURLToPath(new URL('../skill/mingli-chart-reading/references/reading-rules.md', import.meta.url)), 'utf8')
+    expect(copy.replace(/\r\n/g, '\n')).toBe(readingRulesMarkdown())
   })
 })
 
@@ -146,9 +239,12 @@ describe('the skill as it ships', () => {
 
   it('is SKILL.md, its references, one bundled script and its licences, without the sources', () => {
     const skill = join(dir, 'mingli-chart-reading')
-    expect(readdirSync(skill).sort()).toEqual(['LICENSE', 'SKILL.md', 'THIRD_PARTY_NOTICES.md', 'references', 'scripts'])
+    expect(readdirSync(skill).sort()).toEqual(['LICENSE', 'SKILL.md', 'THIRD_PARTY_NOTICES.md', 'agents', 'references', 'scripts'])
     expect(readdirSync(join(skill, 'scripts'))).toEqual(['chart.mjs'])
-    expect(readdirSync(join(skill, 'references')).sort()).toEqual(['glossary-en.md', 'schools.md'])
+    expect(readdirSync(join(skill, 'references')).sort()).toEqual(['glossary-en.md', 'reading-rules.md', 'schools.md'])
+    expect(readdirSync(join(skill, 'agents'))).toEqual(['mingli-reader.md'])
+    // The 推演规则 the skill ships are the web's, as rules.ts writes them
+    expect(readFileSync(join(skill, 'references', 'reading-rules.md'), 'utf8')).toBe(readingRulesMarkdown())
     expect(readFileSync(join(skill, 'SKILL.md'), 'utf8')).toMatch(/^---\nname: mingli-chart-reading\ndescription: .+\n---\n/)
     // Every library inside: nothing left for node to find in node_modules
     expect(readFileSync(script, 'utf8')).not.toMatch(/from ["'](tyme4ts|iztro|astronomy-engine)["']/)

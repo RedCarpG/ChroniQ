@@ -1,6 +1,7 @@
 // AI 解读 kept in this browser: each conversation under its first message (the chart or day it is
 // about, in its language), so leaving the page and coming back finds it again, and another chart or
 // day starts afresh. Only the latest few are kept.
+import type { AiFocus } from './focus'
 import type { AiTurn } from './stream'
 
 const KEY = 'chroniq-ai-chats'
@@ -10,6 +11,8 @@ export interface AiChat {
   turns: AiTurn[]
   /** The question asked with the first message, if any */
   asked: string
+  /** The 方面 and time it was asked about, when not the whole reading */
+  focus?: AiFocus
   /** When it was last added to, ms */
   at: number
 }

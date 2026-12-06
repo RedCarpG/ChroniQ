@@ -71,6 +71,14 @@ export const SCHOOLS: Record<string, string> = {
   '六合歌诀「午未合土」，最常见': 'The 六合 verse 「午未合土」; the most common',
   化火: 'Becomes 火',
   以午未同属南方火地立论: 'Argued from 午 and 未 both lying in the south, the 火 quarter',
+  喜用神取法: 'How the useful element is chosen',
+  '喜用神先看日主强弱（扶抑），还是先看出生季节的寒暖（调候），各家侧重不同。只影响 AI 解读的分步依据。':
+    'Whether the favourable elements follow the strength of the day master first (扶抑) or the warmth or cold of the birth season (调候) differs between schools. It only affects the step-by-step grounds of the AI reading.',
+  '扶抑为主，冬夏调候优先': 'By strength, with 调候 first in winter and summer',
+  '先按强弱扶抑；冬夏出生而原局缺调候之物时，调候优先（《滴天髓》「天道有寒暖」）':
+    'Strength first; for a winter or summer birth whose chart lacks what 调候 needs, 调候 comes first (《滴天髓》: 「天道有寒暖」)',
+  调候为主: 'By 调候',
+  '《穷通宝鉴》：按日主和月令查调候用神，扶抑只调整次序': '《穷通宝鉴》: the 调候 element by day master and month; strength only reorders the rest',
 
   // 紫微 (lib/ziweiSchools.ts)
   安星法: 'Star placement',

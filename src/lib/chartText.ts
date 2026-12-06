@@ -65,8 +65,6 @@ const pillarText = (p: Pillar) =>
 
 const relationText = (r: Relation) => `${r.text}（${r.members.join('、')}）`
 
-const TENDENCY: Record<BaziReading['tendency'], string> = { strong: '日主偏旺', weak: '日主偏弱', balanced: '比较平衡' }
-
 /** A 八字 chart in full: the four pillars with all that is reckoned on them, the 大运, and (given a
  *  reading, lib/baziReading) how strong the 日主 is and which 十神 weigh most */
 export function baziText(chart: BaziChart, reading?: BaziReading): string {
@@ -86,7 +84,7 @@ export function baziText(chart: BaziChart, reading?: BaziReading): string {
   ]
   if (reading) {
     lines.push(
-      `旺衰：${TENDENCY[reading.tendency]}（生扶 ${reading.support.toFixed(1)} 对 克泄耗 ${reading.drain.toFixed(1)}；` +
+      `旺衰：${reading.band}（生扶 ${reading.support.toFixed(1)} 对 克泄耗 ${reading.drain.toFixed(1)}，生扶占 ${Math.round(reading.ratio * 100)}%；` +
         `${reading.inSeason ? '得令' : '不得令'}，月令${reading.monthElement}；` +
         `通根 ${list(reading.roots.map((r) => `${r.pillar}支${r.stem}${r.qi}`))}）`,
       `五行最多：${reading.most.map((m) => `${m.element}${m.count}`).join('、')}；缺：${list(reading.missing)}`,

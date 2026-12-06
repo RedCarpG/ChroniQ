@@ -3,11 +3,13 @@
 // (chroniq-core, tyme4ts, iztro, astronomy-engine), into one scripts/<name>.mjs that runs with node
 // alone. run.ts and other modules a script imports are bundled into it, not built on their own.
 // Out to core/skill/dist/<skill>/, which the core release zips (.github/workflows/core-release.yml),
-// or to the folder given as its argument (the core tests build into a temporary one).
+// or to the folder given as its argument (the core tests build into a temporary one). Before copying,
+// references/reading-rules.md is written from src/lib/reading/rules.ts, the 推演规则 the web uses too
+// (a test checks the copy in the repository is not stale).
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
+import { build, createServer } from 'vite'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const version = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).version
@@ -15,8 +17,20 @@ const version = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).
 /** The scripts a skill runs: its scripts/*.ts that are not imported by another (chart.ts, not run.ts) */
 const ENTRIES = { 'mingli-chart-reading': ['chart.ts'] }
 
+/** references/reading-rules.md of mingli-chart-reading, from src/lib/reading/rules.ts */
+async function writeReadingRules() {
+  const server = await createServer({ configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } })
+  try {
+    const { readingRulesMarkdown } = await server.ssrLoadModule(join(here, '../../src/lib/reading/rules.ts'))
+    writeFileSync(join(here, 'mingli-chart-reading', 'references', 'reading-rules.md'), readingRulesMarkdown())
+  } finally {
+    await server.close()
+  }
+}
+
 /** Builds every skill into outDir; returns their names */
 async function buildSkills(outDir) {
+  await writeReadingRules()
   rmSync(outDir, { recursive: true, force: true })
   const skills = readdirSync(here).filter((name) => existsSync(join(here, name, 'SKILL.md')))
   for (const skill of skills) {

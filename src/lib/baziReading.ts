@@ -2,6 +2,7 @@
 // words it in either language. It says what the chart shows in the common traditional terms and
 // makes no forecast. Schools differ on most of this, 身强身弱 above all, and the page says so.
 import type { BaziChart, ElementName, Glyph } from './bazi'
+import { strengthOf, type Band } from './baziBasis'
 
 /** The ten 日主, each with its common image */
 export const DAY_MASTER_IMAGE: Record<string, string> = {
@@ -64,8 +65,6 @@ export interface BaziRoot {
   qi: '本气' | '中气' | '余气'
 }
 const QI: BaziRoot['qi'][] = ['本气', '中气', '余气']
-/** What a root adds to the count. A 本气 root is already there, as its 地支 counts by its 本气 */
-const ROOT_WEIGHT: Record<BaziRoot['qi'], number> = { 本气: 0, 中气: 1, 余气: 0.5 }
 
 export interface BaziReading {
   dayMaster: Glyph
@@ -76,9 +75,11 @@ export interface BaziReading {
   inSeason: boolean
   monthElement: ElementName
   roots: BaziRoot[]
-  /** Helping and draining weights, and which way they lean */
+  /** Helping and draining weights (lib/baziBasis strengthOf), the share that helps, and which way they lean */
   support: number
   drain: number
+  ratio: number
+  band: Band
   tendency: Tendency
   /** The 十神 groups with the most weight, heaviest first */
   groups: { group: TenStarGroup; count: number }[]
@@ -95,36 +96,22 @@ export function baziReading(chart: BaziChart, year: number): BaziReading {
   const top = Math.max(...counts.map(([, n]) => n))
   const monthElement = chart.pillars[1].branch.element
 
-  // A rough count of the usual kind: the other seven characters, with the month's 地支 counting
-  // three times over as the season, and the 日主's roots in the 中气 and 余气 added. 地支 by their
-  // 本气 (the first 藏干), for its 十神.
-  let support = 0
-  let drain = 0
-  const count = (element: ElementName, weight: number) => {
-    if (helps(me, element)) support += weight
-    else drain += weight
-  }
+  // 旺衰 as the step readings have it (lib/baziBasis): the 藏干 weighed, the month three times over
+  const strength = strengthOf(chart.pillars.map((p) => p.stem.char + p.branch.char))
   const groups = new Map<TenStarGroup, number>()
   const addStar = (star?: string) => {
     const group = star && GROUP_OF[star]
     if (group) groups.set(group, (groups.get(group) ?? 0) + 1)
   }
   chart.pillars.forEach((p, i) => {
-    if (i !== 2) {
-      count(p.stem.element, 1)
-      addStar(p.stem.tenStar)
-    }
-    count(p.branch.element, i === 1 ? 3 : 1)
+    if (i !== 2) addStar(p.stem.tenStar)
     addStar(p.hidden[0]?.tenStar)
   })
 
   const roots: BaziRoot[] = chart.pillars.flatMap((p) =>
     p.hidden.flatMap((h, i) => (h.element === me ? [{ pillar: p.label, stem: h.char, qi: QI[i] ?? '余气' }] : [])),
   )
-  for (const root of roots) support += ROOT_WEIGHT[root.qi]
-
   const decade = chart.decades.find((d) => d.startYear <= year && year <= d.endYear)
-  const lead = support - drain
   return {
     dayMaster: chart.dayMaster,
     most: counts.filter(([, n]) => n === top).map(([element, n]) => ({ element, count: n })),
@@ -132,9 +119,11 @@ export function baziReading(chart: BaziChart, year: number): BaziReading {
     inSeason: helps(me, monthElement),
     monthElement,
     roots,
-    support,
-    drain,
-    tendency: lead >= 2 ? 'strong' : lead <= -2 ? 'weak' : 'balanced',
+    support: strength.support,
+    drain: strength.drain,
+    ratio: strength.ratio,
+    band: strength.band,
+    tendency: strength.band === '身强' || strength.band === '偏强' ? 'strong' : strength.band === '中和' ? 'balanced' : 'weak',
     groups: [...groups].map(([group, n]) => ({ group, count: n })).sort((a, b) => b.count - a.count).slice(0, 2),
     decade: decade && { ganzhi: decade.ganzhi, tenStar: decade.stem.tenStar, from: decade.startYear, to: decade.endYear },
   }

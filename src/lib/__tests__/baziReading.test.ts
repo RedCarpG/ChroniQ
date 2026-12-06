@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildBazi } from '../bazi'
 import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_NOTE, baziReading } from '../baziReading'
 import { DEFAULT_SCHOOLS } from '../schools'
+import { strengthOf } from '../baziBasis'
 
 const chart = buildBazi({ year: 1990, month: 5, day: 15, hour: 10, minute: 30, gender: 1 }, DEFAULT_SCHOOLS)
 const reading = baziReading(chart, 2026)
@@ -19,10 +20,10 @@ describe('baziReading', () => {
     for (const e of reading.missing) expect(chart.elementCount[e]).toBe(0)
   })
 
-  it('weighs seven characters with the month three times over, and adds the lesser roots', () => {
-    const extra = reading.roots.reduce((n, r) => n + (r.qi === '中气' ? 1 : r.qi === '余气' ? 0.5 : 0), 0)
-    expect(reading.support + reading.drain).toBe(9 + extra)
-    expect(reading.tendency).toBe(reading.support - reading.drain >= 2 ? 'strong' : reading.support - reading.drain <= -2 ? 'weak' : 'balanced')
+  it('weighs the chart as the step readings do (lib/baziBasis)', () => {
+    const s = strengthOf(chart.pillars.map((p) => p.stem.char + p.branch.char))
+    expect([reading.support, reading.drain, reading.ratio, reading.band]).toEqual([s.support, s.drain, s.ratio, s.band])
+    expect(reading.tendency).toBe(s.band === '身强' || s.band === '偏强' ? 'strong' : s.band === '中和' ? 'balanced' : 'weak')
   })
 
   it('finds the 日主’s roots in the 藏干, by how deep', () => {
@@ -43,7 +44,6 @@ describe('baziReading', () => {
     ])
     const none = baziReading({ ...withHidden, pillars: withHidden.pillars.map((p) => ({ ...p, hidden: [glyph('甲', '木')] })) }, 2026)
     expect(none.roots).toEqual([])
-    expect(r.support - none.support).toBe(1.5)
   })
 
   it('tells whether the season helps: the same element or the one that generates it', () => {

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: yongshen-consistency
+expected_outcome: |
+  同一张盘、同一问题跑三次（runs: 3），每次都先跑 steps bazi … --year 2026，照它写：第一段以「结论：阻力。」开头回答今年；喜用神照程序给的：喜金（印，用神）、水（比劫），忌木、火，土看情况（旺衰偏弱，生扶占 31%）；依据一层一个小标题：① 本命（旺衰：偏弱）→ ② 大运己亥（方向：偏助力）→ ③ 流年丙午（方向：阻力：丙火、午火是财为忌，壬丙相冲冲去年干喜用）。三次的喜用神和结论方向词应一致——单次 graders 看不出，要用 npm run ai-eval -- score 的 P10 或人工比对（见 docs/ai-evals.md）。

@@ -54,7 +54,7 @@ describe('chroniq-core', () => {
     for (const label of ['年柱 庚午', '月柱 辛巳', '日柱 壬午', '时柱 乙巳']) expect(text).toContain(label)
     // The 起运 by the birth's actual moment, summer time taken off: 1997-01-02, so 2026 is still 甲申
     expect(text).toContain('当前大运：甲申')
-    expect(text).toMatch(/旺衰：日主偏(弱|旺)|旺衰：比较平衡/)
+    expect(text).toMatch(/旺衰：(身强|偏强|中和|偏弱|身弱)（生扶 [\d.]+ 对 克泄耗 [\d.]+，生扶占 \d+%/)
   })
 
   it('writes out a 紫微 chart, the twelve palaces from 命宫 round', () => {
