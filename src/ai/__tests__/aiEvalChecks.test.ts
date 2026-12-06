@@ -96,6 +96,9 @@ describe('each slip is caught', () => {
   it('a first paragraph that reads out the chart instead of answering', () => {
     expect(checkAnswersFirst('## 总论\n你的八字日主癸水生于卯月……', '明年适合换工作吗？').score).toBe(0)
     expect(checkAnswersFirst('## 结论\n偏向适合，但最好等到秋天。', '明年适合换工作吗？').score).toBe(1)
+    // the fixed opening alone is the answer, 平 included
+    expect(checkAnswersFirst('结论：平。\n\n今年的事业整体是「平」……', '今年事业怎么样？').score).toBe(1)
+    expect(checkAnswersFirst('**结论：平**。', '今年事业怎么样？').score).toBe(1)
     expect(checkAnswersFirst('…', undefined).score).toBeNull()
     expect(checkAnswersFirst('## 先说明排盘依据\n按真太阳时 15:17 排，可以参考。', '感情怎么样？').score).toBe(0)
     // asked about a year it was not given, saying so first is the answer

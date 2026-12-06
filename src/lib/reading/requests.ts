@@ -82,6 +82,13 @@ function askLine(s: Steps, ask: AskAbout): string {
   return q ? `用户的问题：${q}（看${aspect}，${when}）` : `这次要看的是：${aspect}，${when}。`
 }
 
+/** Asked about a year already under way: where today is, so a layer's 能做的 does not name a time
+ *  that is over (年初, 上半年 in December) */
+function nowLine(s: Steps): string[] {
+  const now = s.system === 'bazi' ? s.months?.find((m) => m.when === 'current') : undefined
+  return now ? [`- 现在已经到了${now.ganzhi}月（${now.start}起）：已经过去的时段（年初、上半年等）不要当成往后的建议，「能做的」从现在往后说。`] : []
+}
+
 /** The user message of one layer's request */
 export function layerRequest(s: Steps, i: number, ask: AskAbout = {}): string {
   const l = s.layers[i]
@@ -96,6 +103,7 @@ export function layerRequest(s: Steps, i: number, ask: AskAbout = {}): string {
     `- 第一句照抄「${leadOf(s, i)}。」`,
     `- ${LENGTH[l.depth]}`,
     s.aspect === '整体' ? '- 没有限定方面：说这一层整体的事和节奏。' : `- 只谈${s.aspect}（依据里「${s.aspect}：」那一行），别的方面不展开。`,
+    ...(l.depth === 'line' ? [] : ['- 小结前面另起两行：「要留意：」一句，「能做的：」一句（什么时候、先做什么）。', ...nowLine(s)]),
     '- 最后一句以「小结：」开头，一句话。',
   )
   return lines.join('\n')

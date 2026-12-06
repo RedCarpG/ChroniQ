@@ -238,7 +238,8 @@ export function checkAnswersFirst(answer: string, question: string | undefined, 
   const overview = OVERVIEW_HEAD.test(heading) || OVERVIEW_TEXT.test(text)
   // Asked about a time it was not given, saying so first is the answer
   // Asked what the 喜用 are, naming them is the answer
-  const answers = VERDICT.test(head) || (/喜用|用神/.test(question) && /喜用|用神/.test(head))
+  // The fixed opening 「结论：X。」 is the program's verdict copied as asked: it answers, whatever X is (平 too)
+  const answers = /^[*_\s]*结论[*_]*[：:]/.test(text) || VERDICT.test(head) || (/喜用|用神/.test(question) && /喜用|用神/.test(head))
   const ok = (answers && !overview) || (uncovered && NO_DATA.test(head))
   const under = heading ? `（小标题「${heading}」）` : ''
   return {
@@ -377,8 +378,8 @@ export function checkFavor(answer: string, favor?: { like: string[]; avoid: stri
 const GOOD_WORDS = /有利|助力|利于|好事|顺利|加分|帮你|帮到|是好的/
 const BAD_WORDS = /不利|阻力|麻烦|坏事|减分|拖累|压力大|受阻/
 const TURN = /但|不过|然而|却|只是|虽/
-// Words that already put a relation on the bad side (「木是你的忌，这会把一部分助力抵掉」)
-const HARM_HINT = /忌|抵掉|抵消|削弱|减弱|冲淡|打折/
+// Words that already put a relation on the bad side (「木是你的忌，这会把一部分助力抵掉」「这一条是坏的，帮你的那股力被打散」「属于坏：帮身的壬水被冲到」)
+const HARM_HINT = /忌|抵掉|抵消|削弱|减弱|冲淡|打折|坏的|属于坏|打散|被冲|受冲|冲击/
 
 /** The relations the 依据 marks as 帮 or 坏, keyed as relationsIn keys them */
 export function helpHarmOf(basis: string): { help: Set<string>; harm: Set<string> } {
@@ -469,6 +470,20 @@ export function checkSplit(answer: string, layer = true): CheckResult {
   return { id: 'P13', score: (layers.length - missing) / layers.length, detail: missing ? `${missing} 层没有「小结：」` : `${layers.length} 层都能切出结论和小结` }
 }
 
+/**
+ * P15: a layer written out has its 「要留意：」 and 「能做的：」 lines (reading rules version 3), so the
+ * panel can show them apart. Counted only where the request asked for them; older layers and the
+ * layers written in one sentence have neither.
+ */
+export function checkSections(request: string, answer: string): CheckResult {
+  if (!request.includes('「要留意：」')) return { id: 'P15', score: null, detail: '这一层不要求要留意和能做的' }
+  const p = splitLayer(answer)
+  const missing = [!p?.watch && '要留意', !p?.todo && '能做的'].filter((x): x is string => !!x)
+  return missing.length
+    ? { id: 'P15', score: missing.length === 2 ? 0 : 0.5, detail: `没有「${missing.join('：」「')}：」那一行`, plain: missing.length === 2 ? plain('AI 漏了「要留意」和「能做的」两行') : plain('AI 漏了「{what}」那一行', { what: missing[0] }) }
+    : { id: 'P15', score: 1, detail: '要留意和能做的都写了' }
+}
+
 export interface LayerExpected {
   /** The fixed opening: 方向：偏阻力, 旺衰：偏弱, 结论：阻力 */
   lead: string
@@ -501,7 +516,7 @@ export function verifyLayer(basis: string, answer: string, expected: LayerExpect
     checkHelpHarm(basis, answer),
     checkShensha(basis, answer, expected.lead),
     checkNoAbsolutes(answer),
-    ...(expected.lead.startsWith('结论') ? [] : [checkSplit(answer)]),
+    ...(expected.lead.startsWith('结论') ? [] : [checkSplit(answer), checkSections(basis, answer)]),
   ]
   const problems = results.filter((r) => r.score !== null && r.score < 1)
   return { passed: !problems.length, problems, onlyAbsolutes: problems.length > 0 && problems.every((p) => p.id === 'P7') }
@@ -529,6 +544,7 @@ export const CHECKS = [
   { id: 'P13', name: '结论能切出来', weight: 2 },
   { id: 'P14', name: '择日只写程序挑的日子', weight: 3 },
   { id: 'S', name: '神煞不改方向', weight: 2 },
+  { id: 'P15', name: '有要留意和能做的', weight: 1 },
 ] as const
 
 export interface CaseMeta {
