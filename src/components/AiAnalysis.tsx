@@ -23,7 +23,7 @@ import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } 
 import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
-import { PickCalendar } from './AiStrips'
+import { PickCalendar, readInstead } from './AiStrips'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -365,9 +365,9 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     if (s.system === 'bazi' && s.months?.length) {
       const q = t('哪个月最适合动？')
       follows.push({ label: q, run: () => follow(q) })
-    } else if (nw) follows.push({ label: t('换成{what}看', { what: whenLabel(nw) }), run: () => switchTo(aspect, nw) })
+    } else if (nw) follows.push({ label: readInstead(whenLabel(nw), t), run: () => switchTo(aspect, nw) })
     const other: Aspect = aspect === '感情' ? '事业' : '感情'
-    follows.push({ label: t('换成{what}看', { what: t(other) }), run: () => switchTo(other, when) })
+    follows.push({ label: readInstead(t(other), t), run: () => switchTo(other, when) })
   }
   // Before the first answer: questions to start from, each with its 方面 and time
   const starters: { q: string; aspect: Aspect; when: AiWhen }[] = !asking

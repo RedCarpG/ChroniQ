@@ -15,6 +15,11 @@ export function monthOf(year: number, m: MonthRank): { year: number; month: numb
   return { year: i === 12 ? year + 1 : year, month }
 }
 
+/** The chip that reads it again for another time or 方面: a space before a number, as in 「换成 2026 年 12 月看」 */
+export function readInstead(what: string, t: ReturnType<typeof useT>): string {
+  return /^\d/.test(what) ? t('换成 {what}看', { what }) : t('换成{what}看', { what })
+}
+
 /** A 流月's first day, in the page's language */
 function startOf(m: MonthRank, t: ReturnType<typeof useT>): string {
   const [, mo, d] = /^(\d+)月(\d+)日/.exec(m.start) ?? []
@@ -60,7 +65,7 @@ export function MonthStrip({ year, months, onMonth }: { year: number; months: Mo
           <p>{m.because}</p>
           {onMonth && m.when !== 'past' && (
             <button type="button" className="ai-chip" onClick={() => onMonth(monthOf(year, m))}>
-              {t('换成{what}看', { what: t('{year} 年 {month} 月', monthOf(year, m)) })}
+              {readInstead(t('{year} 年 {month} 月', monthOf(year, m)), t)}
             </button>
           )}
         </div>
