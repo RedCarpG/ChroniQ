@@ -238,7 +238,8 @@ export function checkAnswersFirst(answer: string, question: string | undefined, 
   const overview = OVERVIEW_HEAD.test(heading) || OVERVIEW_TEXT.test(text)
   // Asked about a time it was not given, saying so first is the answer
   // Asked what the 喜用 are, naming them is the answer
-  const answers = VERDICT.test(head) || (/喜用|用神/.test(question) && /喜用|用神/.test(head))
+  // The fixed opening 「结论：X。」 is the program's verdict copied as asked: it answers, whatever X is (平 too)
+  const answers = /^[*_\s]*结论[*_]*[：:]/.test(text) || VERDICT.test(head) || (/喜用|用神/.test(question) && /喜用|用神/.test(head))
   const ok = (answers && !overview) || (uncovered && NO_DATA.test(head))
   const under = heading ? `（小标题「${heading}」）` : ''
   return {
@@ -377,8 +378,8 @@ export function checkFavor(answer: string, favor?: { like: string[]; avoid: stri
 const GOOD_WORDS = /有利|助力|利于|好事|顺利|加分|帮你|帮到|是好的/
 const BAD_WORDS = /不利|阻力|麻烦|坏事|减分|拖累|压力大|受阻/
 const TURN = /但|不过|然而|却|只是|虽/
-// Words that already put a relation on the bad side (「木是你的忌，这会把一部分助力抵掉」)
-const HARM_HINT = /忌|抵掉|抵消|削弱|减弱|冲淡|打折/
+// Words that already put a relation on the bad side (「木是你的忌，这会把一部分助力抵掉」「这一条是坏的，帮你的那股力被打散」「属于坏：帮身的壬水被冲到」)
+const HARM_HINT = /忌|抵掉|抵消|削弱|减弱|冲淡|打折|坏的|属于坏|打散|被冲|受冲|冲击/
 
 /** The relations the 依据 marks as 帮 or 坏, keyed as relationsIn keys them */
 export function helpHarmOf(basis: string): { help: Set<string>; harm: Set<string> } {

@@ -36,6 +36,12 @@ describe('分层请求', () => {
     expect(layerRequest(S, 1, { chartText: '盘面XYZ' })).not.toContain('盘面XYZ')
   })
 
+  it('says where today is when the year asked is under way, so 能做的 names no time that is over', () => {
+    expect(layerRequest(S, 2)).not.toContain('现在已经到了')
+    const now = baziSteps(A, { kind: 'year', year: 2026 }, '事业', undefined, new Date(2026, 11, 6))
+    expect(layerRequest(now, 2)).toMatch(/现在已经到了\S+月（\S+起）：已经过去的时段/)
+  })
+
   it('summarises a layer by program, so a re-written layer above changes nothing below', () => {
     expect(layerSummary(S, 0)).toBe('① 本命：日主癸水偏弱，食神格；喜 金、水，忌 木、火，看情况 土。')
     expect(layerSummary(S, 2)).toMatch(/^③ 流年 丁未（2027）：阻力。/)
@@ -83,6 +89,8 @@ describe('核对', () => {
     expect(checkHelpHarm(basis, '壬丁合木看似有利，但合住了喜用。').score).toBe(1)
     // said bad in other words: the 助力 is taken away
     expect(checkHelpHarm(basis, '壬丁合木，木是你的忌，这会把一部分助力抵掉。').score).toBe(1)
+    expect(checkHelpHarm(basis, '壬丁合木，合住的是喜用，这一条是坏的，等于帮你的那股力被打散。').score).toBe(1)
+    expect(checkHelpHarm(basis, '壬丁合木属于坏：年柱的壬水本来是帮身的喜用，等于帮你的那股力受了冲击。').score).toBe(1)
     expect(checkHelpHarm(basis, '卯酉相冲是阻力。').detail).toBe('说反了：卯酉冲（依据：帮）')
   })
 

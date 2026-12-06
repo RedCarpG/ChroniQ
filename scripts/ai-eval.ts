@@ -258,7 +258,7 @@ function score() {
       RUBRIC.forEach((r, k) => add(r.id, llm[k]))
       add('程序', prog / 100)
       if (lscore !== null) add('LLM', lscore / 100)
-      rows.push(`| ${id}${answers.length > 1 ? ` #${n}` : ''} | ${res.map((r) => pct(r.score)).join(' | ')} | ${prog} | ${llm.map(pct).join(' | ')} | ${lscore ?? '–'} |`)
+      rows.push(`| ${id}${answers.length > 1 ? ` #${n}` : ''} | ${CHECKS.filter((c) => c.id !== 'P10').map((c) => pct(res.find((r) => r.id === c.id)?.score ?? null)).join(' | ')} | ${prog} | ${llm.map(pct).join(' | ')} | ${lscore ?? '–'} |`)
       for (const r of res) if (r.score !== null && r.score < 1) notes.push(`- ${id} #${n} ${r.id}：${r.detail}`)
       if (typeof judged.notes === 'string') notes.push(`- ${id} #${n} LLM：${judged.notes}`)
     })
