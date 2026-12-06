@@ -4,7 +4,7 @@
 // without one, copies the whole prompt to paste into a chat they already pay for (claude.ai …).
 // On the 八字, 紫微 and 今日 pages it can be asked about one 方面 and one time (or one day), chosen
 // above the question or read off it; the page then hands over the data of that time.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { promptForPasting, QUESTION_LEAD, systemPrompt, type AskFocus } from '../ai/prompts'
 import { NATAL, readQuestion, sameWhen, type AiFocus, type AiWhen } from '../ai/focus'
 import { ASPECTS, type Aspect } from '../lib/aspects'
@@ -16,7 +16,7 @@ import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
 import { modelOf, type SteppedAsk } from '../ai/steps'
-import { LayerRail, SteppedView, useSteppedReading } from './AiSteps'
+import { firstLine, LayerRail, SteppedView, Tone, useSteppedReading } from './AiSteps'
 import { LibraryPanel } from './AiLibrary'
 import type { PickAsk } from '../ai/pick'
 import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } from '../lib/pickDays'
@@ -24,6 +24,7 @@ import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
 import { PickCalendar, readInstead } from './AiStrips'
+import { useFoldLead } from './RightDrawer'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -63,6 +64,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const t = useT()
   const { language } = useSettings()
   const lang = language === 'en' ? 'en' : 'zh'
+  const foldLead = useFoldLead()
   const [settings, setSettings] = useState<AiSettings>(loadAi)
   const [editing, setEditing] = useState(false)
   const [turns, setTurns] = useState<AiTurn[]>([])
@@ -87,6 +89,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     return prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt
   }
   const [copied, setCopied] = useState(false)
+  // Exchanges opened or folded by hand, while there are `n` of them (a new one starts afresh)
+  const [opened, setOpened] = useState<{ n: number; set: Record<number, boolean> }>({ n: 0, set: {} })
   const [libraryOpen, setLibraryOpen] = useState(false)
   // A 择日 answer as checked (and re-asked once if it failed)
   const [pickCheck, setPickCheck] = useState<{ check: VerifyResult; retried: boolean } | null>(null)
@@ -103,6 +107,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     stepped.setState(null)
     const kept = prompt ? loadChat(lang, prompt) : null
     setTurns(kept?.turns ?? [])
+    // A reading had before: the 白话解读 above it is folded, as it is once a reading starts
+    if (kept) foldLead()
     setAskedFirst(kept?.asked ?? '')
     setFocusShown(kept?.focus ?? null)
     if (kept?.focus) {
@@ -118,6 +124,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     setError(null)
     setCut(false)
     setPickCheck(null)
+    setOpened({ n: 0, set: {} })
   }, [prompt, lang])
   /** Keeps the conversation in this browser, under the chart or day it is about */
   const keep = (next: AiTurn[], asked: string, focus = focusShown) =>
@@ -147,11 +154,12 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     abort.current?.abort()
     setError(null)
     setCut(false)
+    const started = Date.now()
     const done = await stepped.run(sa, force, stepped.state)
     if (!done) return
     const next: AiTurn[] = [
-      { role: 'user', content: done.first },
-      { role: 'assistant', content: done.text },
+      { role: 'user', content: done.first, at: started },
+      { role: 'assistant', content: done.text, at: Date.now() },
     ]
     setTurns(next)
     keep(next, asked, focus)
@@ -185,7 +193,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         }
         setPickCheck({ check: verdict, retried })
       }
-      const answered: AiTurn[] = [...next, { role: 'assistant', content: result.text || text }]
+      const answered: AiTurn[] = [...next, { role: 'assistant', content: result.text || text, at: Date.now() }]
       setTurns(answered)
       setCut(result.cut)
       keep(answered, asked, focus)
@@ -193,7 +201,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       if (controller.signal.aborted) {
         // Stopped: keep what was written so far
         if (text) {
-          const stopped: AiTurn[] = [...next, { role: 'assistant', content: text }]
+          const stopped: AiTurn[] = [...next, { role: 'assistant', content: text, at: Date.now() }]
           setTurns(stopped)
           keep(stopped, asked, focus)
         }
@@ -222,6 +230,10 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const asked = q.trim()
     const message = firstMessage(q, a, w)
     if (!message) return
+    // Asking: the 白话解读 above has been read, and folds to make room
+    foldLead()
+    // A new reading: the history's folds start afresh
+    setOpened({ n: 0, set: {} })
     // The 方面 and time shown over the answer, when not the whole reading
     const focus = asking && (a !== '整体' || (w.kind !== 'natal' && !(pageDay && sameWhen(w, pageDay)))) ? { aspect: a, when: w } : null
     setAskedFirst(asked)
@@ -234,7 +246,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         return
       }
       stepped.setState(null)
-      void ask([{ role: 'user', content: pa.request }], asked, focus, pa.check)
+      void ask([{ role: 'user', content: pa.request, at: Date.now() }], asked, focus, pa.check)
       return
     }
     const sa = asking?.steps?.(focusOf(q, a, w))
@@ -243,7 +255,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       void runSteps(sa, asked, focus)
       return
     }
-    void ask([{ role: 'user', content: message }], asked, focus)
+    void ask([{ role: 'user', content: message, at: Date.now() }], asked, focus)
   }
   /** A 方面 and time put in the choices, as if picked by hand; the question box emptied unless given */
   const choose = (a: Aspect, w: AiWhen, q = '') => {
@@ -268,7 +280,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const q = text.trim()
     if (!q || live !== null) return
     setQuestion('')
-    void ask([...turns, { role: 'user', content: q }])
+    void ask([...turns, { role: 'user', content: q, at: Date.now() }])
   }
   const copy = async () => {
     if (!prompt) return
@@ -398,6 +410,63 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     [asking?.pick, prompt, aspect, when],
   )
 
+  // The conversation as exchanges, each a question and its answer: the latest open, the older folded
+  // to their question, 方面 and time, and a line of the answer
+  const focusLabel = focusShown
+    ? [focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : ''].filter(Boolean).join(' · ')
+    : ''
+  const liveNode = live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>
+  const exchanges: Omit<ExchangeProps, 'open' | 'onToggle'>[] = []
+  if (st || turns.length > 1 || (turns.length === 1 && live !== null)) {
+    const answer = st ? undefined : turns[1]
+    const c = st?.conclusion
+    exchanges.push({
+      q: askedFirst || focusLabel || t('完整解读'),
+      meta: askedFirst ? focusLabel : '',
+      at: turns[0]?.at,
+      gist: st ? (
+        <>
+          <Tone verdict={st.ask.steps.verdict} near={st.ask.steps.near} /> {c?.text ? firstLine(c.text) : ''}
+        </>
+      ) : answer ? (
+        plainLine(answer.content)
+      ) : (
+        ''
+      ),
+      children: st ? (
+        <SteppedView
+          state={st}
+          full={!!asking?.full}
+          busy={busy}
+          model={modelOf(settings)}
+          onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
+          onNoted={stepped.updateRecord}
+          onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
+        />
+      ) : (
+        <>
+          {pickShown && <PickCalendar pick={pickShown.result} />}
+          {answer ? <AiText text={answer.content} /> : liveNode}
+          {pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
+        </>
+      ),
+    })
+  }
+  const rest = turns.slice(2)
+  for (let i = 0; i < rest.length; i += 2) {
+    const a = rest[i + 1]
+    exchanges.push({
+      q: rest[i].content,
+      meta: focusLabel,
+      at: rest[i].at,
+      gist: a ? plainLine(a.content) : '',
+      children: a ? <AiText text={a.content} /> : live !== null ? liveNode : null,
+    })
+  }
+  const isOpen = (i: number) => (opened.n === exchanges.length && i in opened.set ? opened.set[i] : i === exchanges.length - 1)
+  const toggle = (i: number) =>
+    setOpened((o) => ({ n: exchanges.length, set: { ...(o.n === exchanges.length ? o.set : {}), [i]: !isOpen(i) } }))
+
   return (
     <TermsProvider dayMaster={dayMaster}>
       <section className="card ai-card" id={id}>
@@ -429,40 +498,9 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           </p>
         )}
 
-        {/* The 方面 and time it was asked about, and the question asked with the chart, shown as the others are */}
-        {focusShown && (answered || busy) && (
-          <p className="muted ai-focus-shown">
-            {[focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : '']
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        )}
-        {askedFirst && (answered || busy) && <p className="ai-question">{askedFirst}</p>}
-        {st && (
-          <SteppedView
-            state={st}
-            full={!!asking?.full}
-            busy={busy}
-            model={modelOf(settings)}
-            onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
-            onNoted={stepped.updateRecord}
-            onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
-          />
-        )}
-        {shown.map((turn, i) =>
-          turn.role === 'assistant' ? (
-            <div key={i}>
-              {i === 0 && pickShown && <PickCalendar pick={pickShown.result} />}
-              <AiText text={turn.content} />
-              {i === 0 && pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
-            </div>
-          ) : (
-            <p key={i} className="ai-question">
-              {turn.content}
-            </p>
-          ),
-        )}
-        {live !== null && (live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>)}
+        {exchanges.map((x, i) => (
+          <Exchange key={i} {...x} open={isOpen(i)} onToggle={() => toggle(i)} />
+        ))}
         {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
         {error && (
           <p className="ai-error" role="alert">
@@ -778,6 +816,48 @@ function Chips({ label, items }: { label: string; items: { label: string; run: (
         </button>
       ))}
     </div>
+  )
+}
+
+/** The first line of an answer that is not a heading, without its markdown */
+const plainLine = (text: string) => {
+  const lines = text.split('\n').map((x) => x.trim())
+  const line = lines.find((x) => x && !x.startsWith('#')) ?? lines.find(Boolean) ?? ''
+  return line.replace(/[*_#>`]/g, '').trim()
+}
+
+interface ExchangeProps {
+  /** The question as asked (or what was asked about, for a reading asked without one) */
+  q: string
+  /** The 方面 and time it was about */
+  meta: string
+  /** When it was asked, ms (not kept by older conversations) */
+  at?: number
+  /** A line of the answer, shown while folded */
+  gist: ReactNode
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}
+
+/** A question and its answer, folded to a few lines to find it again in the history */
+function Exchange({ q, meta, at, gist, open, onToggle, children }: ExchangeProps) {
+  const t = useT()
+  const { language } = useSettings()
+  const time = at
+    ? new Date(at).toLocaleString(language === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : ''
+  const sub = [meta, time].filter(Boolean).join(' · ')
+  return (
+    <article className={`ai-exchange${open ? ' open' : ''}`}>
+      <button type="button" className="ai-exchange-head" aria-expanded={open} onClick={onToggle}>
+        <span className="ai-exchange-q">{q}</span>
+        <span className="ai-exchange-fold">{open ? t('收起') : t('展开')}</span>
+        {sub && <span className="ai-exchange-meta">{sub}</span>}
+        {!open && gist && <span className="ai-exchange-gist">{gist}</span>}
+      </button>
+      {open && <div className="ai-exchange-body">{children}</div>}
+    </article>
   )
 }
 

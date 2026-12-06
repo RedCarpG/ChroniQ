@@ -7,7 +7,12 @@ import type { AiSettings } from './settings'
 export interface AiTurn {
   role: 'user' | 'assistant'
   content: string
+  /** When it was asked or answered, ms (for the panel's history; not sent) */
+  at?: number
 }
+
+/** The turns as the services take them: role and text only */
+const wire = (turns: AiTurn[]) => turns.map(({ role, content }) => ({ role, content }))
 
 /** What went wrong, in a kind the panel can say something useful about */
 export type AiErrorKind = 'key' | 'rate' | 'network' | 'refused' | 'request' | 'server'
@@ -58,7 +63,7 @@ async function streamClaude(
         model,
         max_tokens: 32000,
         system,
-        messages: turns,
+        messages: wire(turns),
         // A request a safety check declines goes on to another model rather than ending there
         ...(FALLBACK_MODELS.has(model)
           ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
@@ -102,7 +107,7 @@ async function streamOpenAi(
       body: JSON.stringify({
         model: model.trim(),
         stream: true,
-        messages: [{ role: 'system', content: system }, ...turns],
+        messages: [{ role: 'system', content: system }, ...wire(turns)],
       }),
       signal,
     })
