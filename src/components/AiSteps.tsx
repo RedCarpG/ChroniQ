@@ -15,6 +15,8 @@ import type { Verdict } from '../lib/steps'
 import { stepsText, type Steps } from '../lib/stepsText'
 import { useSettings, useT } from '../settingsContext'
 import { AiText } from './AiText'
+import { Termed } from './AiTerms'
+import { MonthStrip } from './AiStrips'
 import { RecordNote } from './AiLibrary'
 
 export interface LayerView {
@@ -273,8 +275,11 @@ export function SteppedView({
   onRerun,
   onNoted,
   model,
+  onMonth,
 }: {
   state: SteppedState
+  /** A 流月 of the strip read on its own (the steps run again for that month); left out, no button */
+  onMonth?: (m: { year: number; month: number }) => void
   /** The model writing now: a reused layer written by another is named */
   model: string
   full: boolean
@@ -383,6 +388,7 @@ export function SteppedView({
           )}
         </section>
       )}
+      {s.system === 'bazi' && s.months && s.when.kind === 'year' && <MonthStrip year={s.when.year} months={s.months} onMonth={onMonth} />}
       {s.layers.map((l, i) => (
         <LayerCard
           key={l.period}
@@ -475,13 +481,17 @@ function LayerCard({
       {done && parts?.watch && (
         <section className="ai-part">
           <h5>{t('要留意')}</h5>
-          <p>{parts.watch}</p>
+          <p>
+            <Termed text={parts.watch} />
+          </p>
         </section>
       )}
       {done && parts?.todo && (
         <section className="ai-part">
           <h5>{t('能做的')}</h5>
-          <p>{parts.todo}</p>
+          <p>
+            <Termed text={parts.todo} />
+          </p>
         </section>
       )}
       <details className="ai-layer-ref" open={full}>
