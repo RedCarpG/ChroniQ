@@ -9,6 +9,8 @@ import { baziPrompt } from '../../ai/prompts'
 import { baziStepped } from '../../ai/steps'
 import { blocks } from '../AiText'
 import { DEFAULT_AI, saveAi } from '../../ai/settings'
+import { RightDrawer } from '../RightDrawer'
+import { ReadingSection } from '../ReadingSection'
 
 const sse = (...texts: string[]) =>
   new Response(
@@ -99,6 +101,21 @@ describe('AiAnalysis', () => {
     expect(bodies[1].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
     expect(bodies[1].messages[2].content).toBe('## 总论\n日主**偏弱**。')
     expect(screen.getByText('重新解读')).toBeTruthy()
+
+    // The history: the latest exchange open, the first folded to its question, time and a line of its answer
+    const heads = [...document.querySelectorAll<HTMLButtonElement>('.ai-exchange-head')]
+    expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true'])
+    expect(heads[0].querySelector('.ai-exchange-q')?.textContent).toBe('完整解读')
+    expect(heads[0].querySelector('.ai-exchange-gist')?.textContent).toBe('日主偏弱。')
+    expect(heads[0].querySelector('.ai-exchange-meta')?.textContent).toMatch(/\d+:\d+/)
+    expect(screen.queryByText('总论')).toBeNull()
+    fireEvent.click(heads[0])
+    expect(screen.getByText('总论')).toBeTruthy()
+    fireEvent.click(heads[1])
+    expect(screen.queryByText('适合。', { selector: '.ai-text p' })).toBeNull()
+    expect(heads[1].querySelector('.ai-exchange-gist')?.textContent).toBe('适合。')
+    // the times kept with the turns are not sent
+    expect(bodies[1].messages.every((m) => !('at' in m))).toBe(true)
   })
 
   it('says what went wrong, and gives a failed question back to ask again', async () => {
@@ -116,7 +133,34 @@ describe('AiAnalysis', () => {
     fireEvent.click(screen.getByText('发送'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('额度用完了'))
     expect((screen.getByLabelText('接着问') as HTMLTextAreaElement).value).toBe('再说说')
-    expect(screen.queryByText('再说说', { selector: '.ai-question' })).toBeNull()
+    expect(screen.queryByText('再说说', { selector: '.ai-exchange-q' })).toBeNull()
+  })
+
+  it('in the 解读 drawer: the 白话解读 above folds by hand, and by itself once a reading starts', async () => {
+    useService()
+    vi.stubGlobal('fetch', vi.fn(async () => sse('好。')))
+    render(
+      <RightDrawer label="解读">
+        <ReadingSection id="r">
+          <p>白话的内容</p>
+        </ReadingSection>
+        <AiAnalysis id="x" prompt="盘" />
+      </RightDrawer>,
+    )
+    const fold = () => document.querySelector<HTMLButtonElement>('.chart-reading .ai-fold')!
+    const body = () => document.querySelector<HTMLElement>('.chart-reading-body')!
+    expect(body().hidden).toBe(false)
+    fireEvent.click(fold())
+    expect(body().hidden).toBe(true)
+    expect(fold().textContent).toBe('展开')
+    fireEvent.click(fold())
+    expect(body().hidden).toBe(false)
+    fireEvent.click(screen.getByText('生成解读'))
+    expect(body().hidden).toBe(true)
+    await waitFor(() => expect(screen.getByText('好。')).toBeTruthy())
+    // opened again by hand, it stays open while the conversation goes on
+    fireEvent.click(fold())
+    expect(body().hidden).toBe(false)
   })
 
   it('starts afresh for another chart', async () => {
@@ -183,18 +227,23 @@ describe('分步推演', () => {
     }
     // a layer's request has no other layer's AI text
     expect(bodies.slice(0, 3).some((b) => b.messages[1].content.includes('这里写'))).toBe(false)
-    expect(document.querySelectorAll('.ai-layer')).toHaveLength(3)
-    expect(screen.getAllByText('已核对引用').length).toBeGreaterThanOrEqual(4)
     expect(document.querySelector('.ai-conclusion .verdict-badge')?.textContent).toBe('−−阻力')
     // the rail over the reading: a button per layer, each with its 方向 in words and a mark
-    expect([...document.querySelectorAll('.ai-steps-head button.ai-rail-step')].map((b) => b.textContent)).toEqual(['本命日主偏弱', '大运己亥+ 偏助力', '流年丁未−− 阻力'])
-    // 简洁: each layer its 小结, 要留意 and 能做的; why only for the layer asked about; the program's basis folded
-    const layers = [...document.querySelectorAll<HTMLElement>('.ai-layer')]
-    expect(layers.map((l) => l.querySelector<HTMLDetailsElement>('.ai-why')!.open)).toEqual([false, false, true])
-    expect(layers.every((l) => !l.querySelector<HTMLDetailsElement>('.ai-layer-ref')!.open)).toBe(true)
-    expect(layers[2].querySelector('.ai-layer-gist')?.textContent).toBe('③ 流年 丁未（2027）写完。')
-    expect([...layers[2].querySelectorAll('.ai-part > p')].map((p) => p.textContent)).toEqual(['③ 流年 丁未（2027）当心。', '③ 流年 丁未（2027）先做。'])
-    const body = layers[2]
+    const rail = () => [...document.querySelectorAll<HTMLButtonElement>('.ai-steps-head button.ai-rail-step')]
+    expect(rail().map((b) => b.textContent)).toEqual(['本命日主偏弱', '大运己亥+ 偏助力', '流年丁未−− 阻力'])
+    // 简洁: every layer folded into the rail, the 结论 has the room
+    expect(document.querySelectorAll('.ai-layer')).toHaveLength(0)
+    expect(rail().map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false'])
+    // a cell opens its layer under the rail: its 小结, 为什么, 要留意 and 能做的; the program's basis folded
+    fireEvent.click(rail()[2])
+    expect(document.querySelectorAll('.ai-layer')).toHaveLength(1)
+    expect(rail()[2].getAttribute('aria-expanded')).toBe('true')
+    const body = document.querySelector<HTMLElement>('.ai-layer')!
+    expect(body.querySelector<HTMLDetailsElement>('.ai-why')!.open).toBe(true)
+    expect(body.querySelector<HTMLDetailsElement>('.ai-layer-ref')!.open).toBe(false)
+    expect(body.querySelector('.ai-layer-gist')?.textContent).toBe('③ 流年 丁未（2027）写完。')
+    expect([...body.querySelectorAll('.ai-part > p')].map((p) => p.textContent)).toEqual(['③ 流年 丁未（2027）当心。', '③ 流年 丁未（2027）先做。'])
+    expect(screen.getAllByText('已核对引用').length).toBeGreaterThanOrEqual(2)
     expect(body.querySelector('.ai-why')?.textContent).toContain('这里写③ 流年 丁未（2027）')
     // the 要留意 and 能做的 lines are not again among the reasons
     expect(body.querySelector('.ai-why')?.textContent).not.toContain('当心')
@@ -202,6 +251,15 @@ describe('分步推演', () => {
     expect(body.querySelector('.ai-layer-sources')?.textContent).toMatch(/出处/)
     // the 小结 is in the row, not again in the reasons
     expect([...body.querySelectorAll('.ai-text, p')].some((p) => p.textContent?.startsWith('小结'))).toBe(false)
+    // another cell switches to its layer; the same cell again, or 收起, folds it
+    fireEvent.click(rail()[1])
+    expect(document.querySelectorAll('.ai-layer')).toHaveLength(1)
+    expect(document.querySelector('.ai-layer-name')?.textContent).toContain('大运')
+    fireEvent.click(rail()[1])
+    expect(document.querySelectorAll('.ai-layer')).toHaveLength(0)
+    fireEvent.click(rail()[0])
+    fireEvent.click(screen.getByText('收起', { selector: '.ai-layer .ai-fold' }))
+    expect(document.querySelectorAll('.ai-layer')).toHaveLength(0)
 
     // The same again: every layer and the 结论 come from the 命理库, nothing is sent
     fireEvent.click(screen.getByText('清除对话'))
@@ -209,11 +267,13 @@ describe('分步推演', () => {
     fireEvent.click(screen.getByText('提问'))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
     expect(bodies).toHaveLength(4)
-    expect(screen.getAllByText(/沿用 \d+月\d+日的推演/)).toHaveLength(3)
+    fireEvent.click(rail()[1])
+    expect(screen.getAllByText(/沿用 \d+月\d+日的推演/)).toHaveLength(1)
 
     // One layer again: only it is sent; the layer below is marked
-    fireEvent.click(screen.getAllByLabelText('重推这一层')[1])
+    fireEvent.click(screen.getByLabelText('重推这一层'))
     await waitFor(() => expect(bodies).toHaveLength(5))
+    fireEvent.click(rail()[2])
     await waitFor(() => expect(screen.getByText('上一层已重推')).toBeTruthy())
     expect(bodies[4].messages[1].content).toContain('只写「② 大运')
 
@@ -239,20 +299,21 @@ describe('分步推演', () => {
     // (the layers of 2027 事业 are in the 命理库 from the test above: only what is new is sent)
     expect(bodies[bodies.length - 1].messages[1].content).toMatch(/^用户的问题：明年事业怎么样？（看事业，2027 年）/)
     const before = bodies.length
-    expect(document.querySelector('.ai-focus-shown')?.textContent).toBe('事业 · 2027 年')
+    expect(document.querySelector('.ai-exchange-q')?.textContent).toBe('明年事业怎么样？')
+    expect(document.querySelector('.ai-exchange-meta')?.textContent).toMatch(/^事业 · 2027 年 · /)
 
     // The follow-ups: why the layer that holds back most, the best month (asked), the other 方面 (run again)
     const chips = [...document.querySelectorAll('.ai-chips .ai-chip')].map((b) => b.textContent)
     expect(chips).toEqual(['为什么流年 丁未是「阻力」？', '哪个月最适合动？', '换成感情看'])
     fireEvent.click(screen.getByText('换成感情看'))
-    await waitFor(() => expect(document.querySelector('.ai-focus-shown')?.textContent).toBe('感情 · 2027 年'))
+    await waitFor(() => expect(document.querySelector('.ai-exchange-q')?.textContent).toBe('感情 · 2027 年'))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
     // the layers written again for 感情, each in a request of its own
     const again = bodies.slice(before)
     expect(again.length).toBeGreaterThanOrEqual(3)
     expect(again.every((b) => b.messages.length === 2)).toBe(true)
     expect(again.some((b) => b.messages[1].content.includes('只谈感情'))).toBe(true)
-    expect(document.querySelector('.ai-question')).toBeNull()
+    expect(document.querySelectorAll('.ai-exchange')).toHaveLength(1)
 
     // A follow-up chip is a question to the AI with the conversation so far
     const n = bodies.length
@@ -268,6 +329,7 @@ describe('分步推演', () => {
     render(<AiAnalysis id="x" prompt="盘" ask={askFor()} />)
     fireEvent.click(screen.getByText('明年事业怎么样？'))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.ai-rail-step')[2])
     const chip = [...document.querySelectorAll<HTMLButtonElement>('.ai-why .ai-term')].find((b) => b.textContent === '丁未')!
     expect(chip).toBeTruthy()
     fireEvent.click(chip)

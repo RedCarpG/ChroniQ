@@ -3,6 +3,7 @@ import type { BaziChart } from '../lib/bazi'
 import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_NOTE, baziReading } from '../lib/baziReading'
 import { useT, useTerm } from '../settingsContext'
 import { InfoTip } from './InfoTip'
+import { ReadingSection } from './ReadingSection'
 
 /** 白话解读: the chart read out in plain words, under the chart, how each was reached in its tip */
 export function BaziReadingCard({ chart }: { chart: BaziChart }) {
@@ -13,12 +14,7 @@ export function BaziReadingCard({ chart }: { chart: BaziChart }) {
   const list = (items: string[]) => items.join(t('、'))
   const tendency = t('日主{band}', { band: t(r.band) })
   return (
-    <section className="card chart-reading" id="bazi-reading">
-      <h3 className="section-title">
-        <InfoTip label={t('白话解读')} title={t('白话解读')}>
-          <span>{t('按固定规则从命盘生成，是常见的传统说法，不是预测，仅供参考。')}</span>
-        </InfoTip>
-      </h3>
+    <ReadingSection id="bazi-reading">
       <dl className="reading-list">
         <dt>{term('日主')}</dt>
         <dd>
@@ -107,6 +103,6 @@ export function BaziReadingCard({ chart }: { chart: BaziChart }) {
           </>
         )}
       </dl>
-    </section>
+    </ReadingSection>
   )
 }

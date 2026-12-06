@@ -8,17 +8,7 @@ import { CI, QIZHENG_INFO, SEVEN, type QizhengChart } from '../lib/qizheng'
 import { MUTAGEN_INFO, STAR_INFO } from '../lib/ziweiInfo'
 import { useT, useTerm } from '../settingsContext'
 import { InfoTip } from './InfoTip'
-
-function ReadingTitle({ id }: { id: string }) {
-  const t = useT()
-  return (
-    <h3 className="section-title" id={`${id}-title`}>
-      <InfoTip label={t('白话解读')} title={t('白话解读')}>
-        <span>{t('按固定规则从命盘生成，是常见的传统说法，不是预测，仅供参考。')}</span>
-      </InfoTip>
-    </h3>
-  )
-}
+import { ReadingSection } from './ReadingSection'
 
 /** 白话解读 for 紫微: the 命宫 and its stars, the 生年四化 and the 大限 now running */
 export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
@@ -27,8 +17,7 @@ export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
   const year = new Date().getFullYear()
   const r = useMemo(() => ziweiReading(chart, year), [chart, year])
   return (
-    <section className="card chart-reading" id="ziwei-reading">
-      <ReadingTitle id="ziwei-reading" />
+    <ReadingSection id="ziwei-reading">
       <dl className="reading-list">
         <dt>{term('命宫')}</dt>
         <dd>
@@ -77,7 +66,7 @@ export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
           </>
         )}
       </dl>
-    </section>
+    </ReadingSection>
   )
 }
 
@@ -100,8 +89,7 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
     </>
   )
   return (
-    <section className="card chart-reading" id="star-reading">
-      <ReadingTitle id="star-reading" />
+    <ReadingSection id="star-reading">
       <dl className="reading-list">
         {line(t('太阳'), PLANET_INFO.sun, r.sun.sign)}
         {line(t('月亮'), PLANET_INFO.moon, r.moon.sign)}
@@ -147,7 +135,7 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
           </>
         )}
       </dl>
-    </section>
+    </ReadingSection>
   )
 }
 
@@ -181,8 +169,7 @@ export function QizhengReadingCard({ chart }: { chart: QizhengChart }) {
     )
   }
   return (
-    <section className="card chart-reading" id="qizheng-reading">
-      <ReadingTitle id="qizheng-reading" />
+    <ReadingSection id="qizheng-reading">
       <dl className="reading-list">
         <dt>{term('命宫')}</dt>
         <dd>
@@ -201,6 +188,6 @@ export function QizhengReadingCard({ chart }: { chart: QizhengChart }) {
           {t(ZONE_NOTE[counts[0].zone])}
         </dd>
       </dl>
-    </section>
+    </ReadingSection>
   )
 }

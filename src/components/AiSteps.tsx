@@ -208,19 +208,47 @@ export function Tone({ verdict, near }: { verdict: Verdict; near?: Verdict }) {
 const natalWord = (t: ReturnType<typeof useT>, s: Steps) =>
   s.system === 'bazi' ? t('日主{band}', { band: t(s.basis.strength.band) }) : t('命宫{band}', { band: t(s.natal.soul.band) })
 
+/** Where a layer's writing stands, marked on its cell in the rail while the layers are folded */
+export type RailMark = 'writing' | 'error' | 'bad'
+const railMark = (v: LayerView): RailMark | undefined =>
+  v.status === 'writing' ? 'writing' : v.status === 'error' ? 'error' : v.status === 'done' && v.check && !v.check.passed ? 'bad' : undefined
+
 /**
  * The layers side by side, each with the program's 方向 in its tone: shown before anything is written,
- * and over the reading, where the layer being read is lit and a click goes to it
+ * and over the reading, where a click opens that layer under the rail (one at a time) and a second
+ * click folds it again
  */
-export function LayerRail({ steps, active = -1, onPick }: { steps: Steps; active?: number; onPick?: (i: number) => void }) {
+export function LayerRail({
+  steps,
+  open = null,
+  onPick,
+  panel,
+  marks,
+}: {
+  steps: Steps
+  /** The layer opened under the rail */
+  open?: number | null
+  onPick?: (i: number) => void
+  /** The id of the panel a cell opens */
+  panel?: string
+  marks?: (RailMark | undefined)[]
+}) {
   const t = useT()
   return (
     <nav className="ai-rail" aria-label={t('推演层次')}>
       {steps.layers.map((l, i) => {
         const v = l.kind === '本命' ? null : l.verdict
+        const mark = marks?.[i]
         const inner = (
           <>
-            <span className="nm">{t(l.kind)}</span>
+            <span className="nm">
+              {t(l.kind)}
+              {mark && (
+                <span className={`ai-rail-mark ${mark}`} title={mark === 'writing' ? t('正在写') : mark === 'error' ? t('这一层没写成') : t('未通过核对')}>
+                  {mark === 'writing' ? '…' : '!'}
+                </span>
+              )}
+            </span>
             {l.ganzhi && <span className="gz">{l.ganzhi}</span>}
             <span className="vd">
               {v ? (
@@ -233,9 +261,9 @@ export function LayerRail({ steps, active = -1, onPick }: { steps: Steps; active
             </span>
           </>
         )
-        const cls = `ai-rail-step${v ? ` ${toneClass(v)}` : ' natal'}${active === i ? ' on' : ''}`
+        const cls = `ai-rail-step${v ? ` ${toneClass(v)}` : ' natal'}${open === i ? ' on' : ''}`
         return onPick ? (
-          <button key={l.period} type="button" className={cls} aria-current={active === i ? 'step' : undefined} onClick={() => onPick(i)}>
+          <button key={l.period} type="button" className={cls} aria-expanded={open === i} aria-controls={panel} onClick={() => onPick(i)}>
             {inner}
           </button>
         ) : (
@@ -250,8 +278,8 @@ export function LayerRail({ steps, active = -1, onPick }: { steps: Steps; active
 
 /** The 结论's text without its fixed opening (the 方向 is in the label beside it) */
 const conclusionBody = (text: string) => text.replace(/^[\s#>*_]*结论\**[：:]\s*[^。\n]*。\s*/, '')
-/** Its first line, for the 结论 folded to a line */
-const firstLine = (text: string) =>
+/** Its first line, for the 结论 folded to a line (and a reading folded in the history) */
+export const firstLine = (text: string) =>
   conclusionBody(text)
     .split('\n')
     .map((x) => x.replace(/[*_#>]/g, '').trim())
@@ -263,10 +291,10 @@ const md = (iso: string) => {
 }
 
 /**
- * The written reading. The layer rail stays at the top of the panel while it is read (the layer
- * under it lit, a click goes there); the 结论 under it, which can be folded by hand. Once the 结论
- * is scrolled past, a line of it hangs under the rail (over the text, so nothing moves). Under them
- * each layer, folded in 简洁, then the program's basis.
+ * The written reading. The layer rail stays at the top of the panel; every layer is folded into it,
+ * and a click on a cell opens that one layer right under the rail (another click, or its 收起, folds
+ * it), so the 结论 under them has the room. In 详细 the layer asked about starts open, with its
+ * reasons and the program's basis. A reading without a 结论 (the whole 本命) starts with its layer open.
  */
 export function SteppedView({
   state,
@@ -289,76 +317,59 @@ export function SteppedView({
 }) {
   const t = useT()
   const s = state.ask.steps
-  const root = useRef<HTMLDivElement>(null)
+  const c = state.conclusion
   const head = useRef<HTMLDivElement>(null)
-  const card = useRef<HTMLElement>(null)
-  // the layer being read (-1: still over the 结论), and whether the 结论 is scrolled past
-  const [active, setActive] = useState(-1)
-  const [past, setPast] = useState(false)
+  const layerBox = useRef<HTMLDivElement>(null)
+  const first = full || !c ? s.layers.length - 1 : null
+  // the layer opened under the rail (null: all folded)
+  const [open, setOpen] = useState<number | null>(first)
   // the 结论 folded by hand: kept till the next reading
   const [folded, setFolded] = useState(false)
-  useEffect(() => setFolded(false), [state.ask])
-  const id = (i: number) => `ai-layer-${state.ask.chart}-${i}`
-  const panelOf = () => root.current?.closest('.right-drawer-panel') as HTMLElement | null
-  // how far down the head (and the line hanging under it) reaches
-  const headBottom = (panel: HTMLElement) => panel.getBoundingClientRect().top + (head.current?.offsetHeight ?? 0) - 16
-
   useEffect(() => {
-    const panel = panelOf()
-    if (!panel) return
-    const onScroll = () => {
-      const bottom = headBottom(panel)
-      const gone = !!card.current && card.current.getBoundingClientRect().bottom < bottom + 8
-      setPast(gone)
-      const layers = [...(root.current?.querySelectorAll<HTMLElement>('.ai-layer') ?? [])]
-      let on = -1
-      // a layer counts as read once its top is under the head and the hanging line
-      if (gone || !card.current) layers.forEach((el, i) => el.getBoundingClientRect().top <= bottom + 64 && (on = i))
-      // at the end of the panel the last layer is the one being read
-      if (on >= 0 && panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4) on = layers.length - 1
-      setActive(on)
-    }
-    onScroll()
-    panel.addEventListener('scroll', onScroll, { passive: true })
-    return () => panel.removeEventListener('scroll', onScroll)
-  }, [state, folded])
-
-  const scrollTo = (el: HTMLElement, gap: number) => {
-    const panel = panelOf()
-    if (!panel) return el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    panel.scrollTo({ top: panel.scrollTop + el.getBoundingClientRect().top - headBottom(panel) - gap, behavior: 'smooth' })
-  }
-  const jump = (i: number) => {
-    const el = document.getElementById(id(i)) as HTMLDetailsElement | null
-    if (!el) return
-    el.open = true
-    // under the line that will hang there
-    scrollTo(el, card.current ? 56 : 8)
-  }
-  const back = () => {
     setFolded(false)
-    if (card.current) scrollTo(card.current, 8)
+    setOpen(first)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.ask, full])
+  const panelId = `ai-layer-${state.ask.chart}`
+  const pick = (i: number) => {
+    const next = open === i ? null : i
+    setOpen(next)
+    // a layer opened from far down: brought up under the rail
+    if (next === null) return
+    requestAnimationFrame(() => {
+      const panel = layerBox.current?.closest('.right-drawer-panel') as HTMLElement | null
+      const box = layerBox.current
+      if (!panel || !box || !head.current) return
+      const under = head.current.getBoundingClientRect().bottom
+      const top = box.getBoundingClientRect().top
+      if (top < under - 1) panel.scrollTo({ top: panel.scrollTop + top - under - 8, behavior: 'smooth' })
+    })
   }
-  const c = state.conclusion
   const line = c?.text ? firstLine(c.text) : ''
   const lineText = line || (c?.status === 'writing' ? t('正在推演…') : t('各层写完后写结论'))
   return (
-    <div className="ai-steps" ref={root}>
+    <div className="ai-steps">
       <div className="ai-steps-head" ref={head}>
-        <LayerRail steps={s} active={active} onPick={jump} />
-        {c && past && (
-          <div className="ai-conclusion-pin">
-            <span className="ai-conclusion-title">{t('结论')}</span>
-            <Tone verdict={s.verdict} near={s.near} />
-            <span className="ai-conclusion-line">{lineText}</span>
-            <button type="button" className="ghost ai-fold" onClick={back}>
-              {t('回到结论')}
-            </button>
-          </div>
+        <LayerRail steps={s} open={open} onPick={pick} panel={panelId} marks={state.layers.map(railMark)} />
+      </div>
+      <div ref={layerBox} id={panelId} className="ai-layer-box">
+        {open !== null && (
+          <LayerCard
+            key={s.layers[open].period}
+            s={s}
+            i={open}
+            view={state.layers[open]}
+            full={full}
+            busy={busy}
+            model={model}
+            onRerun={onRerun}
+            onNoted={onNoted}
+            onClose={() => setOpen(null)}
+          />
         )}
       </div>
       {c && (
-        <section ref={card} className={`ai-conclusion${folded ? ' compact' : ''}`} aria-label={t('结论')}>
+        <section className={`ai-conclusion${folded ? ' compact' : ''}`} aria-label={t('结论')}>
           <div className="ai-conclusion-head">
             <span className="ai-conclusion-title">{t('结论')}</span>
             <Tone verdict={s.verdict} near={s.near} />
@@ -389,22 +400,6 @@ export function SteppedView({
         </section>
       )}
       {s.system === 'bazi' && s.months && s.when.kind === 'year' && <MonthStrip year={s.when.year} months={s.months} onMonth={onMonth} />}
-      {s.layers.map((l, i) => (
-        <LayerCard
-          key={l.period}
-          s={s}
-          i={i}
-          view={state.layers[i]}
-          id={id(i)}
-          // the layer asked about shows why; the layers above only their 小结 (all open in 详细)
-          open={full || i === s.layers.length - 1}
-          full={full}
-          busy={busy}
-          model={model}
-          onRerun={onRerun}
-          onNoted={onNoted}
-        />
-      ))}
       {full && (
         <details className="ai-basis-text">
           <summary>{t('整份程序依据')}</summary>
@@ -416,32 +411,30 @@ export function SteppedView({
 }
 
 /**
- * One layer: its name and 方向, the 小结, then 为什么 (folded but for the layer asked about), 要留意 and
- * 能做的 (written since rules version 3; an older layer has neither, and they are not shown), and the
- * program's basis with its sources and the check.
+ * One layer, opened from the rail: its name and 方向, the 小结, then 为什么, 要留意 and 能做的 (written
+ * since rules version 3; an older layer has neither, and they are not shown), and the program's basis
+ * with its sources and the check (open in 详细).
  */
 function LayerCard({
   s,
   i,
   view: v,
-  id,
-  open,
   full,
   busy,
   model,
   onRerun,
   onNoted,
+  onClose,
 }: {
   s: Steps
   i: number
   view: LayerView
-  id: string
-  open: boolean
   full: boolean
   busy: boolean
   model: string
   onRerun: (i: number) => void
   onNoted: (target: number, r: ReadingRecord) => void
+  onClose: () => void
 }) {
   const t = useT()
   const { language } = useSettings()
@@ -450,7 +443,7 @@ function LayerCard({
   // the sections only once the layer is written: while streaming a half line would flicker
   const done = v.status === 'done'
   return (
-    <article id={id} className="ai-layer" data-layer={i}>
+    <article className="ai-layer" data-layer={i} aria-label={layerName(s, i)}>
       <header className="ai-layer-head">
         <h4 className="ai-layer-name">{layerName(s, i)}</h4>
         {l.kind !== '本命' && <Tone verdict={l.verdict} />}
@@ -462,18 +455,23 @@ function LayerCard({
           </span>
         )}
         {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
-        {(v.status === 'done' || v.status === 'error') && !busy && (
-          <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
-            ↻
+        <span className="ai-layer-tools">
+          {(v.status === 'done' || v.status === 'error') && !busy && (
+            <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
+              ↻
+            </button>
+          )}
+          <button type="button" className="ghost ai-fold" onClick={onClose}>
+            {t('收起')}
           </button>
-        )}
+        </span>
       </header>
       <LayerGist view={v} />
       {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
       {v.status === 'error' ? (
         <p className="ai-error">{v.error}</p>
       ) : v.text ? (
-        <details className="ai-part ai-why" open={open}>
+        <details className="ai-part ai-why" open>
           <summary>{t('为什么')}</summary>
           <LayerReasons text={v.text} />
         </details>

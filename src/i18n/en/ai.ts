@@ -71,7 +71,6 @@ export const AI: Record<string, string> = {
   阻力: 'Hindering',
   '接近{verdict}': 'close to {verdict}',
   '命宫{band}': '命宫: {band}',
-  回到结论: 'Back to the conclusion',
   为什么: 'Why',
   要留意: 'Watch out',
   能做的: 'What to do',
@@ -97,6 +96,10 @@ export const AI: Record<string, string> = {
   '这一层没写成，点 ↻ 重试': 'This layer was not written: press ↻ to try again',
   '正在写，写完显示小结…': 'Writing; the summary shows when done…',
   展开看全文: 'Open to read it',
+  正在写: 'Writing',
+  这一层没写成: 'This layer was not written',
+  // A reading or question in the history, folded or open
+  完整解读: 'Whole reading',
   '第一次没通过，重推了一次': 'The first draft failed the check and was written again',
   已核对引用: 'Citations checked',
   未通过核对: 'Failed the check',
