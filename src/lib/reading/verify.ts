@@ -226,7 +226,13 @@ export function yongshenOf(answer: string): string {
   const plain = answer.replace(/（[^）]*）|\([^)]*\)/g, '')
   for (const m of plain.matchAll(/(?:喜用神?|用神|喜神)[^。；;\n]{0,40}/g)) {
     const cut = /忌|不喜|看情况/
-    const kept = m[0].split(/[，,]/).filter((c, i) => i === 0 || !cut.test(c))
+    // a colon after the elements, or a clause about a year, starts something else
+    // (「喜用神是金和水，2026 年对你偏阻力：流年火旺」→ 金水)
+    const first = m[0].search(/[木火土金水]/)
+    const colon = first < 0 ? -1 : m[0].slice(first).search(/[：:]/)
+    const clauses = (colon < 0 ? m[0] : m[0].slice(0, first + colon)).split(/[，,]/)
+    const end = clauses.findIndex((c, i) => i > 0 && /\d{4}/.test(c))
+    const kept = (end < 0 ? clauses : clauses.slice(0, end)).filter((c, i) => i === 0 || !cut.test(c))
     const els = kept.map((c) => c.split(cut)[0]).join('').match(/[木火土金水]/g)
     if (els) return [...new Set(els)].sort().join('')
   }
@@ -279,7 +285,9 @@ const ELEMENTS = '木火土金水'
 /** The elements an answer calls 喜用, 用神 or 喜神, each with its sentence */
 export function favoredIn(answer: string): { element: string; sentence: string }[] {
   const out: { element: string; sentence: string }[] = []
-  for (const sentence of answer.split(/[。！？\n]/)) {
+  // asides in brackets are not what it calls 喜用 (「金和水（金生身、制住过重的木）」)
+  const plain = answer.replace(/（[^）]*）|\([^)]*\)/g, '')
+  for (const sentence of plain.split(/[。！？\n]/)) {
     for (const m of sentence.matchAll(/(?:喜用神?|用神|喜神)[^；;，,忌]{0,24}|(?:以|取)([木火土金水、和与]{1,7})为(?:喜用|用神|喜)/g)) {
       // Only the elements this clause calls 喜用, not those it calls 忌 or says are not
       const clause = m[0].replace(/(?:不是|并非|而非)[木火土金水、和与]+/g, '')

@@ -68,6 +68,8 @@ describe('核对', () => {
     expect(checkFavor('用神取火，调候为先。', favor).detail).toBe('把忌的五行说成了喜用：火')
     expect(checkFavor('喜用神为土。', favor).detail).toBe('喜用不在程序给的「喜」里：土')
     expect(checkFavor('丁火财星为忌。', favor).score).toBeNull()
+    // an aside in brackets is not called 喜用
+    expect(checkFavor('你的喜用神是金和水（金生身、制住过重的木，水帮身）；木和火是忌。', favor).score).toBe(1)
     expect(checkFavor('中和偏强时备选的喜用是木。', { like: ['金'], avoid: ['火'], altLike: ['木'] }).score).toBe(1)
     // A negated element is not taken as 喜用 (and what follows the comma is not read: it errs on not accusing)
     expect(favoredIn('喜用神不是火，而是金')).toEqual([])
