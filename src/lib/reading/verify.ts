@@ -4,6 +4,7 @@
 // 方向 and the 喜用 are the program's. Pure functions of (input, answer), shared by the web's 分步推演
 // (verifyLayer, docs/rfc/RFC-ai-steps.md §3.5), the skill's `chart.mjs verify` and scripts/ai-eval.ts.
 import { VERDICTS, type Verdict } from '../steps'
+import { splitLayer } from './split'
 
 const STEMS = '甲乙丙丁戊己庚辛壬癸'
 const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'
@@ -194,7 +195,9 @@ export function checkAnswersFirst(answer: string, question: string | undefined, 
   const head = text.slice(0, 160)
   const overview = OVERVIEW_HEAD.test(heading) || OVERVIEW_TEXT.test(text)
   // Asked about a time it was not given, saying so first is the answer
-  const ok = (VERDICT.test(head) && !overview) || (uncovered && NO_DATA.test(head))
+  // Asked what the 喜用 are, naming them is the answer
+  const answers = VERDICT.test(head) || (/喜用|用神/.test(question) && /喜用|用神/.test(head))
+  const ok = (answers && !overview) || (uncovered && NO_DATA.test(head))
   const under = heading ? `（小标题「${heading}」）` : ''
   return {
     id: 'P8',
@@ -250,14 +253,14 @@ export function leadWord(answer: string, opening = '结论'): Verdict | undefine
 }
 
 /** P10: across runs of one case, the same 方向 word after 「结论：」 and the same 喜用 */
-export function checkConsistency(answers: string[]): CheckResult {
+export function checkConsistency(answers: string[], withLead = true): CheckResult {
   if (answers.length < 2) return { id: 'P10', score: null, detail: '只跑了一次' }
   const ys = answers.map(yongshenOf)
   const vs = answers.map((a) => leadWord(a) ?? '')
   const same = (xs: string[]) => xs.every((x) => x === xs[0])
-  const verdictSame = same(vs) && vs[0] ? 1 : 0
-  // a 紫微 reading names no 喜用: only the 结论 counts
-  const score = ys.every((y) => !y) ? verdictSame : ((same(ys) && ys[0] ? 1 : 0) + verdictSame) / 2
+  // A 紫微 reading names no 喜用; a natal one (no 「结论：」 asked for) has no 方向 to compare
+  const parts = [...(ys.some(Boolean) ? [ys] : []), ...(withLead ? [vs] : [])].map((xs) => (same(xs) && xs[0] ? 1 : 0))
+  const score = parts.length ? parts.reduce<number>((a, b) => a + b, 0) / parts.length : 0
   return { id: 'P10', score, detail: `喜用 ${ys.map((y) => y || '未说').join(' / ')}；结论 ${vs.map((v) => v || '没有「结论：」').join(' / ')}` }
 }
 
@@ -336,6 +339,24 @@ export function checkHelpHarm(basis: string, answer: string): CheckResult {
   return flipped.length ? { id: 'H', score: 0, detail: `说反了：${[...new Set(flipped)].join('、')}` } : { id: 'H', score: 1, detail: '帮坏没有说反' }
 }
 
+/**
+ * P13: the layer's conclusion can be cut out of it (docs/rfc/RFC-ai-steps.md §7.4): it opens with the
+ * fixed opening and has a 「小结：」 line, so the panel can show it folded. On a whole answer, every
+ * section (## ①…) that opens with a fixed opening is checked; an answer with none is not counted.
+ */
+export function checkSplit(answer: string, layer = true): CheckResult {
+  if (layer) {
+    const p = splitLayer(answer)
+    const ok = !!p && !!p.summary
+    return { id: 'P13', score: ok ? 1 : 0, detail: !p ? '开头不是固定的「方向：」那句，切不出结论' : ok ? '结论和小结能切出来' : '没有「小结：」那一句' }
+  }
+  const sections = answer.split(/\n(?=#{2,3} )/).map((x) => x.replace(/^#{2,3} [^\n]*\n/, ''))
+  const layers = sections.map((x) => splitLayer(x)).filter((p): p is NonNullable<typeof p> => !!p && !/^[\s#>*_]*结论/.test(p.lead))
+  if (!layers.length) return { id: 'P13', score: null, detail: '没有分层写' }
+  const missing = layers.filter((p) => !p.summary).length
+  return { id: 'P13', score: (layers.length - missing) / layers.length, detail: missing ? `${missing} 层没有「小结：」` : `${layers.length} 层都能切出结论和小结` }
+}
+
 export interface LayerExpected {
   /** The fixed opening: 方向：偏阻力, 旺衰：偏弱, 结论：阻力 */
   lead: string
@@ -367,6 +388,7 @@ export function verifyLayer(basis: string, answer: string, expected: LayerExpect
     checkFavor(answer, expected.favor),
     checkHelpHarm(basis, answer),
     checkNoAbsolutes(answer),
+    ...(expected.lead.startsWith('结论') ? [] : [checkSplit(answer)]),
   ]
   const problems = results.filter((r) => r.score !== null && r.score < 1)
   return { passed: !problems.length, problems, onlyAbsolutes: problems.length > 0 && problems.every((p) => p.id === 'P7') }
@@ -391,6 +413,7 @@ export const CHECKS = [
   { id: 'P11', name: '方向照依据', weight: 3 },
   { id: 'P12', name: '喜忌照依据', weight: 3 },
   { id: 'H', name: '帮坏没有说反', weight: 2 },
+  { id: 'P13', name: '结论能切出来', weight: 2 },
 ] as const
 
 export interface CaseMeta {
@@ -420,6 +443,7 @@ export function checkAnswer(input: string, answer: string, meta: CaseMeta): Chec
     checkLead(answer, meta.lead),
     checkFavor(answer, meta.favor),
     checkHelpHarm(input, answer),
+    checkSplit(answer, false),
   ]
 }
 

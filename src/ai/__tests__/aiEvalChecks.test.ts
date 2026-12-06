@@ -127,6 +127,8 @@ describe('consistency across runs', () => {
     expect(checkConsistency([c, c]).score).toBe(0.5)
     // 紫微 names no 喜用: the 结论 alone counts
     expect(checkConsistency(['结论：平。今年守成。', '结论：平。先稳住。']).score).toBe(1)
+    // a natal question asks for no 「结论：」: the 喜用 alone counts
+    expect(checkConsistency(['喜用神取金水。', '喜用神是金、水。'], false).score).toBe(1)
     expect(leadWord(b)).toBe('阻力')
     expect(leadWord('# 结论：偏阻力（2027 年）')).toBe('偏阻力')
   })

@@ -229,9 +229,10 @@ function score() {
       const n = i + 1
       // (layered) the 结论 request gives the 流月 too, so the answer is checked against it as well
       const conclusion = join(dir, 'layered', `conclusion-${n}.md`)
-      const given = existsSync(conclusion) ? `${input}
-
-${read(conclusion)}` : input
+      // (skill) each run is checked against what its own script runs printed
+      const own = join(dir, `run-${n}-input.md`)
+      const base = existsSync(own) ? read(own) : input
+      const given = existsSync(conclusion) ? `${base}\n\n${read(conclusion)}` : base
       const res: CheckResult[] = checkAnswer(given, answer, meta)
       writeFileSync(join(dir, `judge-${n}.prompt.md`), judgePrompt(meta, given, answer))
       const judgeFile = join(dir, `judge-${n}.json`)
@@ -256,7 +257,7 @@ ${read(conclusion)}` : input
       if (typeof judged.notes === 'string') notes.push(`- ${id} #${n} LLM：${judged.notes}`)
     })
     if (answers.length > 1) {
-      const c = checkConsistency(answers)
+      const c = checkConsistency(answers, !!meta.lead)
       add('P10', c.score)
       const lc = existsSync(join(dir, 'judge-consistency.json')) ? JSON.parse(read(join(dir, 'judge-consistency.json'))) : null
       if (lc && typeof lc.L6 === 'number') add('L6', lc.L6)

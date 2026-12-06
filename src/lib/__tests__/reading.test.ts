@@ -3,7 +3,8 @@ import { buildBazi } from '../bazi'
 import { baziSteps } from '../baziSteps'
 import { conclusionRequest, favorSets, layerRequest, layerSummary, leadOf, noteOf } from '../reading/requests'
 import { READING_RULES_VERSION, readingRules, readingRulesMarkdown, STEP_RULES } from '../reading/rules'
-import { checkFavor, checkHelpHarm, checkLead, favoredIn, helpHarmOf, verifyLayer } from '../reading/verify'
+import { checkFavor, checkHelpHarm, checkLead, checkSplit, favoredIn, helpHarmOf, verifyLayer } from '../reading/verify'
+import { layerSources, splitLayer } from '../reading/split'
 
 const A = buildBazi({ year: 1992, month: 3, day: 8, hour: 14, minute: 20, gender: 0 })
 const S = baziSteps(A, { kind: 'year', year: 2027 }, '事业', undefined, new Date(2026, 11, 6))
@@ -89,9 +90,47 @@ describe('核对', () => {
     expect(good.passed).toBe(true)
     const bad = verifyLayer(request, '方向：偏助力。喜用神是火，2029 年己酉会更好，一定会升职。', { lead: '方向：阻力', favor: favorSets(S) })
     expect(bad.passed).toBe(false)
-    expect(bad.problems.map((p) => p.id)).toEqual(['P11', 'P1', 'P5', 'P12', 'P7'])
+    expect(bad.problems.map((p) => p.id)).toEqual(['P11', 'P1', 'P5', 'P12', 'P7', 'P13'])
     expect(bad.onlyAbsolutes).toBe(false)
-    const abs = verifyLayer(request, '方向：阻力。这一年一定会辛苦。', { lead: '方向：阻力' })
+    const abs = verifyLayer(request, '方向：阻力。这一年一定会辛苦。\n\n小结：辛苦。', { lead: '方向：阻力' })
     expect(abs.onlyAbsolutes).toBe(true)
+  })
+})
+
+describe('结论和理由分开（7.4）', () => {
+  const layer = '方向：偏阻力。今年压力偏多。\n\n- **壬丁合**：合住喜用。\n\n小结：宜守不宜攻。'
+  it('cuts at the fixed opening and 小结', () => {
+    const p = splitLayer(layer)!
+    expect(p.lead).toBe('方向：偏阻力。')
+    expect(p.leadRest).toBe('')
+    expect(p.reasons).toBe('今年压力偏多。\n\n- **壬丁合**：合住喜用。')
+    expect(p.summary).toBe('宜守不宜攻。')
+  })
+  it('keeps what follows the 方向 word in the first sentence', () => {
+    expect(splitLayer('方向：偏助力，这十年亥水帮身。下面细说。')!.leadRest).toBe('这十年亥水帮身')
+    expect(splitLayer('**结论：阻力**。今年吃力。\n\n小结：守')!.lead).toBe('**结论：阻力**。')
+  })
+  it('has no 小结 yet while streaming, and leaves old answers whole', () => {
+    expect(splitLayer('方向：平。正在写这一层')!.summary).toBe('')
+    // 小结 as the last sentence of a paragraph
+    expect(splitLayer('方向：平。理由在这。小结：守住。')!.summary).toBe('守住。')
+    expect(splitLayer('方向：平。理由在这。小结：守住。')!.reasons).toBe('理由在这。')
+    expect(splitLayer('## 整体\n今年……')).toBeNull()
+    expect(splitLayer('')).toBeNull()
+  })
+  it('names where each layer’s basis comes from', () => {
+    expect(layerSources(S, 0).join('\n')).toMatch(/穷通宝鉴/)
+    expect(layerSources(S, 1).join('\n')).toMatch(/刑冲合会/)
+  })
+})
+
+describe('P13 结论能切出来', () => {
+  it('needs the opening and a 小结 on a layer, and checks each written section of a whole answer', () => {
+    expect(checkSplit('方向：平。理由。\n\n小结：守。').score).toBe(1)
+    expect(checkSplit('方向：平。理由，没有小结。').score).toBe(0)
+    expect(checkSplit('今年还行。').score).toBe(0)
+    const whole = '结论：平。还行。\n\n## ① 本命\n\n旺衰：偏弱。理由。\n\n小结：靠金水。\n\n## ② 大运 己亥\n\n方向：平。理由。'
+    expect(checkSplit(whole, false).score).toBe(0.5)
+    expect(checkSplit('## 整体\n今年还行。', false).score).toBeNull()
   })
 })
