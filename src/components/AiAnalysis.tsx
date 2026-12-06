@@ -16,12 +16,14 @@ import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
 import { modelOf, type SteppedAsk } from '../ai/steps'
-import { LayerChain, SteppedView, useSteppedReading } from './AiSteps'
+import { LayerRail, SteppedView, useSteppedReading } from './AiSteps'
 import { LibraryPanel } from './AiLibrary'
 import type { PickAsk } from '../ai/pick'
 import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } from '../lib/pickDays'
 import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
+import { TermsProvider } from './AiTerms'
+import { PickCalendar, readInstead } from './AiStrips'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -80,8 +82,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const lastRead = useRef<{ aspect?: Aspect; when?: AiWhen }>({})
   const [readNote, setReadNote] = useState('')
   /** The first message: the chart, and the question if one is asked */
-  const firstMessage = (q: string) => {
-    if (asking) return asking.build(focusOf(q))
+  const firstMessage = (q: string, a = aspect, w = when) => {
+    if (asking) return asking.build(focusOf(q, a, w))
     return prompt && q.trim() ? `${prompt}\n\n${QUESTION_LEAD}${q.trim()}` : prompt
   }
   const [copied, setCopied] = useState(false)
@@ -91,7 +93,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
   /** The focus as asked: on a 'day' page always a day */
-  const focusOf = (q: string): AskFocus => ({ aspect, when: pageDay && when.kind !== 'day' && when.kind !== 'range' ? pageDay : when, question: q.trim() })
+  const focusOf = (q: string, a = aspect, w = when): AskFocus => ({ aspect: a, when: pageDay && w.kind !== 'day' && w.kind !== 'range' ? pageDay : w, question: q.trim() })
   const tooLong = when.kind === 'range' && rangeDays(when) > MAX_RANGE_DAYS
 
   // Another chart, day or language: its own conversation, as it was left if it was had before
@@ -211,18 +213,22 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     }
   }
 
-  const start = () => {
+  /** Asks the first question; `over`: a question with its 方面 and time given (a starter, a switch), not as typed */
+  const start = (over?: { q: string; aspect: Aspect; when: AiWhen }) => {
     if (!prompt) return
-    const asked = firstQuestion.trim()
-    const message = firstMessage(firstQuestion)
+    const q = over ? over.q : firstQuestion
+    const a = over ? over.aspect : aspect
+    const w = over ? over.when : when
+    const asked = q.trim()
+    const message = firstMessage(q, a, w)
     if (!message) return
     // The 方面 and time shown over the answer, when not the whole reading
-    const focus = asking && (aspect !== '整体' || (when.kind !== 'natal' && !(pageDay && sameWhen(when, pageDay)))) ? { aspect, when } : null
+    const focus = asking && (a !== '整体' || (w.kind !== 'natal' && !(pageDay && sameWhen(w, pageDay)))) ? { aspect: a, when: w } : null
     setAskedFirst(asked)
     setFocusShown(focus)
     // 择日: the program's picks, one request, checked
-    if (when.kind === 'range' && asking?.pick) {
-      const pa = asking.pick(focusOf(firstQuestion))
+    if (w.kind === 'range' && asking?.pick) {
+      const pa = asking.pick(focusOf(q, a, w))
       if (!pa || pa.result.problem) {
         setError(pa?.result.problem === 'past' ? t('这段日子都已经过去了，换一段再问。') : t('范围超过 {n} 天，请缩小到一个月以内再问。', { n: MAX_RANGE_DAYS }))
         return
@@ -231,7 +237,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       void ask([{ role: 'user', content: pa.request }], asked, focus, pa.check)
       return
     }
-    const sa = asking?.steps?.(focusOf(firstQuestion))
+    const sa = asking?.steps?.(focusOf(q, a, w))
     if (sa) {
       setTurns([])
       void runSteps(sa, asked, focus)
@@ -239,8 +245,27 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     }
     void ask([{ role: 'user', content: message }], asked, focus)
   }
-  const follow = () => {
-    const q = question.trim()
+  /** A 方面 and time put in the choices, as if picked by hand; the question box emptied unless given */
+  const choose = (a: Aspect, w: AiWhen, q = '') => {
+    setAspect(a)
+    setWhen(w)
+    setFirstQuestion(q)
+    lastRead.current = { aspect: a, when: w }
+    setReadNote('')
+  }
+  /** A starter question: its 方面 and time chosen, and asked at once when there is a key */
+  const starter = (q: string, a: Aspect, w: AiWhen) => {
+    choose(a, w, q)
+    if (ready) start({ q, aspect: a, when: w })
+  }
+  /** Another 方面 or time for the reading shown: the steps run again for it (layers already written
+   *  for this chart are taken from the 命理库), not a question to the AI */
+  const switchTo = (a: Aspect, w: AiWhen) => {
+    choose(a, w)
+    start({ q: '', aspect: a, when: w })
+  }
+  const follow = (text = question) => {
+    const q = text.trim()
     if (!q || live !== null) return
     setQuestion('')
     void ask([...turns, { role: 'user', content: q }])
@@ -307,6 +332,65 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [asking?.steps, prompt, aspect, when],
   )
+  // 干支 and 十神 in the answers are counted from the 八字's 日主
+  const dayMaster = useMemo(() => {
+    const sa = asking?.steps?.({ aspect: '整体', when: NATAL })
+    return sa?.steps.system === 'bazi' ? sa.steps.basis.dayMaster.char : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asking?.steps])
+  /** The time after one: the next month or day; from 本命, this year */
+  const nextWhen = (w: AiWhen): AiWhen | null => {
+    if (w.kind === 'natal') return asking?.times === 'chart' ? { kind: 'year', year: asking.thisYear } : null
+    if (w.kind === 'month') {
+      const d = new Date(w.year, w.month, 1)
+      return { kind: 'month', year: d.getFullYear(), month: d.getMonth() + 1 }
+    }
+    if (w.kind === 'day') {
+      const d = new Date(w.year, w.month - 1, w.day + 1)
+      return { kind: 'day', year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }
+    }
+    return null
+  }
+  // Under a finished 分步推演: why the layer that holds back most, the next time, the other 方面
+  const follows: { label: string; run: () => void }[] = []
+  const stepsDone = !!st && (st.conclusion ?? st.layers[st.layers.length - 1])?.status === 'done'
+  if (st && stepsDone && asking?.steps && turns.length > 0) {
+    const s = st.ask.steps
+    const worst = s.layers.filter((l) => l.kind !== '本命').sort((x, y) => x.score - y.score)[0]
+    if (worst) {
+      const q = t('为什么{layer}是「{verdict}」？', { layer: [t(worst.kind), worst.ganzhi].filter(Boolean).join(' '), verdict: t(worst.verdict) })
+      follows.push({ label: q, run: () => follow(q) })
+    }
+    const nw = nextWhen(when)
+    if (s.system === 'bazi' && s.months?.length) {
+      const q = t('哪个月最适合动？')
+      follows.push({ label: q, run: () => follow(q) })
+    } else if (nw) follows.push({ label: readInstead(whenLabel(nw), t), run: () => switchTo(aspect, nw) })
+    const other: Aspect = aspect === '感情' ? '事业' : '感情'
+    follows.push({ label: readInstead(t(other), t), run: () => switchTo(other, when) })
+  }
+  // Before the first answer: questions to start from, each with its 方面 and time
+  const starters: { q: string; aspect: Aspect; when: AiWhen }[] = !asking
+    ? []
+    : asking.times === 'chart'
+      ? [
+          { q: t('明年事业怎么样？'), aspect: '事业', when: { kind: 'year', year: asking.thisYear + 1 } },
+          { q: t('今年感情怎么样？'), aspect: '感情', when: { kind: 'year', year: asking.thisYear } },
+          { q: t('下个月财运怎么样？'), aspect: '财运', when: nextWhen({ kind: 'month', ...asking.today })! },
+        ]
+      : [
+          { q: t('这一天适合做什么？'), aspect: '整体', when: pageDay! },
+          { q: t('这一天事业上要留意什么？'), aspect: '事业', when: pageDay! },
+          ...(asking.pick
+            ? [{ q: t('这周哪天适合签合同？'), aspect: '整体' as Aspect, when: { kind: 'range', from: asking.today, to: weekEnd(asking.today), matter: '签约' } as AiWhen }]
+            : []),
+        ]
+  // A 择日 answered: the program's picks for the range it was about, drawn over the answer
+  const pickShown = useMemo(
+    () => (asking?.pick && focusShown?.when.kind === 'range' && !st ? asking.pick({ aspect: focusShown.aspect, when: focusShown.when }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asking?.pick, focusShown, st],
+  )
   // The program's picks for a range, before anything is written (no key needed)
   const pickPreview = useMemo(
     () => (asking?.pick && prompt && when.kind === 'range' && !tooLong ? asking.pick({ aspect, when }) : null),
@@ -315,211 +399,217 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   )
 
   return (
-    <section className="card ai-card" id={id}>
-      <div className="ai-head">
-        <h3>
-          <TitleMark />
-          {t('AI 解读')}
-        </h3>
-        <span className="muted ai-model">{ready ? aiLabel(settings) : ''}</span>
-        <button
-          type="button"
-          className={`ghost ai-settings-btn${editing ? ' on' : ''}`}
-          aria-expanded={editing}
-          onClick={() => setEditing((e) => !e)}
-        >
-          {t('设置')}
-        </button>
-      </div>
+    <TermsProvider dayMaster={dayMaster}>
+      <section className="card ai-card" id={id}>
+        <div className="ai-head">
+          <h3>
+            <TitleMark />
+            {t('AI 解读')}
+          </h3>
+          <span className="muted ai-model">{ready ? aiLabel(settings) : ''}</span>
+          <button
+            type="button"
+            className={`ghost ai-settings-btn${editing ? ' on' : ''}`}
+            aria-expanded={editing}
+            onClick={() => setEditing((e) => !e)}
+          >
+            {t('设置')}
+          </button>
+        </div>
 
-      {editing && <AiSettingsForm settings={settings} onSave={save} onDone={() => setEditing(false)} />}
+        {editing && <AiSettingsForm settings={settings} onSave={save} onDone={() => setEditing(false)} />}
 
-      {!answered && !busy && (
-        <p className="muted ai-intro">
-          {ready
-            ? t('交给 AI 写一份解读，之后可以接着问。')
-            : t(
-                '填上自己的 API key（Claude，或兼容 OpenAI 的接口）就能在这里生成解读；用的是订阅的话，复制提示词，粘贴到 Claude 等的网页里。',
-              )}
-        </p>
-      )}
-
-      {/* The 方面 and time it was asked about, and the question asked with the chart, shown as the others are */}
-      {focusShown && (answered || busy) && (
-        <p className="muted ai-focus-shown">
-          {[focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : '']
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
-      {askedFirst && (answered || busy) && <p className="ai-question">{askedFirst}</p>}
-      {st && (
-        <SteppedView
-          state={st}
-          full={!!asking?.full}
-          busy={busy}
-          model={modelOf(settings)}
-          onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
-          onNoted={stepped.updateRecord}
-        />
-      )}
-      {shown.map((turn, i) =>
-        turn.role === 'assistant' ? (
-          <div key={i}>
-            <AiText text={turn.content} />
-            {i === 0 && pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
-          </div>
-        ) : (
-          <p key={i} className="ai-question">
-            {turn.content}
+        {!answered && !busy && (
+          <p className="muted ai-intro">
+            {ready
+              ? t('交给 AI 写一份解读，之后可以接着问。')
+              : t(
+                  '填上自己的 API key（Claude，或兼容 OpenAI 的接口）就能在这里生成解读；用的是订阅的话，复制提示词，粘贴到 Claude 等的网页里。',
+                )}
           </p>
-        ),
-      )}
-      {live !== null && (live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>)}
-      {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
-      {error && (
-        <p className="ai-error" role="alert">
-          {error}
-        </p>
-      )}
+        )}
 
-      {/* Before the first answer: the 方面 and time, and a question of one's own (or nothing for the whole reading) */}
-      {!answered && !busy && prompt && asking && (
-        <FocusPicker
-          times={asking.times}
-          today={asking.today}
-          thisYear={asking.thisYear}
-          aspect={aspect}
-          when={when}
-          onAspect={setAspect}
-          onWhen={setWhen}
-          note={readNote}
-          ranges={!!asking.pick}
-          pickNote={asking.pickNote}
-        />
-      )}
-      {!answered && !busy && preview && <LayerChain steps={preview} />}
-      {!answered && !busy && pickPreview && <PickPreview pick={pickPreview} />}
-      {!answered && !busy && prompt && (
-        <textarea
-          className="ai-first-question"
-          rows={2}
-          value={firstQuestion}
-          placeholder={
-            asking?.times === 'chart'
-              ? t('想问什么？比如「明年适合换工作吗？」留空就按上面选的写')
-              : t('想问什么？比如「今天适合谈合作吗？」留空就生成完整解读')
-          }
-          aria-label={t('想问的问题')}
-          onChange={(e) => onQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ready) {
-              e.preventDefault()
-              start()
-            }
-          }}
-        />
-      )}
-      <div className="ai-actions">
-        {busy ? (
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => {
-              abort.current?.abort()
-              stepped.stop()
-            }}
-          >
-            {t('停止')}
-          </button>
-        ) : (
-          ready &&
-          prompt && (
-            <button type="button" className="primary" data-sound="gong" onClick={start} disabled={tooLong && !answered}>
-              {answered ? t('重新解读') : firstQuestion.trim() ? t('提问') : t('生成解读')}
-            </button>
-          )
+        {/* The 方面 and time it was asked about, and the question asked with the chart, shown as the others are */}
+        {focusShown && (answered || busy) && (
+          <p className="muted ai-focus-shown">
+            {[focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         )}
-        {st && !busy && ready && (
-          <button type="button" className="ghost" title={t('这次问到的各层和结论都重新写')} onClick={() => void runSteps(st.ask, askedFirst, focusShown, 'all')}>
-            {t('全部重推')}
-          </button>
+        {askedFirst && (answered || busy) && <p className="ai-question">{askedFirst}</p>}
+        {st && (
+          <SteppedView
+            state={st}
+            full={!!asking?.full}
+            busy={busy}
+            model={modelOf(settings)}
+            onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
+            onNoted={stepped.updateRecord}
+            onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
+          />
         )}
-        {answered && !busy && (
-          <button
-            type="button"
-            className="ghost"
-            title={t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')}
-            onClick={() => {
-              if (prompt) forgetChat(lang, prompt)
-              setTurns([])
-              setAskedFirst('')
-              setFocusShown(null)
-              setCut(false)
-              setPickCheck(null)
-              stepped.setState(null)
-            }}
-          >
-            {t('清除对话')}
-          </button>
+        {shown.map((turn, i) =>
+          turn.role === 'assistant' ? (
+            <div key={i}>
+              {i === 0 && pickShown && <PickCalendar pick={pickShown.result} />}
+              <AiText text={turn.content} />
+              {i === 0 && pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
+            </div>
+          ) : (
+            <p key={i} className="ai-question">
+              {turn.content}
+            </p>
+          ),
         )}
-        <button
-          type="button"
-          className="ghost"
-          disabled={!prompt}
-          onClick={() => void copy()}
-          title={t('复制完整的提示词，粘贴到 Claude、ChatGPT 等网页里用订阅提问')}
-        >
-          {copied ? t('已复制') : t('复制提示词')}
-        </button>
-        {copied && (
-          <a className="ai-link" href="https://claude.ai/new" target="_blank" rel="noreferrer">
-            {t('打开 Claude')}
-          </a>
+        {live !== null && (live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>)}
+        {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
+        {error && (
+          <p className="ai-error" role="alert">
+            {error}
+          </p>
         )}
-      </div>
 
-      {turns.length > 0 && !busy && ready && (
-        <form
-          className="ai-follow"
-          onSubmit={(e) => {
-            e.preventDefault()
-            follow()
-          }}
-        >
+        {/* Before the first answer: the 方面 and time, and a question of one's own (or nothing for the whole reading) */}
+        {!answered && !busy && prompt && asking && (
+          <FocusPicker
+            times={asking.times}
+            today={asking.today}
+            thisYear={asking.thisYear}
+            aspect={aspect}
+            when={when}
+            onAspect={setAspect}
+            onWhen={setWhen}
+            note={readNote}
+            ranges={!!asking.pick}
+            pickNote={asking.pickNote}
+          />
+        )}
+        {!answered && !busy && preview && <LayerRail steps={preview} />}
+        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} />)}
+        {!answered && !busy && prompt && (
           <textarea
+            className="ai-first-question"
             rows={2}
-            value={question}
-            placeholder={t('接着问，比如「今年适合换工作吗？」')}
-            aria-label={t('接着问')}
-            onChange={(e) => setQuestion(e.target.value)}
+            value={firstQuestion}
+            placeholder={
+              asking?.times === 'chart'
+                ? t('想问什么？比如「明年适合换工作吗？」留空就按上面选的写')
+                : t('想问什么？比如「今天适合谈合作吗？」留空就生成完整解读')
+            }
+            aria-label={t('想问的问题')}
+            onChange={(e) => onQuestion(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ready) {
                 e.preventDefault()
-                follow()
+                start()
               }
             }}
           />
-          <button type="submit" className="primary" disabled={!question.trim()}>
-            {t('发送')}
-          </button>
-        </form>
-      )}
-
-      {asking?.steps && (
-        <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
-          <summary>{t('命理库')}</summary>
-          {/* Read when opened, so it lists what was just written */}
-          {libraryOpen && <LibraryPanel current={libraryChart} />}
-        </details>
-      )}
-
-      <p className="muted row-note ai-privacy">
-        {t(
-          '生成解读会把这里的命盘或黄历（命盘含出生日期、时间和地点）发给你选的 AI 服务；API key 只存在这个浏览器里，不经过别的服务器。AI 的解读仅供参考。',
         )}
-      </p>
-    </section>
+        {!answered && !busy && prompt && starters.length > 0 && <Chips label={t('可以直接问')} items={starters.map((x) => ({ label: x.q, run: () => starter(x.q, x.aspect, x.when) }))} />}
+        <div className="ai-actions">
+          {busy ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                abort.current?.abort()
+                stepped.stop()
+              }}
+            >
+              {t('停止')}
+            </button>
+          ) : (
+            ready &&
+            prompt && (
+              <button type="button" className="primary" data-sound="gong" onClick={() => start()} disabled={tooLong && !answered}>
+                {answered ? t('重新解读') : firstQuestion.trim() ? t('提问') : t('生成解读')}
+              </button>
+            )
+          )}
+          {st && !busy && ready && (
+            <button type="button" className="ghost" title={t('这次问到的各层和结论都重新写')} onClick={() => void runSteps(st.ask, askedFirst, focusShown, 'all')}>
+              {t('全部重推')}
+            </button>
+          )}
+          {answered && !busy && (
+            <button
+              type="button"
+              className="ghost"
+              title={t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')}
+              onClick={() => {
+                if (prompt) forgetChat(lang, prompt)
+                setTurns([])
+                setAskedFirst('')
+                setFocusShown(null)
+                setCut(false)
+                setPickCheck(null)
+                stepped.setState(null)
+              }}
+            >
+              {t('清除对话')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="ghost"
+            disabled={!prompt}
+            onClick={() => void copy()}
+            title={t('复制完整的提示词，粘贴到 Claude、ChatGPT 等网页里用订阅提问')}
+          >
+            {copied ? t('已复制') : t('复制提示词')}
+          </button>
+          {copied && (
+            <a className="ai-link" href="https://claude.ai/new" target="_blank" rel="noreferrer">
+              {t('打开 Claude')}
+            </a>
+          )}
+        </div>
+
+        {follows.length > 0 && !busy && ready && <Chips label={t('可以接着问')} items={follows} />}
+        {turns.length > 0 && !busy && ready && (
+          <form
+            className="ai-follow"
+            onSubmit={(e) => {
+              e.preventDefault()
+              follow()
+            }}
+          >
+            <textarea
+              rows={2}
+              value={question}
+              placeholder={t('接着问，比如「今年适合换工作吗？」')}
+              aria-label={t('接着问')}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  follow()
+                }
+              }}
+            />
+            <button type="submit" className="primary" disabled={!question.trim()}>
+              {t('发送')}
+            </button>
+          </form>
+        )}
+
+        {asking?.steps && (
+          <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
+            <summary>{t('命理库')}</summary>
+            {/* Read when opened, so it lists what was just written */}
+            {libraryOpen && <LibraryPanel current={libraryChart} />}
+          </details>
+        )}
+
+        <p className="muted row-note ai-privacy">
+          {t(
+            '生成解读会把这里的命盘或黄历（命盘含出生日期、时间和地点）发给你选的 AI 服务；API key 只存在这个浏览器里，不经过别的服务器。AI 的解读仅供参考。',
+          )}
+        </p>
+      </section>
+    </TermsProvider>
   )
 }
 
@@ -667,6 +757,26 @@ function FocusPicker({
       )}
       {when.kind === 'range' && pickNote && <p className="muted ai-focus-note">{pickNote}</p>}
       {note && <p className="muted ai-focus-note">{note}</p>}
+    </div>
+  )
+}
+
+/** The last day of a week from a day */
+function weekEnd(d: { year: number; month: number; day: number }) {
+  const end = new Date(d.year, d.month - 1, d.day + 6)
+  return { year: end.getFullYear(), month: end.getMonth() + 1, day: end.getDate() }
+}
+
+/** A row of questions to tap: starters before the first answer, follow-ups after one */
+function Chips({ label, items }: { label: string; items: { label: string; run: () => void }[] }) {
+  return (
+    <div className="ai-chips" role="group" aria-label={label}>
+      <span className="ai-chips-label">{label}</span>
+      {items.map((x) => (
+        <button key={x.label} type="button" className="ai-chip" onClick={x.run}>
+          {x.label}
+        </button>
+      ))}
     </div>
   )
 }

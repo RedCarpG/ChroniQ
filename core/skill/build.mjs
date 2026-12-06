@@ -22,7 +22,9 @@ async function writeReadingRules() {
   const server = await createServer({ configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } })
   try {
     const { readingRulesMarkdown } = await server.ssrLoadModule(join(here, '../../src/lib/reading/rules.ts'))
-    writeFileSync(join(here, 'mingli-chart-reading', 'references', 'reading-rules.md'), readingRulesMarkdown())
+    // Always LF, whatever the source file's endings: .gitattributes pins core/skill/** to LF, so the
+    // copy a Windows checkout has matches what this writes and git status stays clean
+    writeFileSync(join(here, 'mingli-chart-reading', 'references', 'reading-rules.md'), readingRulesMarkdown().replace(/\r\n/g, '\n'))
   } finally {
     await server.close()
   }

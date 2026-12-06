@@ -218,7 +218,9 @@ describe('分步推演', () => {
 
   it('keeps the rules in the repository as rules.ts writes them (npm run build:skill)', () => {
     const copy = readFileSync(fileURLToPath(new URL('../skill/mingli-chart-reading/references/reading-rules.md', import.meta.url)), 'utf8')
-    expect(copy.replace(/\r\n/g, '\n')).toBe(readingRulesMarkdown())
+    // Line endings aside (.gitattributes keeps the copy LF; an older checkout may still have CRLF)
+    const lf = (text: string) => text.replace(/\r\n/g, '\n')
+    expect(lf(copy)).toBe(lf(readingRulesMarkdown()))
   })
 })
 
@@ -244,7 +246,7 @@ describe('the skill as it ships', () => {
     expect(readdirSync(join(skill, 'references')).sort()).toEqual(['glossary-en.md', 'reading-rules.md', 'schools.md'])
     expect(readdirSync(join(skill, 'agents'))).toEqual(['mingli-reader.md'])
     // The 推演规则 the skill ships are the web's, as rules.ts writes them
-    expect(readFileSync(join(skill, 'references', 'reading-rules.md'), 'utf8')).toBe(readingRulesMarkdown())
+    expect(readFileSync(join(skill, 'references', 'reading-rules.md'), 'utf8')).toBe(readingRulesMarkdown().replace(/\r\n/g, '\n'))
     expect(readFileSync(join(skill, 'SKILL.md'), 'utf8')).toMatch(/^---\nname: mingli-chart-reading\ndescription: .+\n---\n/)
     // Every library inside: nothing left for node to find in node_modules
     expect(readFileSync(script, 'utf8')).not.toMatch(/from ["'](tyme4ts|iztro|astronomy-engine)["']/)
