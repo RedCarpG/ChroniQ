@@ -11,6 +11,10 @@ import { buildZiwei } from '../src/lib/ziwei'
 import { DEFAULT_ZIWEI_SCHOOLS } from '../src/lib/ziweiSchools'
 import { findPatterns } from '../src/lib/ziweiPatterns'
 import type { CaseMeta } from './ai-eval-checks'
+import { baziText, ziweiText, almanacText } from '../src/lib/chartText'
+import { baziStepsFor, ziweiStepsFor } from '../src/ai/steps'
+import { DEFAULT_SCHOOLS } from '../src/lib/schools'
+import type { Steps } from '../src/lib/stepsText'
 
 /** The day every case is asked on: 2026-12-05, a Saturday (丙午年己亥月癸丑日) */
 export const NOW = new Date(2026, 11, 5, 12)
@@ -22,6 +26,8 @@ export const BIRTHS = {
   A: { year: 1992, month: 3, day: 8, hour: 14, minute: 20, gender: 0 } satisfies BaziInput,
   /** 男，1990-05-17 10:30：八字 庚午 辛巳 壬午 乙巳；紫微命宫戊子，武曲天府 */
   B: { year: 1990, month: 5, day: 17, hour: 10, minute: 30, gender: 1 } satisfies BaziInput,
+  /** 男，1992-05-12 09:00：八字 壬申 乙巳 戊子 丁巳，日主戊土，中和档（生扶占 41%，偏强一边，有备选） */
+  C: { year: 1992, month: 5, day: 12, hour: 9, minute: 0, gender: 1 } satisfies BaziInput,
 }
 
 type Page = '八字' | '紫微' | '今日'
@@ -33,23 +39,64 @@ export interface WebCase extends CaseMeta {
   about: string
   /** How many times to run it (3 for the consistency cases) */
   runs: number
-  /** The page's first message for a focus (its builder, as the page hands it to the panel) */
-  build: (focus: AskFocus) => string
+  /** The page's first message for a focus (its builder, as the page hands it to the panel), and the
+   *  分步推演 of that focus with what its layer requests carry */
+  build: Builder
   /** A 方面 or time set by hand in the panel, over what the question picks */
   set?: { aspect?: Aspect; when?: AiWhen }
   /** The first message for the whole reading, with nothing chosen */
   prompt: () => string
 }
 
-const bazi = (b: BaziInput) => (f: AskFocus) => baziPrompt(buildBazi(b), undefined, NOW, f)
-const ziwei = (b: BaziInput) => (f: AskFocus) => {
-  const chart = buildZiwei(b, DEFAULT_ZIWEI_SCHOOLS)
-  return ziweiPrompt(chart, findPatterns(chart), b, DEFAULT_ZIWEI_SCHOOLS, NOW, f)
+export type Builder = ((focus: AskFocus) => string) & {
+  steps: (focus: AskFocus) => Steps
+  /** The chart in words, for the 本命 layer */
+  chartText: () => string
+  /** What the asked layer needs besides its 依据 (the day's 黄历) */
+  extra?: (focus: AskFocus) => string
 }
-const today = (b: BaziInput, name: string) => (f: AskFocus) => {
-  const w = f.when.kind === 'day' ? f.when : { kind: 'day' as const, ...TODAY }
-  return dayPrompt(w.year, w.month, w.day, { name, bazi: buildBazi(b), notes: [] }, [], f)
+
+const bazi = (b: BaziInput): Builder =>
+  Object.assign((f: AskFocus) => baziPrompt(buildBazi(b), undefined, NOW, f), {
+    steps: (f: AskFocus) => baziStepsFor(buildBazi(b), f, DEFAULT_SCHOOLS, NOW),
+    chartText: () => baziText(buildBazi(b)),
+  })
+const ziwei = (b: BaziInput): Builder => {
+  const chart = () => buildZiwei(b, DEFAULT_ZIWEI_SCHOOLS)
+  return Object.assign(
+    (f: AskFocus) => {
+      const c = chart()
+      return ziweiPrompt(c, findPatterns(c), b, DEFAULT_ZIWEI_SCHOOLS, NOW, f)
+    },
+    {
+      steps: (f: AskFocus) => {
+        const c = chart()
+        return ziweiStepsFor(c, findPatterns(c), b, DEFAULT_ZIWEI_SCHOOLS, f, NOW)
+      },
+      chartText: () => {
+        const c = chart()
+        return ziweiText(c, findPatterns(c))
+      },
+    },
+  )
 }
+const dayOf = (f: AskFocus) => (f.when.kind === 'day' ? f.when : { kind: 'day' as const, ...TODAY })
+const today = (b: BaziInput, name: string): Builder =>
+  Object.assign(
+    (f: AskFocus) => {
+      const w = dayOf(f)
+      return dayPrompt(w.year, w.month, w.day, { name, bazi: buildBazi(b), notes: [] }, [], f)
+    },
+    {
+      steps: (f: AskFocus) => baziStepsFor(buildBazi(b), { ...f, when: dayOf(f) }, DEFAULT_SCHOOLS, NOW),
+      chartText: () => baziText(buildBazi(b)),
+      extra: (f: AskFocus) => {
+        const w = dayOf(f)
+        return `这一天的黄历（程序算的）：
+${almanacText(w.year, w.month, w.day)}`
+      },
+    },
+  )
 
 const THIS_YEAR: Record<Page, number> = { 八字: baziYearOf(NOW), 紫微: lunarYearOf(NOW), 今日: NOW.getFullYear() }
 
@@ -141,7 +188,46 @@ export const WEB_CASES: WebCase[] = [
     build: today(BIRTHS.A, '小林'),
   }),
   make({ id: 'web-day-full', page: '今日', about: '今日页选了命盘，不提问', runs: 1, build: today(BIRTHS.A, '小林') }),
+  // 分步推演 consistency cases (docs/rfc/RFC-ai-steps.md §8.1)
+  make({
+    id: 'web-bazi-next-year-x3',
+    page: '八字',
+    about: '一致性：问明年换工作，跑三次，结论方向词和喜用要一致',
+    runs: 3,
+    question: '明年适合换工作吗？',
+    aspect: '事业',
+    build: bazi(BIRTHS.A),
+  }),
+  make({
+    id: 'web-ziwei-year-x3',
+    page: '紫微',
+    about: '一致性：紫微问今年事业，跑三次',
+    runs: 3,
+    question: '今年（2026）的事业运怎么样？',
+    aspect: '事业',
+    build: ziwei(BIRTHS.B),
+  }),
+  make({
+    id: 'web-day-contract-x3',
+    page: '今日',
+    about: '一致性：下周三签合同，跑三次',
+    runs: 3,
+    question: '下周三（12月9日）签合同合适吗？',
+    aspect: '事业',
+    build: today(BIRTHS.A, '小林'),
+  }),
+  make({
+    id: 'web-mid-strength-x3',
+    page: '八字',
+    about: '一致性：中和档的盘问喜用神，三次都照默认一边写，并提到备选',
+    runs: 3,
+    question: '我的喜用神是什么？',
+    build: bazi(BIRTHS.C),
+  }),
 ]
+
+/** The 分步推演 of a case, as the panel would work it out */
+export const stepsOf = (c: WebCase) => c.build.steps(focusOf(c))
 
 /** The first message as the panel sends it */
 export function firstMessage(c: WebCase): string {

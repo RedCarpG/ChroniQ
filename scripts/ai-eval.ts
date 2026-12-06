@@ -4,6 +4,14 @@
 //   npm run ai-eval -- render --out <dir>            write each web case's prompt (system + first message)
 //   npm run ai-eval -- call   --out <dir> [--case id] [--model claude-opus-5-5] [--runs n]
 //                                                      ask Claude (ANTHROPIC_API_KEY) and write answer-<n>.md
+//   npm run ai-eval -- render --out <dir> --layered  the 分步推演 instead: for each case, layered/system.md
+//                                                      and layered/layer-<i>.md, one request per layer
+//   npm run ai-eval -- conclude --out <dir>          (layered) once layer-<i>-<n>.answer.md are there: check
+//                                                      each, write layer-<i>-<n>.retry.md for those that fail,
+//                                                      and conclusion-<n>.md from that run's 小结
+//   npm run ai-eval -- assemble --out <dir>          (layered) once conclusion-<n>.answer.md are there:
+//                                                      answer-<n>.md = 结论 + the layers (a retry answer where
+//                                                      there is one), and layered/check.md: pass rates, sizes
 //   npm run ai-eval -- score  --out <dir>            run the program checks on every answer-<n>.md, write
 //                                                      judge-<n>.prompt.md for the LLM rubric, and print
 //                                                      (and write scores.md) the table, with judge-<n>.json
@@ -16,7 +24,10 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHECKS, checkAnswer, checkConsistency, weighted, type CaseMeta, type CheckResult } from './ai-eval-checks'
-import { RUBRIC, SYSTEM, WEB_CASES, firstMessage } from './ai-eval-cases'
+import { RUBRIC, SYSTEM, WEB_CASES, firstMessage, focusOf, stepsOf } from './ai-eval-cases'
+import { conclusionLead, conclusionRequest, favorSets, layerRequest, leadOf, noteOf } from '../src/lib/reading/requests'
+import { readingRules } from '../src/lib/reading/rules'
+import { retryNote, verifyLayer } from '../src/lib/reading/verify'
 
 interface Meta extends CaseMeta {
   id: string
@@ -48,16 +59,109 @@ const answersOf = (dir: string) =>
     .filter((f) => /^answer-\d+\.md$/.test(f))
     .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]))
 
+const layered = args.includes('--layered')
+
 function render() {
   for (const c of WEB_CASES) {
     const dir = join(out!, c.id)
     mkdirSync(dir, { recursive: true })
-    const first = firstMessage(c)
-    writeFileSync(join(dir, 'input.md'), `=== SYSTEM ===\n${SYSTEM}\n\n=== USER ===\n${first}\n`)
-    const meta: Meta = { id: c.id, about: `${c.page}｜${c.about}`, runs: c.runs, question: c.question, aspect: c.aspect, uncovered: c.uncovered }
+    const steps = stepsOf(c)
+    const focus = focusOf(c)
+    const ask = { question: c.question, chartText: c.build.chartText(), extra: c.build.extra?.(focus) }
+    const lead = steps.when.kind !== 'natal' || c.question ? conclusionLead(steps) : undefined
+    const meta: Meta = { id: c.id, about: `${c.page}｜${c.about}`, runs: c.runs, question: c.question, aspect: c.aspect, uncovered: c.uncovered, lead, favor: favorSets(steps) }
     writeFileSync(join(dir, 'meta.json'), JSON.stringify(meta, null, 2))
+    if (!layered) {
+      writeFileSync(join(dir, 'input.md'), `=== SYSTEM ===\n${SYSTEM}\n\n=== USER ===\n${firstMessage(c)}\n`)
+      continue
+    }
+    const ldir = join(dir, 'layered')
+    mkdirSync(ldir, { recursive: true })
+    writeFileSync(join(ldir, 'system.md'), readingRules('zh') + '\n')
+    steps.layers.forEach((_, i) => writeFileSync(join(ldir, `layer-${i}.md`), layerRequest(steps, i, ask) + '\n'))
+    // What the checks read as the input: every layer request (the 依据 they gave)
+    writeFileSync(join(dir, 'input.md'), steps.layers.map((_, i) => layerRequest(steps, i, ask)).join('\n\n'))
   }
-  console.log(`写好了 ${WEB_CASES.length} 个网页用例：${out}`)
+  console.log(`写好了 ${WEB_CASES.length} 个网页用例${layered ? '（分层）' : ''}：${out}`)
+}
+
+const caseOf = (id: string) => WEB_CASES.find((w) => w.id === id)!
+const askOf = (id: string) => {
+  const c = caseOf(id)
+  return { question: c.question, chartText: c.build.chartText(), extra: c.build.extra?.(focusOf(c)) }
+}
+const answerOf = (ldir: string, i: number, n: number) => {
+  const retry = join(ldir, `layer-${i}-${n}.retry.answer.md`)
+  return existsSync(retry) ? read(retry) : read(join(ldir, `layer-${i}-${n}.answer.md`))
+}
+
+/** (layered) check each layer of each run; write the re-run requests and the 结论 requests */
+function conclude() {
+  for (const id of caseDirs()) {
+    const ldir = join(out!, id, 'layered')
+    if (!existsSync(ldir)) continue
+    const meta: Meta = JSON.parse(read(join(out!, id, 'meta.json')))
+    const steps = stepsOf(caseOf(id))
+    const ask = askOf(id)
+    for (let n = 1; n <= meta.runs; n++) {
+      const notes = steps.layers.map((_, i) => {
+        const request = layerRequest(steps, i, ask)
+        const f = join(ldir, `layer-${i}-${n}.answer.md`)
+        if (!existsSync(f)) return undefined
+        const check = verifyLayer(request, read(f), { lead: leadOf(steps, i), favor: favorSets(steps) })
+        if (!check.passed && !check.onlyAbsolutes) writeFileSync(join(ldir, `layer-${i}-${n}.retry.md`), `${request}\n\n${retryNote(check)}\n`)
+        return noteOf(answerOf(ldir, i, n))
+      })
+      if (steps.when.kind !== 'natal' || ask.question) writeFileSync(join(ldir, `conclusion-${n}.md`), conclusionRequest(steps, notes, ask) + '\n')
+    }
+  }
+  console.log('写好了需要重推的层和结论请求')
+}
+
+/** (layered) put each run together as answer-<n>.md and count the checks and sizes */
+function assemble() {
+  for (const id of caseDirs()) {
+    const ldir = join(out!, id, 'layered')
+    if (!existsSync(ldir)) continue
+    const meta: Meta = JSON.parse(read(join(out!, id, 'meta.json')))
+    const steps = stepsOf(caseOf(id))
+    const ask = askOf(id)
+    let first = 0
+    let after = 0
+    let total = 0
+    let chars = 0
+    const system = read(join(ldir, 'system.md')).length
+    for (let n = 1; n <= meta.runs; n++) {
+      const parts: string[] = []
+      steps.layers.forEach((l, i) => {
+        const request = layerRequest(steps, i, ask)
+        const f = join(ldir, `layer-${i}-${n}.answer.md`)
+        if (!existsSync(f)) return
+        const expected = { lead: leadOf(steps, i), favor: favorSets(steps) }
+        total++
+        const once = verifyLayer(request, read(f), expected)
+        const final = verifyLayer(request, answerOf(ldir, i, n), expected)
+        if (once.passed) first++
+        if (final.passed) after++
+        chars += system + request.length + read(f).length
+        if (existsSync(join(ldir, `layer-${i}-${n}.retry.answer.md`))) chars += system + request.length + answerOf(ldir, i, n).length
+        parts.push(`## ${'①②③④⑤'[i]} ${l.kind === '本命' ? '本命' : l.label}\n\n${answerOf(ldir, i, n).trim()}`)
+      })
+      const cf = join(ldir, `conclusion-${n}.answer.md`)
+      const conclusion = existsSync(cf) ? read(cf).trim() : ''
+      if (conclusion) {
+        total++
+        const req = read(join(ldir, `conclusion-${n}.md`))
+        const c = verifyLayer(req, conclusion, { lead: conclusionLead(steps), favor: favorSets(steps) })
+        if (c.passed) (first++, after++)
+        chars += system + req.length + conclusion.length
+      }
+      writeFileSync(join(out!, id, `answer-${n}.md`), [conclusion, ...parts].filter(Boolean).join('\n\n') + '\n')
+    }
+    const pctOf = (x: number) => (total ? Math.round((x / total) * 100) : 0)
+    writeFileSync(join(ldir, 'check.md'), `核对：首次通过 ${first}/${total}（${pctOf(first)}%），重推后 ${after}/${total}（${pctOf(after)}%）\n每次问答的字数（系统提示 + 请求 + 回答，含重推，按 ${meta.runs} 次平均）：${Math.round(chars / meta.runs)}\n`)
+  }
+  console.log('拼好了每次的回答，见各用例 layered/check.md')
 }
 
 async function call() {
@@ -174,6 +278,8 @@ function score() {
 }
 
 if (cmd === 'render') render()
+else if (cmd === 'conclude') conclude()
+else if (cmd === 'assemble') assemble()
 else if (cmd === 'call') await call()
 else if (cmd === 'score') score()
 else {

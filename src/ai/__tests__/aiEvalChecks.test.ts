@@ -6,6 +6,7 @@ import {
   checkAnswer,
   checkAnswersFirst,
   checkConsistency,
+  leadWord,
   checkGanzhi,
   checkNoAbsolutes,
   checkNoCasting,
@@ -110,10 +111,15 @@ describe('consistency across runs', () => {
     expect(yongshenOf('喜用神是我的判断，不是脚本算的。\n- 喜用神：金、水。')).toBe('水金')
     expect(yongshenOf('喜用神（我的判断）：用扶抑法。\n- **首选金（印星）**\n- **其次水（比劫）**')).toBe('水金')
     expect(yongshenOf('喜用神：以金（印星）为首选，水（比劫）为次选；土、木、火要留意')).toBe('水金')
-    const a = '整体偏向助力。\n\n喜用神取金水。'
-    const b = '整体是阻力。\n\n喜用金水。'
+    const a = '结论：偏助力。整体偏向助力。\n\n喜用神取金水。'
+    const b = '**结论：阻力**。整体是阻力。\n\n喜用金水。'
     expect(checkConsistency([a, a, a]).score).toBe(1)
     expect(checkConsistency([a, b, a]).score).toBe(0.5)
     expect(checkConsistency([a]).score).toBeNull()
+    // Without「结论：」the direction half is lost, even when the wording agrees (虽然…但整体偏阻力)
+    const c = '虽然有贵人，但整体偏阻力。\n\n喜用神取金水。'
+    expect(checkConsistency([c, c]).score).toBe(0.5)
+    expect(leadWord(b)).toBe('阻力')
+    expect(leadWord('# 结论：偏阻力（2027 年）')).toBe('偏阻力')
   })
 })

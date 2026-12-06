@@ -3,7 +3,7 @@
 // 宫位 plus 生年 and 运限 四化 叠宫, what the schools share). 宫干飞化 are listed elsewhere and not scored.
 // See docs/rfc/RFC-ai-steps.md §1.3.
 import type { Aspect } from './aspects'
-import { sanFangSiZheng, type LayerKind as ZiweiLayerKind, type ZiweiChart, type ZiweiLayer, type ZiweiPalace } from './ziwei'
+import { sanFangSiZheng, yearGanzhi, type LayerKind as ZiweiLayerKind, type ZiweiChart, type ZiweiLayer, type ZiweiPalace } from './ziwei'
 import type { ZiweiPattern } from './ziweiPatterns'
 import { blend, clamp, DEPTH_WORDS, depthOf, nearVerdict, round2, verdictOf, type Because, type StepLayer, type Verdict } from './steps'
 
@@ -283,7 +283,8 @@ export function ziweiSteps(
     const gz = `${layer.stem}${layer.branch}`
     const di = chart.decades.findIndex((d) => d.branch === layer.branch && d.stem === layer.stem)
     const decade = chart.decades[di]
-    const y = year ?? decade?.years[0]
+    // With no year asked about, the 流年 given is the one whose 干支 it is, within the 大限 years
+    const y = year ?? (k === 'decadal' ? decade?.years[0] : chart.decades.flatMap((d) => d.years).find((x) => yearGanzhi(x) === gz))
     const mm = when.kind === 'month' || when.kind === 'day' ? String(when.month).padStart(2, '0') : ''
     const label =
       k === 'decadal'
@@ -311,19 +312,25 @@ const NUM = ['①', '②', '③', '④', '⑤', '⑥']
 const whenText = (w: ZiweiStepWhen) =>
   w.kind === 'natal' ? '本命' : w.kind === 'year' ? `农历 ${w.year} 年` : w.kind === 'month' ? `农历 ${w.year} 年 ${w.month} 月` : `农历 ${w.year} 年 ${w.month} 月 ${w.day} 日`
 
+const near = (v?: Verdict) => (v ? `，接近${v}` : '')
+
+/** One layer of a 紫微 分步依据 */
+export function ziweiLayerText(s: ZiweiSteps, i: number): string {
+  const l = s.layers[i]
+  const lines = [
+    l.kind === '本命'
+      ? `${NUM[i]} 本命：${l.because.map((b) => b.text).join('；')}。`
+      : `${NUM[i]} ${l.label}：${l.verdict}${near(l.near)}。${l.because.map((b) => b.text).join('；')}。`,
+  ]
+  if (l.aspect) lines.push(`   ${l.aspect}。`)
+  lines.push(`   （${DEPTH_WORDS[l.depth]}）`)
+  return lines.join('\n')
+}
+
+export const ziweiConclusionLine = (s: ZiweiSteps) =>
+  s.when.kind === 'natal' ? '' : `结论：${s.verdict}（${whenText(s.when)}${s.aspect === '整体' ? '' : `，${s.aspect}`}${near(s.near)}）`
+
 /** The 分步依据 of a 紫微 reading, as baziStepsText */
 export function ziweiStepsText(s: ZiweiSteps): string {
-  const lines = ['分步依据（程序按规则算的；方向照此写，不要改）：']
-  const near = (v?: Verdict) => (v ? `，接近${v}` : '')
-  if (s.when.kind !== 'natal') lines.push(`结论：${s.verdict}（${whenText(s.when)}${s.aspect === '整体' ? '' : `，${s.aspect}`}${near(s.near)}）`)
-  s.layers.forEach((l, i) => {
-    if (l.kind === '本命') {
-      lines.push(`${NUM[i]} 本命：${l.because.map((b) => b.text).join('；')}。`)
-    } else {
-      lines.push(`${NUM[i]} ${l.label}：${l.verdict}${near(l.near)}。${l.because.map((b) => b.text).join('；')}。`)
-    }
-    if (l.aspect) lines.push(`   ${l.aspect}。`)
-    lines.push(`   （${DEPTH_WORDS[l.depth]}）`)
-  })
-  return lines.join('\n')
+  return ['分步依据（程序按规则算的；方向照此写，不要改）：', ziweiConclusionLine(s), ...s.layers.map((_, i) => ziweiLayerText(s, i))].filter(Boolean).join('\n')
 }

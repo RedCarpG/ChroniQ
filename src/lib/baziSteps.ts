@@ -372,36 +372,48 @@ export function favorLines(f: BaziFavor): string[] {
   return out
 }
 
+const near = (v?: Verdict) => (v ? `，接近${v}` : '')
+
+/** One layer of the 分步依据: ① 本命 … with its 方面 line and how long to write it */
+export function baziLayerText(s: BaziSteps, i: number): string {
+  const b = s.basis
+  const l = s.layers[i]
+  const lines: string[] = []
+  if (l.kind === '本命') {
+    const st = b.strength
+    lines.push(
+      `${NUM[i]} 本命：日主${b.dayMaster.char}${b.dayMaster.element}，${st.band}（生扶 ${st.support} 对 克泄耗 ${st.drain}，生扶占 ${Math.round(st.ratio * 100)}%；${st.season ? '得令' : '不得令'}；根：${st.roots.map((r) => `${r.pillar}${r.stem}${r.qi}`).join('、') || '无'}）。`,
+    )
+    if (st.candidates.length) lines.push(`   可能：${st.candidates.join('、')}（程序只给候选，照扶抑写，可以一句话提）。`)
+    lines.push(`   格局：${b.pattern.name}（${b.pattern.from}）。`)
+    for (const c of b.pattern.candidates) lines.push(`   格局备选：${c.text}`)
+    for (const x of favorLines(b.favor)) lines.push(`   ${x}`)
+    if (b.alt) lines.push(`   中和档备选（另一边）：喜 ${b.alt.like.map((x) => x.element).join('、')}；忌 ${b.alt.avoid.map((x) => x.element).join('、')}。照上面写，可以一句话提。`)
+  } else {
+    lines.push(`${NUM[i]} ${l.label}：${l.verdict}${near(l.near)}。${l.because.map((x) => x.text).join('；')}。`)
+  }
+  if (l.aspect) lines.push(`   ${l.aspect}。`)
+  lines.push(`   （${DEPTH_WORDS[l.depth]}）`)
+  return lines.join('\n')
+}
+
+/** The 流月 picked out of a year: the three best and the three to watch */
+export function baziMonthsText(s: BaziSteps): string {
+  if (!s.months) return ''
+  const pick = (ms: MonthRank[]) => ms.map((m) => `${m.ganzhi}月（${m.start}起，${m.verdict}：${m.because}）`).join('；')
+  return [`流月较顺：${pick(s.months.slice(0, 3))}`, `流月要留意：${pick(s.months.slice(-3).reverse())}`].join('\n')
+}
+
+/** The 结论 line: the combined 方向 of the time asked about */
+export const baziConclusionLine = (s: BaziSteps) =>
+  s.when.kind === 'natal' ? '' : `结论：${s.verdict}（${whenText(s.when)}${s.aspect === '整体' ? '' : `，${s.aspect}`}${near(s.near)}）`
+
 /**
  * The 分步依据 for the AI 解读 and the skill: one block of plain Chinese that says, layer by layer, what
  * the program worked out. The AI copies the 方向 words and the 喜忌 and writes the why.
  */
 export function baziStepsText(s: BaziSteps): string {
-  const b = s.basis
-  const lines = ['分步依据（程序按规则算的；方向和喜忌照此写，不要改）：']
-  const near = (v?: Verdict) => (v ? `，接近${v}` : '')
-  if (s.when.kind !== 'natal') lines.push(`结论：${s.verdict}（${whenText(s.when)}${s.aspect === '整体' ? '' : `，${s.aspect}`}${near(s.near)}）`)
-  s.layers.forEach((l, i) => {
-    if (l.kind === '本命') {
-      const st = b.strength
-      lines.push(
-        `${NUM[i]} 本命：日主${b.dayMaster.char}${b.dayMaster.element}，${st.band}（生扶 ${st.support} 对 克泄耗 ${st.drain}，生扶占 ${Math.round(st.ratio * 100)}%；${st.season ? '得令' : '不得令'}；根：${st.roots.map((r) => `${r.pillar}${r.stem}${r.qi}`).join('、') || '无'}）。`,
-      )
-      if (st.candidates.length) lines.push(`   可能：${st.candidates.join('、')}（程序只给候选，照扶抑写，可以一句话提）。`)
-      lines.push(`   格局：${b.pattern.name}（${b.pattern.from}）。`)
-      for (const c of b.pattern.candidates) lines.push(`   格局备选：${c.text}`)
-      for (const x of favorLines(b.favor)) lines.push(`   ${x}`)
-      if (b.alt) lines.push(`   中和档备选（另一边）：喜 ${b.alt.like.map((x) => x.element).join('、')}；忌 ${b.alt.avoid.map((x) => x.element).join('、')}。照上面写，可以一句话提。`)
-    } else {
-      lines.push(`${NUM[i]} ${l.label}：${l.verdict}${near(l.near)}。${l.because.map((x) => x.text).join('；')}。`)
-    }
-    if (l.aspect) lines.push(`   ${l.aspect}。`)
-    lines.push(`   （${DEPTH_WORDS[l.depth]}）`)
-  })
-  if (s.months) {
-    const pick = (ms: MonthRank[]) => ms.map((m) => `${m.ganzhi}月（${m.start}起，${m.verdict}：${m.because}）`).join('；')
-    lines.push(`流月较顺：${pick(s.months.slice(0, 3))}`)
-    lines.push(`流月要留意：${pick(s.months.slice(-3).reverse())}`)
-  }
-  return lines.join('\n')
+  return ['分步依据（程序按规则算的；方向和喜忌照此写，不要改）：', baziConclusionLine(s), ...s.layers.map((_, i) => baziLayerText(s, i)), baziMonthsText(s)]
+    .filter(Boolean)
+    .join('\n')
 }

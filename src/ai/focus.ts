@@ -2,13 +2,11 @@
 // chosen in the panel or read off the question the reader types ("明年换工作", "下周三签合同",
 // "2028 年财运"). Rules only, no model: relative times count from today.
 import { ASPECTS, type Aspect } from '../lib/aspects'
+import type { StepWhen } from '../lib/baziSteps'
 
-export type AiWhen =
-  /** No particular time: the chart itself (with the year now, as the whole reading has it) */
-  | { kind: 'natal' }
-  | { kind: 'year'; year: number }
-  | { kind: 'month'; year: number; month: number }
-  | { kind: 'day'; year: number; month: number; day: number }
+/** No particular time (natal: the chart itself, with the year now, as the whole reading has it), a
+ *  year, a month or a day; the same shape the 分步推演 in src/lib takes */
+export type AiWhen = StepWhen
 
 export interface AiFocus {
   aspect: Aspect
