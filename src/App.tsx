@@ -102,6 +102,8 @@ export function App() {
   // Opened from a day's Moon (日历, 今日): the day 观月 starts at; from a planet (今日): the one 太阳系 picks
   const [moonDay, setMoonDay] = useState<{ year: number; month: number; day: number } | number | null>(null)
   const [solarPlanet, setSolarPlanet] = useState<string | null>(null)
+  // Opened from a day of 今日's 择日 (the AI 解读): the day the calendar picks, for that visit
+  const [calendarDay, setCalendarDay] = useState<{ year: number; month: number; day: number } | null>(null)
   // From a chart's 生辰月相海报: the Moon at the moment of birth, seen from the birthplace
   const [moonBirth, setMoonBirth] = useState<Place | null>(null)
   const viewMoon = (day: { year: number; month: number; day: number } | number | null) => {
@@ -128,6 +130,7 @@ export function App() {
       setMoonBirth(null)
     }
     if (next !== 'solar') setSolarPlanet(null)
+    if (next !== 'calendar') setCalendarDay(null)
     setLoadError(false)
     const root = document.documentElement
     root.dataset.pageDir = TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 'next' : 'back'
@@ -416,6 +419,7 @@ export function App() {
                 goTab('bazi')
               }}
               onViewMoon={(at) => viewMoon(typeof at === 'number' ? at : { year: at.getYear(), month: at.getMonth(), day: at.getDay() })}
+              startDay={calendarDay}
             />
           ) : tab === 'today' ? (
             <Suspense fallback={<SplashSignal />}>
@@ -427,6 +431,10 @@ export function App() {
                 }}
                 onViewMoon={() => viewMoon(null)}
                 onViewSolar={viewSolar}
+                onViewDay={(day) => {
+                  setCalendarDay(day)
+                  goTab('calendar')
+                }}
               />
             </Suspense>
           ) : tab === 'oracle' ? (

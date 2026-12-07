@@ -54,7 +54,7 @@ describe('targets', () => {
   const NOW = new Date(2026, 11, 6)
   it('from the layers of a reading, the same as from the time asked', () => {
     const s = baziSteps(chart, { kind: 'day', year: 2027, month: 3, day: 10 }, '整体', undefined, NOW)
-    const gos = s.layers.map(goToOfLayer)
+    const gos = s.layers.map((l) => goToOfLayer(l))
     expect(gos[0]).toBeNull()
     expect(gos.slice(1).map((g) => g?.label)).toEqual(['甲申运', '2027 丁未年', '癸卯月（3月6日起）', '3月10日'])
     expect(gos.slice(1).map((g) => g?.level)).toEqual(['decade', 'year', 'month', 'day'])

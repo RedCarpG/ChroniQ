@@ -26,7 +26,7 @@ import { TermsProvider } from './AiTerms'
 import { PickCalendar, readInstead } from './AiStrips'
 import { useFoldLead } from './RightDrawer'
 import { ScrollRow } from './ScrollRow'
-import type { ChartGoTo } from '../lib/chartTime'
+import { goToOfSteps, type ChartGoTo } from '../lib/chartTime'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -48,10 +48,13 @@ export interface AiAsk {
   /** A line under the 择日 choice (今日 with 紫微 chosen: the days are picked by 八字 and 黄历) */
   pickNote?: string
   /** The chart page shows a time the reading names (docs/rfc/RFC-ai-date-sync.md); left out, the
-   *  reading offers no 「左边看」 */
-  goTo?: (g: ChartGoTo) => void
+   *  reading offers no 「左边看」. `auto`: the time of a reading just asked, as it starts (§3.1); the page
+   *  shows it only on a wide screen, in 详细, with no 运 picked by hand since the chart was opened */
+  goTo?: (g: ChartGoTo, how?: 'auto') => void
   /** The time the chart page shows now from the reading, if it follows one */
   shown?: ChartGoTo | null
+  /** A day of a 择日 opened in the calendar (今日: 「在日历里看这天 →」, another page); left out, no button */
+  openDay?: (day: { year: number; month: number; day: number }) => void
 }
 
 interface Props {
@@ -259,6 +262,9 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     const sa = asking?.steps?.(focusOf(q, a, w))
     if (sa) {
       setTurns([])
+      // The time just asked about: the chart page beside may follow it at once (the page decides)
+      const g = asking?.goTo && goToOfSteps(sa.steps)
+      if (g) asking.goTo!(g, 'auto')
       void runSteps(sa, asked, focus)
       return
     }
@@ -453,7 +459,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         />
       ) : (
         <>
-          {pickShown && <PickCalendar pick={pickShown.result} />}
+          {pickShown && <PickCalendar pick={pickShown.result} openDay={asking?.openDay} />}
           {answer ? <AiText text={answer.content} /> : liveNode}
           {pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
         </>
@@ -532,7 +538,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           />
         )}
         {!answered && !busy && preview && <LayerRail steps={preview} />}
-        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} />)}
+        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} openDay={asking?.openDay} />)}
         {!answered && !busy && prompt && (
           <textarea
             className="ai-first-question"

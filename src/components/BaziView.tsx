@@ -7,9 +7,9 @@ import { TitleMark } from './Logo'
 import { BaziReadingCard } from './BaziReadingCard'
 import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
-import { RightDrawer, drawerCovers } from './RightDrawer'
-import { useGoToText } from './AiSteps'
-import { baziPicksAt, type ChartGoTo } from '../lib/chartTime'
+import { RightDrawer } from './RightDrawer'
+import { useChartFollow } from './useChartFollow'
+import { baziPicksAt } from '../lib/chartTime'
 import { baziPrompt, baziYearOf } from '../ai/prompts'
 import { baziStepped, chartName } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
@@ -103,6 +103,9 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
     (pickedYear !== null ? chart.decades.flatMap((d) => d.years).find((y) => y.year === pickedYear) : undefined) ??
     decade.years.find((y) => y.year === thisYear) ??
     decade.years[0]
+  // The 流年 row: the 大运's own years, and a 流年 shown from the 解读 before the 交运 day of the next
+  // 大运 (in that one's list), put at the end so that it is seen picked
+  const rowYears = decade.years.includes(fortuneYear) ? decade.years : [...decade.years, fortuneYear].sort((a, b) => a.year - b.year)
   const dayMaster = chart.dayMaster.char
   const months = useMemo(() => flowMonths(fortuneYear.year, dayMaster), [fortuneYear.year, dayMaster])
   const todayMonth = useMemo(() => currentFlowMonth(fortuneYear.year), [fortuneYear.year])
@@ -116,20 +119,6 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   // Clicking the picked chip again leaves that level out of the 岁运盘; picking
   // any chip of the level brings it back. The 大运 is always in.
   const [off, setOff] = useState<Record<FortuneLevel, boolean>>({ year: false, month: false, day: false })
-  // Following the 解读 (docs/rfc/RFC-ai-date-sync.md §3.3): the time it showed, and the picks from before
-  // the first time it did (kept however often it shows another), to go back to. Kept in memory only.
-  const [follow, setFollow] = useState<{ goTo: ChartGoTo; before: Picks } | null>(null)
-  // Where the drawer lies over the page: a bar at the foot of the screen, back to the reading
-  const [bar, setBar] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  // Back to 简洁 from 详细 for a while: the scene is shown at once, not cast again
-  const [quietScene, setQuietScene] = useState(false)
-  const scrollTo = useRef<ScrollLogicalPosition | null>(null)
-  // A 岁运 picked by hand: the reader has taken over
-  const takeOver = () => {
-    setFollow(null)
-    setBar(false)
-  }
   const choose = (level: FortuneLevel, again: boolean, pick: () => void) => {
     if (again && !off[level]) return setOff((o) => ({ ...o, [level]: true }))
     setOff((o) => ({ ...o, [level]: false }))
@@ -178,81 +167,33 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
     choose('day', key === day.key, () => setPickedDay(key))
   }
 
-  const goToText = useGoToText()
-  /** Shows a time the 解读 names: its 大运 down to its level, the levels under it left out (§2.1) */
-  const goTo = (g: ChartGoTo) => {
-    const p = baziPicksAt(chart, g.at, g.level)
-    const covers = drawerCovers()
-    setFollow((f) => ({
-      goTo: g,
-      before: f?.before ?? { picked, pickedYear, pickedMonth, pickedDay, off, open, tempFull: tempFull.on },
-    }))
-    setPicked(p.decade)
-    setPickedYear(p.year)
-    setPickedMonth(p.month)
-    setPickedDay(p.day)
-    setOff(p.off)
-    setOpen((o) => ({ ...o, month: o.month || !p.off.month, day: o.day || !p.off.day }))
-    // 简洁 has no 岁运: 详细 for now, not kept (§4.3)
-    if (!fullChart) tempFull.set(true)
-    if (covers) {
-      setDrawerOpen(false)
-      setBar(true)
-    }
-    scrollTo.current = covers || !fullChart ? 'start' : 'nearest'
-  }
-  /** Back to the picks from before the 解读 was followed, and to 简洁 if it was */
-  const goBack = () => {
-    const b = follow?.before
-    setFollow(null)
-    setBar(false)
-    if (!b) return
-    setPicked(b.picked)
-    setPickedYear(b.pickedYear)
-    setPickedMonth(b.pickedMonth)
-    setPickedDay(b.pickedDay)
-    setOff(b.off)
-    setOpen(b.open)
-    tempFull.set(b.tempFull)
-    // back to the scene of 简洁, which is the first screen
-    if (tempFull.on && !b.tempFull) {
-      setQuietScene(true)
-      window.scrollTo?.({ top: 0 })
-    }
-  }
-  const backToReading = () => {
-    setBar(false)
-    setDrawerOpen(true)
-  }
-  // Brought into view once shown (the 岁运 may only now be there, in 详细 for a while)
-  useEffect(() => {
-    const how = scrollTo.current
-    if (!how || !follow) return
-    scrollTo.current = null
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    document.getElementById('bazi-fortune')?.scrollIntoView?.({ block: how, behavior: reduce ? 'auto' : 'smooth' })
-  }, [follow])
-  // The bar goes once the reader scrolls the 岁运 out of view (it stays as the tag by the 岁运盘)
-  useEffect(() => {
-    if (!bar || typeof IntersectionObserver !== 'function') return
-    const el = document.getElementById('bazi-fortune')
-    if (!el) return
-    let seen = false
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) seen = true
-      else if (seen) setBar(false)
-    })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [bar])
-  // Another chart: nothing followed
-  useEffect(() => {
-    setFollow(null)
-    setBar(false)
-    setQuietScene(false)
-  }, [chart])
-  const followed = (level: FortuneLevel | 'decade') =>
-    !!follow && ['decade', 'year', 'month', 'day'].indexOf(level) <= ['decade', 'year', 'month', 'day'].indexOf(follow.goTo.level)
+  // Following the 解读 (docs/rfc/RFC-ai-date-sync.md §3.3): a time it names shown as its 大运 down to its
+  // level, the levels under it left out (§2.1); the picks from before kept to go back to
+  const follow = useChartFollow<Picks>({
+    chart,
+    section: 'bazi-fortune',
+    full: fullChart,
+    tempFull,
+    picks: () => ({ picked, pickedYear, pickedMonth, pickedDay, off, open }),
+    show: (g) => {
+      const p = baziPicksAt(chart, g.at, g.level)
+      setPicked(p.decade)
+      setPickedYear(p.year)
+      setPickedMonth(p.month)
+      setPickedDay(p.day)
+      setOff(p.off)
+      setOpen((o) => ({ ...o, month: o.month || !p.off.month, day: o.day || !p.off.day }))
+    },
+    restore: (b) => {
+      setPicked(b.picked)
+      setPickedYear(b.pickedYear)
+      setPickedMonth(b.pickedMonth)
+      setPickedDay(b.pickedDay)
+      setOff(b.off)
+      setOpen(b.open)
+    },
+  })
+  const { takeOver, followed } = follow
   // A level hangs off the one above it: with that one left out, its chips cannot be picked (else a 流日
   // would go in without its 流月) until the one above is picked again
   const monthLocked = off.year
@@ -396,8 +337,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             full={fullChart}
             onToggle={() => {
               // the reader's own choice: going back no longer returns to 简洁
-              if (follow) setFollow({ ...follow, before: { ...follow.before, tempFull: false } })
-              setQuietScene(false)
+              follow.switched()
               if (tianshu) smoothUpdate('chart-view', toggleFullChart)
               else toggleFullChart()
             }}
@@ -410,7 +350,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
         {tianshu && !fullChart && (
           <BaziHero
             chart={chart}
-            cast={!quietScene}
+            cast={!follow.quietScene}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
@@ -546,7 +486,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             onToggle={() => toggle('year')}
           >
             <div className="fortune-row" data-sounds="shang">
-              {decade.years.map((y) => (
+              {rowYears.map((y) => (
                 <button
                   key={y.year}
                   className={chipClass('year', y.year === fortuneYear.year, y.year === thisYear)}
@@ -619,14 +559,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
               {term('岁运盘')}
             </h3>
             {/* in the head's right part, clear of the 岁运 panel laid over the left */}
-            {follow && (
-              <span className="follow-tag" role="status">
-                <span>{t('跟着解读：{what}', { what: goToText(follow.goTo) })}</span>
-                <button type="button" className="ghost" onClick={goBack}>
-                  {t('回到原来的')}
-                </button>
-              </span>
-            )}
+            {follow.tag}
             <button
               type="button"
               className={`ghost toggle${withNatal ? ' on' : ''}`}
@@ -664,22 +597,12 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       </section>
 
       {/* At the right edge, opened over the page when wanted */}
-      <RightDrawer label={t('解读')} open={drawerOpen} onOpenChange={setDrawerOpen}>
+      <RightDrawer label={t('解读')} {...follow.drawer}>
         <BaziReadingCard chart={chart} />
-        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo, shown: follow?.goTo ?? null }} />
+        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo: follow.goTo, shown: follow.shown }} />
       </RightDrawer>
       {/* The drawer folded to show a time on the page beneath it: back to it, or to the picks before */}
-      {bar && follow && (
-        <div className="follow-bar" role="status">
-          <span className="follow-bar-what">{goToText(follow.goTo)}</span>
-          <button type="button" className="ghost" onClick={backToReading}>
-            ‹ {t('回到解读')}
-          </button>
-          <button type="button" className="ghost" onClick={goBack}>
-            {t('回到原来的')}
-          </button>
-        </div>
-      )}
+      {follow.bar}
     </div>
   )
 }
@@ -741,5 +664,4 @@ interface Picks {
   pickedDay: string | null
   off: Record<FortuneLevel, boolean>
   open: { decade: boolean; year: boolean; month: boolean; day: boolean }
-  tempFull: boolean
 }

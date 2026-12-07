@@ -54,5 +54,16 @@ describe('择日日历', () => {
     const first = [...r.best].sort((a, b) => a.date.day - b.date.day)[0]
     expect([...document.querySelectorAll('.ai-strip-detail li')].map((li) => li.textContent)).toEqual(first.reasons)
     expect(document.querySelector('.ai-strip-detail .verdict-badge')?.textContent).toBe('较好')
+    // no calendar to open from here
+    expect(document.querySelector('.ai-strip-detail .ai-chart-link')).toBeNull()
+  })
+  it('opens a day in the calendar when asked (今日), never by itself', () => {
+    const openDay = vi.fn()
+    render(<PickCalendar pick={r} openDay={openDay} />)
+    expect(openDay).not.toHaveBeenCalled()
+    fireEvent.click(document.querySelector('.ai-day.best')!)
+    const first = [...r.best].sort((a, b) => a.date.day - b.date.day)[0]
+    fireEvent.click(screen.getByText('在日历里看这天 →'))
+    expect(openDay).toHaveBeenCalledWith(first.date)
   })
 })

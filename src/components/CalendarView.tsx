@@ -79,14 +79,16 @@ interface Props {
   onViewSky: (moment: SkyMoment) => void
   /** Open 观月 at a day (in its evening), or at an instant (a lunar eclipse) */
   onViewMoon: (at: SolarDay | number) => void
+  /** The day picked when the calendar opens, once (from 今日's 择日); left out, today */
+  startDay?: { year: number; month: number; day: number } | null
 }
 type CalendarShow = keyof Pick<Settings, 'dayGanzhi' | 'moonPhase' | 'dipper' | 'skyEvents'>
 
 /** 北京时间, as the 朔望弦 are given, is not the time here (taken from now's offset) */
 const notBeijing = new Date().getTimezoneOffset() !== -480
 
-export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onViewSky, onViewMoon }: Props) {
-  const [selected, setSelected] = useState(todaySolar)
+export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onViewSky, onViewMoon, startDay }: Props) {
+  const [selected, setSelected] = useState(() => (startDay ? SolarDay.fromYmd(startDay.year, startDay.month, startDay.day) : todaySolar()))
   // The 黄历's 值神, 星宿 and 神煞, folded until asked for
   const [almanacMore, toggleAlmanacMore] = useStoredFlag('chroniq-calendar-almanac-more', false)
   const [view, setView] = useState(() => ({ year: selected.getYear(), month: selected.getMonth() }))
@@ -213,13 +215,21 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
     if (!frame.classList.contains('placed')) requestAnimationFrame(() => frame.classList.add('placed'))
   }
   useLayoutEffect(placeFrame)
-  // and when the window's size changes the days' sizes
+  // and when the days' sizes change: the window resized, or the grid stretched to the window after it was
+  // first drawn (the calendar opened at a day other than today, from 今日, has no render after that)
   useEffect(() => {
-    if (!tianshu) return
+    const grid = frameRef.current?.parentElement
+    if (!tianshu || !grid) return
     const onResize = () => placeFrame()
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [tianshu])
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
+    ro?.observe(grid)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      ro?.disconnect()
+    }
+    // the grid is drawn anew for the month view
+  }, [tianshu, mode])
   const gridHeight = useRef(0)
   // The plain grid's row height: the strip keeps it, also where the grid is stretched to fill the window
   const rowHeight = useRef(0)

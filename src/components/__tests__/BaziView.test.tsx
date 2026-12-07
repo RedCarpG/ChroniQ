@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AI, saveAi } from '../../ai/settings'
 import { DEFAULT_SCHOOLS } from '../../lib/schools'
 import { BaziView } from '../BaziView'
+import { fakeModel } from './aiFake'
 
 const input = { year: 1990, month: 5, day: 15, hour: 10, minute: 30, gender: 1 } as const
 
@@ -221,5 +222,45 @@ describe('BaziView following the 解读 (docs/rfc/RFC-ai-date-sync.md)', () => {
     } finally {
       window.matchMedia = wide
     }
+  })
+})
+
+describe('BaziView following the reading just asked (§3.1)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  async function ask(byHand = false, question = '2027年事业怎么样？') {
+    fakeModel()
+    localStorage.setItem('chroniq-chart-full', 'on')
+    const view = setUp()
+    if (byHand) fireEvent.click(view.row.chips(view.decade)[0])
+    const before = view.columns()
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: question } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    return { ...view, before }
+  }
+
+  it('follows it on a wide screen in 详细', async () => {
+    const v = await ask()
+    expect(v.columns()).toEqual(['流年', '大運'])
+    expect(document.querySelector('.follow-tag')?.textContent).toContain('跟着解读：2027丁未年')
+  })
+
+  it('leaves the 岁运 picked by hand as they are', async () => {
+    const v = await ask(true)
+    expect(v.columns()).toEqual(v.before)
+    expect(document.querySelector('.follow-tag')).toBeNull()
+    expect(document.querySelector('.ai-conclusion button.ai-chart-link')?.textContent).toBe('左边看 2027丁未年 ←')
+  })
+
+  it('shows the 流年 picked in the year a 大运 starts, before its 交运 day', async () => {
+    // this chart's 乙酉运 starts on 2027-08-31: on 3 月 1 日 the 大运 is still 甲申, the 流年 2027 in 乙酉's list
+    const v = await ask(false, '2027年3月1日事业怎么样？')
+    expect(v.row.picked(v.decade)?.textContent).toContain('甲申')
+    const year = v.row.picked(v.year)
+    expect(year?.textContent).toContain('2027')
+    expect(year?.classList.contains('followed')).toBe(true)
+    // put at the end of the 大运's own ten
+    expect(v.row.chips(v.year)).toHaveLength(11)
+    expect(v.row.chips(v.year).at(-1)).toBe(year)
   })
 })

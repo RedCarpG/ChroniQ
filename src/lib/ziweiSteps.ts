@@ -2,6 +2,7 @@
 // 命宫 falls, how good the palace of the 方面 asked about is, and where the layer's 四化 land (三合派
 // 宫位 plus 生年 and 运限 四化 叠宫, what the schools share). 宫干飞化 are listed elsewhere and not scored.
 // See docs/rfc/RFC-ai-steps.md §1.3.
+import { LunarMonth, LunarYear, type SolarDay } from 'tyme4ts'
 import type { Aspect } from './aspects'
 import { sanFangSiZheng, yearGanzhi, type LayerKind as ZiweiLayerKind, type ZiweiChart, type ZiweiLayer, type ZiweiPalace } from './ziwei'
 import type { ZiweiPattern } from './ziweiPatterns'
@@ -243,6 +244,29 @@ function scoreZiweiLayer(
   return { score: round2(clamp(score)), because, aspectNote, ming }
 }
 
+const isoOf = (d: SolarDay) => `${d.getYear()}-${String(d.getMonth()).padStart(2, '0')}-${String(d.getDay()).padStart(2, '0')}`
+const lunarNewYear = (year: number) => LunarYear.fromYear(year).getFirstMonth().getFirstDay().getSolarDay()
+
+/**
+ * The 公历 days a 运限 layer covers, by the same 农历 the steps read it in (solarToLunar, buildHoroscope):
+ * a 大限 or 流年 from 正月初一; a 流月 its 农历 month, with the 闰月 after it (a day in a 闰月 is read as
+ * the month of its number, lib/ziwei buildHoroscope); a 流日 the day of that month.
+ */
+export function ziweiRange(kind: ZiweiLayerKind, years: number[], month = 1, day = 1): { from: string; to: string } {
+  const y = years[0]
+  if (kind === 'decadal' || kind === 'yearly') {
+    const last = years[years.length - 1]
+    return { from: isoOf(lunarNewYear(y)), to: isoOf(lunarNewYear(last + 1).next(-1)) }
+  }
+  const lm = LunarMonth.fromYm(y, month)
+  if (kind === 'monthly') {
+    const end = LunarYear.fromYear(y).getLeapMonth() === month ? LunarMonth.fromYm(y, -month) : lm
+    return { from: isoOf(lm.getFirstDay().getSolarDay()), to: isoOf(end.getFirstDay().getSolarDay().next(end.getDayCount() - 1)) }
+  }
+  const d = lm.getFirstDay().getSolarDay().next(Math.min(day, lm.getDayCount()) - 1)
+  return { from: isoOf(d), to: isoOf(d) }
+}
+
 /**
  * The step reading of a 紫微 chart: 本命, then the 运限 layers given (lib/ziwei buildHoroscope), down to
  * the one asked about. With no particular time, 本命 and the 大限 and 流年 given.
@@ -277,6 +301,8 @@ export function ziweiSteps(
     when.kind === 'day' ? ['decadal', 'yearly', 'monthly', 'daily'] : when.kind === 'month' ? ['decadal', 'yearly', 'monthly'] : ['decadal', 'yearly']
   const above: ZiweiLayer[] = []
   const year = when.kind === 'natal' ? undefined : when.year
+  // The 大限's years: with no year asked about, the 流年 given is looked for among them first
+  let decadeYears: number[] = []
   for (const k of kinds) {
     const layer = layers[k]
     if (!layer) continue
@@ -285,7 +311,12 @@ export function ziweiSteps(
     const di = chart.decades.findIndex((d) => d.branch === layer.branch && d.stem === layer.stem)
     const decade = chart.decades[di]
     // With no year asked about, the 流年 given is the one whose 干支 it is, within the 大限 years
-    const y = year ?? (k === 'decadal' ? decade?.years[0] : chart.decades.flatMap((d) => d.years).find((x) => yearGanzhi(x) === gz))
+    const y =
+      year ??
+      (k === 'decadal'
+        ? decade?.years[0]
+        : (decadeYears.find((x) => yearGanzhi(x) === gz) ?? chart.decades.flatMap((d) => d.years).find((x) => yearGanzhi(x) === gz)))
+    if (k === 'decadal' && decade) decadeYears = decade.years
     const mm = when.kind === 'month' || when.kind === 'day' ? String(when.month).padStart(2, '0') : ''
     const label =
       k === 'decadal'
@@ -297,7 +328,13 @@ export function ziweiSteps(
             : `流日 ${gz}（农历${Number(mm)}月${when.kind === 'day' ? when.day : ''}日）`
     const period =
       k === 'decadal' ? `d${di + 1}` : k === 'yearly' ? `${y}` : k === 'monthly' ? `${y}/m${mm}` : `${y}/m${mm}/d${when.kind === 'day' ? String(when.day).padStart(2, '0') : ''}`
-    out.push({ kind: LAYER_WORD[k], label, ganzhi: gz, period, score, verdict: verdictOf(score), near: nearVerdict(score), depth: 'full', because, aspect: aspectNote })
+    const range =
+      k === 'decadal'
+        ? decade && ziweiRange(k, decade.years)
+        : y === undefined
+          ? undefined
+          : ziweiRange(k, [y], Number(mm) || 1, when.kind === 'day' ? when.day : 1)
+    out.push({ kind: LAYER_WORD[k], label, ganzhi: gz, period, ...(range ? { range } : {}), score, verdict: verdictOf(score), near: nearVerdict(score), depth: 'full', because, aspect: aspectNote })
     above.push(layer)
   }
 
