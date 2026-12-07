@@ -15,6 +15,13 @@ for (const p of pages) {
   if (charts.includes(p)) scenes[`${p}-详细`] = { url: `?p=${p}&full=on&lang=zh`, steps }
 }
 if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', steps }
+// The 解读 drawer open: on a wide screen the page moves left for it, and 一幕一屏 must still hold
+const drawer = async (p) => {
+  await steps(p)
+  await p.click('.right-drawer-handle')
+  await p.sleep(600)
+}
+if (!plainSet) for (const p of ['bazi', 'star']) scenes[`${p}-简洁-解读`] = { url: `?p=${p}&full=off&lang=zh`, steps: drawer }
 
 export default {
   setup: async () => ({ base, close: async () => {} }),
