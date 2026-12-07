@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { configDefaults } from 'vitest/config'
 import { realpathSync } from 'node:fs'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -22,5 +23,10 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 600 },
   // The 紫微 tests cast iztro charts (0.7–1.9 s each on their own); with the whole suite running in
   // parallel on a busy machine they have gone past vitest's 5 s default. 20 s still catches a hang.
-  test: { testTimeout: 20_000 },
+  test: {
+    testTimeout: 20_000,
+    // Development sessions keep their git worktrees under .claude/worktrees/: without this a run in
+    // the main checkout also collects every branch's copy of the tests, and the load makes them fail
+    exclude: [...configDefaults.exclude, '.claude/**'],
+  },
 })
