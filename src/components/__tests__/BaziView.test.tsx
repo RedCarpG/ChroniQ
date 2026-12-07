@@ -31,6 +31,16 @@ function setUp() {
   return { rows, decade, year, month, day, row, columns, note }
 }
 
+
+/** A follow-up typed into the 解读 and sent; resolves once its round is written */
+async function followUp(q: string) {
+  const rounds = document.querySelectorAll('.ai-round').length
+  fireEvent.change(screen.getByLabelText('接着问'), { target: { value: q } })
+  fireEvent.keyDown(screen.getByLabelText('接着问'), { key: 'Enter' })
+  await waitFor(() => expect(document.querySelectorAll('.ai-round')).toHaveLength(rounds + 1))
+  await waitFor(() => expect(screen.getByLabelText('接着问')).toBeTruthy())
+}
+
 describe('BaziView 岁运 picks', () => {
   it('starts with every level picked and in the 岁运盘', () => {
     const { rows, row, columns } = setUp()
@@ -245,6 +255,13 @@ describe('BaziView following the reading just asked (§3.1)', () => {
     expect(document.querySelector('.follow-tag')?.textContent).toContain('跟着解读：2027丁未年')
   })
 
+  it('follows a follow-up read as another year too: a new round (RFC-ai-followup §1.4)', async () => {
+    const v = await ask()
+    await followUp('2028 年呢')
+    expect(document.querySelector('.follow-tag')?.textContent).toContain('跟着解读：2028戊申年')
+    expect(v.columns()).toEqual(['流年', '大運'])
+  })
+
   it('leaves the 岁运 picked by hand as they are', async () => {
     const v = await ask(true)
     expect(v.columns()).toEqual(v.before)
@@ -286,6 +303,13 @@ describe('BaziView with the 解读 drawer full (docs/rfc/RFC-ai-followup.md §2.
     expect(v.columns()).toEqual(v.before)
     expect(document.querySelector('.follow-tag')).toBeNull()
     expect(document.querySelector('.right-drawer.full')).not.toBeNull()
+  })
+
+  it('does not follow a follow-up round either while full', async () => {
+    const v = await ask()
+    await followUp('2028 年呢')
+    expect(v.columns()).toEqual(v.before)
+    expect(document.querySelector('.follow-tag')).toBeNull()
   })
 
   it('左边看 narrows the drawer to half first, then the page beside it shows the time', async () => {

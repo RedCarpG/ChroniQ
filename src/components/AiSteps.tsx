@@ -46,27 +46,54 @@ export interface SteppedState {
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 export const layerName = (s: Steps, i: number) => `${CIRCLED[i]} ${s.layers[i].kind === '本命' ? '本命' : s.layers[i].label}`
 
-/** Writes a 分步推演: each layer at once, reused where the library has it, then the 结论 */
+/** What a 分步推演 would write now: the layers the 命理库 has (reused, no request) and those to write */
+export async function plannedLayers(ask: SteppedAsk, settings: AiSettings, lang: 'zh' | 'en'): Promise<{ reused: number[]; write: number[]; conclusion: boolean }> {
+  const s = ask.steps
+  const ctx: RecordContext = { chart: ask.chart, schools: ask.schools, lang, model: modelOf(settings), question: ask.about.question?.trim() || undefined }
+  const store = await openLibrary()
+  const kept = await Promise.all(s.layers.map((l, i) => reusable(store, layerKey(s, i, ctx), l.verdict, l.depth)))
+  const reused = s.layers.flatMap((_, i) => (kept[i] ? [i] : []))
+  const write = s.layers.flatMap((_, i) => (kept[i] ? [] : [i]))
+  const withConclusion = needsConclusion(s, ask.about)
+  // the 结论 is reused only when every layer is (as run() does)
+  const conclusion = withConclusion && (write.length > 0 || !(await reusable(store, stepsConclusionKey(s, ctx), s.verdict)))
+  return { reused, write, conclusion }
+}
+
+/**
+ * Writes 分步推演, one state for each round of a conversation (RFC-ai-followup §7): each layer at once,
+ * reused where the library has it, then the 结论. One round writes at a time: running another stops it.
+ */
 export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', errorText: (err: unknown) => string, stalled: string) {
-  const [state, setState] = useState<SteppedState | null>(null)
+  const [states, setStates] = useState<Record<number, SteppedState>>({})
+  const statesRef = useRef(states)
+  statesRef.current = states
   const [busy, setBusy] = useState(false)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
-  const setLayer = (i: number, view: Partial<LayerView>) =>
-    setState((st) => (st ? { ...st, layers: st.layers.map((l, j) => (j === i ? { ...l, ...view } : l)) } : st))
-  const setConclusion = (view: Partial<LayerView>) => setState((st) => (st && st.conclusion ? { ...st, conclusion: { ...st.conclusion, ...view } } : st))
+  const setStateOf = (id: number, next: SteppedState | null | ((st: SteppedState | undefined) => SteppedState | undefined)) =>
+    setStates((all) => {
+      const st = typeof next === 'function' ? next(all[id]) : next
+      const { [id]: _gone, ...rest } = all
+      return st ? { ...rest, [id]: st } : rest
+    })
 
   /**
-   * Writes the reading. `force`: 'all' writes every layer again; a layer's index writes only that one
-   * (the layers below keep theirs, marked); left out, layers kept in the library are reused.
-   * Resolves with the follow-up start and the whole text once done, or null when stopped or failed.
+   * Writes the reading of round `id`. `force`: 'all' writes every layer again; a layer's index writes only
+   * that one (the layers below keep theirs, marked); left out, layers kept in the library are reused.
+   * Resolves with the follow-up start and the whole text once done, 'stopped', or null when it failed.
    */
-  const run = async (ask: SteppedAsk, force?: 'all' | number, current: SteppedState | null = null): Promise<{ first: string; text: string } | null> => {
+  const run = async (id: number, ask: SteppedAsk, force?: 'all' | number): Promise<{ first: string; text: string } | 'stopped' | null> => {
     abort.current?.abort()
     const controller = new AbortController()
     abort.current = controller
     const signal = controller.signal
+    const current = statesRef.current[id] ?? null
+    const setLayer = (i: number, view: Partial<LayerView>) =>
+      setStateOf(id, (st) => (st ? { ...st, layers: st.layers.map((l, j) => (j === i ? { ...l, ...view } : l)) } : st))
+    const setConclusion = (view: Partial<LayerView>) => setStateOf(id, (st) => (st && st.conclusion ? { ...st, conclusion: { ...st.conclusion, ...view } } : st))
+    const setState = (st: SteppedState) => setStateOf(id, st)
     const s = ask.steps
     const ctx: RecordContext = { chart: ask.chart, schools: ask.schools, lang, model: modelOf(settings), question: ask.about.question?.trim() || undefined }
     const withConclusion = needsConclusion(s, ask.about)
@@ -177,15 +204,48 @@ export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', error
       abort.current = null
       setBusy(false)
     }
-    if (failed || signal.aborted) return null
+    if (signal.aborted) return 'stopped'
+    if (failed) return null
     conclusionText ??= start.conclusion?.text || undefined
     return { first: followStart(s, ask.about), text: assembled(s, texts, conclusionText) }
   }
 
+  /**
+   * A round kept from an earlier visit drawn again from the 命理库, no request sent (§6.1): its layers
+   * and 结论 as the library has them; false (nothing set) when any is missing, and the round's kept
+   * text is shown instead.
+   */
+  const restore = async (id: number, ask: SteppedAsk): Promise<boolean> => {
+    const s = ask.steps
+    const ctx: RecordContext = { chart: ask.chart, schools: ask.schools, lang, model: modelOf(settings), question: ask.about.question?.trim() || undefined }
+    try {
+      const store = await openLibrary()
+      const layers = await Promise.all(s.layers.map((l, i) => reusable(store, layerKey(s, i, ctx), l.verdict, l.depth)))
+      const withConclusion = needsConclusion(s, ask.about)
+      const c = withConclusion ? await reusable(store, stepsConclusionKey(s, ctx), s.verdict) : undefined
+      if (layers.some((l) => !l) || (withConclusion && !c)) return false
+      const view = (r: ReadingRecord): LayerView => ({ status: 'done', text: r.text, record: r })
+      setStateOf(id, { ask, layers: layers.map((r) => view(r!)), conclusion: c ? view(c) : null })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   const stop = () => abort.current?.abort()
-  const updateRecord = (target: number, record: ReadingRecord) =>
-    target < 0 ? setConclusion({ record }) : setLayer(target, { record })
-  return { state, setState, busy, run, stop, updateRecord }
+  const updateRecord = (id: number, target: number, record: ReadingRecord) =>
+    setStateOf(id, (st) =>
+      !st
+        ? st
+        : target < 0
+          ? st.conclusion
+            ? { ...st, conclusion: { ...st.conclusion, record } }
+            : st
+          : { ...st, layers: st.layers.map((l, j) => (j === target ? { ...l, record } : l)) },
+    )
+  /** Every round's state let go (another chart, the conversation cleared) */
+  const clear = () => setStates({})
+  return { states, setStateOf, busy, run, restore, stop, updateRecord, clear }
 }
 
 // 方向 in five tones (docs/DESIGN.md「方向五档色」): each always with its word and a mark, never colour alone
@@ -383,8 +443,11 @@ export function SteppedView({
   model,
   onMonth,
   follow,
+  round = 0,
 }: {
   state: SteppedState
+  /** The round of the conversation it is (its panel's id is its own) */
+  round?: number
   /** The chart page beside: a time shown on it from here; left out, no such buttons */
   follow?: ChartFollow
   /** A 流月 of the strip read on its own (the steps run again for that month); left out, no button */
@@ -411,7 +474,7 @@ export function SteppedView({
     setOpen(first)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.ask, full])
-  const panelId = `ai-layer-${state.ask.chart}`
+  const panelId = `ai-layer-${state.ask.chart}-${round}`
   const pick = (i: number) => {
     const next = open === i ? null : i
     setOpen(next)

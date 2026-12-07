@@ -318,14 +318,15 @@ describe('分步推演', () => {
     const chips = [...document.querySelectorAll('.ai-chips .ai-chip')].map((b) => b.textContent)
     expect(chips).toEqual(['为什么流年丁未是「阻力」？', '哪个月最适合动？', '换成感情看'])
     fireEvent.click(screen.getByText('换成感情看'))
-    await waitFor(() => expect(document.querySelector('.ai-exchange-q')?.textContent).toBe('感情 · 2027 年'))
+    // a round of its own under the first (RFC-ai-followup §1.1), not the reading replaced
+    await waitFor(() => expect([...document.querySelectorAll('.ai-exchange-q')].map((q) => q.textContent)).toEqual(['明年事业怎么样？', '感情 · 2027 年']))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
     // the layers written again for 感情, each in a request of its own
     const again = bodies.slice(before)
     expect(again.length).toBeGreaterThanOrEqual(3)
     expect(again.every((b) => b.messages.length === 2)).toBe(true)
     expect(again.some((b) => b.messages[1].content.includes('只谈感情'))).toBe(true)
-    expect(document.querySelectorAll('.ai-exchange')).toHaveLength(1)
+    expect(document.querySelectorAll('.ai-exchange')).toHaveLength(2)
 
     // A follow-up chip is a question to the AI with the conversation so far
     const n = bodies.length
@@ -333,6 +334,105 @@ describe('分步推演', () => {
     await waitFor(() => expect(bodies).toHaveLength(n + 1))
     expect(bodies[n].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
     expect(bodies[n].messages[3].content).toBe('哪个月最适合动？')
+  })
+
+  it('reads a follow-up naming another time as a new round under the first, reusing what the 命理库 has (RFC-ai-followup step 3)', async () => {
+    useService()
+    const bodies: { messages: { role: string; content: string }[] }[] = []
+    vi.stubGlobal('fetch', model(bodies))
+    const ask = askFor()
+    const view = render(<AiAnalysis id="x" prompt="盘" ask={ask} />)
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年财运怎么样？' } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    const firstRound = bodies.length
+    const box = () => screen.getByLabelText('接着问')
+    const note = () => document.querySelector('.ai-follow-note')?.textContent ?? ''
+    const qs = () => [...document.querySelectorAll('.ai-exchange-q')].map((q) => q.textContent)
+
+    // Said before it is sent: a new round, what is reused and what is written
+    fireEvent.change(box(), { target: { value: '2028 年呢' } })
+    await waitFor(() => expect(note()).toBe('会重新推演：财运 · 2028 年（本命、大运沿用，要写流年、结论）只当追问'))
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    await waitFor(() => expect(qs()).toEqual(['2027年财运怎么样？', '2028 年呢']))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    // 本命 and 大运 from the 命理库: only the 流年 and the 结论 are sent
+    const second = bodies.slice(firstRound)
+    expect(second).toHaveLength(2)
+    expect(second[0].messages[1].content).toContain('只写「③ 流年 戊申')
+    expect(second.every((b) => b.messages.length === 2)).toBe(true)
+    // the second round has its own rail and 结论; the first is still above, folded
+    expect([...document.querySelectorAll('.ai-exchange-meta')].at(-1)?.textContent).toMatch(/^财运 · 2028 年 · /)
+    expect(document.querySelector('.ai-steps-head')?.textContent).toContain('流年戊申')
+    const heads = () => [...document.querySelectorAll<HTMLButtonElement>('.ai-exchange-head')]
+    expect(heads().map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true'])
+    fireEvent.click(heads()[0])
+    expect(document.querySelectorAll('.ai-steps-head')).toHaveLength(2)
+    expect(document.querySelector('.ai-steps-head')?.textContent).toContain('流年丁未')
+    fireEvent.click(heads()[0])
+
+    // 「只当追问」: asked in the chat of this round, told of the round before in a line
+    fireEvent.change(box(), { target: { value: '2029 年呢' } })
+    await waitFor(() => expect(note()).toContain('会重新推演：财运 · 2029 年'))
+    const n = bodies.length
+    fireEvent.click(screen.getByText('只当追问'))
+    await waitFor(() => expect(bodies).toHaveLength(n + 1))
+    const chat = bodies[n].messages
+    expect(chat.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
+    expect(chat[3].content).toBe('2029 年呢')
+    expect(chat[1].content).toContain('这段对话前面还推过')
+    expect(chat[1].content).toMatch(/- 财运 · 2027 年（问：2027年财运怎么样？）：(助力|偏助力|平|偏阻力|阻力)。这里写结论。/)
+    // this round's own start and text, not the first round's
+    expect(chat[1].content).toContain('各层的结论（程序给的摘要）')
+    expect(chat[2].content).toContain('戊申')
+    expect(chat[2].content).not.toContain('丁未（2027）')
+    await waitFor(() => expect(qs()).toEqual(['2027年财运怎么样？', '2028 年呢', '2029 年呢']))
+
+    // Nothing new named: the chat, no hint line
+    fireEvent.change(box(), { target: { value: '为什么流年是偏阻力？' } })
+    expect(note()).toBe('')
+    // Two times: the chat, and a button to run the one not read yet
+    fireEvent.change(box(), { target: { value: '2030 和 2028 比怎么样' } })
+    expect(note()).toBe('')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByText('推演 2030 年')).toBeTruthy())
+    expect(qs()).toHaveLength(4)
+
+    // Kept under the new key, the older one not written; drawn again from the 命理库 on coming back
+    expect(localStorage.getItem('chroniq-ai-chats')).toBeNull()
+    const kept = Object.values(JSON.parse(localStorage.getItem('chroniq-ai-rounds')!)) as { rounds: { asked: string }[] }[]
+    expect(kept[0].rounds.map((r) => r.asked)).toEqual(['2027年财运怎么样？', '2028 年呢'])
+    view.unmount()
+    const sent = bodies.length
+    render(<AiAnalysis id="x" prompt="盘" ask={ask} />)
+    await waitFor(() => expect(qs()).toEqual(['2027年财运怎么样？', '2028 年呢', '2029 年呢', '2030 和 2028 比怎么样']))
+    fireEvent.click(heads()[1])
+    await waitFor(() => expect(document.querySelector('.ai-steps-head')?.textContent).toContain('流年戊申'))
+    expect(bodies).toHaveLength(sent)
+  })
+
+  it('marks a round stopped while being written as 已停止', async () => {
+    useService()
+    const bodies: { messages: { role: string; content: string }[] }[] = []
+    const fast = model(bodies)
+    let hold: (() => void) | null = null
+    // the first 健康 round's requests wait till released; the rest answer at once
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string)
+        if (/2031/.test(body.messages[1].content) && !hold) await new Promise<void>((r) => (hold = r))
+        return fast(url, init)
+      }),
+    )
+    render(<AiAnalysis id="x" prompt="盘" ask={askFor()} />)
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2031年健康怎么样？' } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(hold).not.toBeNull())
+    // still writing: 停止 stops it, and the round says so (what was written stays)
+    fireEvent.click(screen.getByText('停止'))
+    hold!()
+    await waitFor(() => expect(document.querySelector('.ai-exchange-meta')?.textContent).toContain('已停止'))
   })
 
   it('makes the 干支 in an answer tappable, read against the 日主', async () => {
