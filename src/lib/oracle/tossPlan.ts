@@ -320,3 +320,46 @@ export function coinPose(plan: TossPlan, i: number, t: number): { p: Vec3; q: Qu
   const p: Vec3 = [a.to[0] - a.slide[0] * (1 - sl), REST_Y + lift + COIN_RADIUS * Math.abs(Math.sin(phi)) * 0.92, a.to[2] - a.slide[2] * (1 - sl)]
   return { p, q: mul(axisAngle(a.wob, phi), a.qEnd), flying: true }
 }
+
+// ── turned over where they lie (手里掷: the coins only show what the hand's coins showed) ─────────
+
+/** The coins turned over in place to the given faces: each that must change lifts a little and makes
+ *  half a turn about a level axis; the others stay. They do not move across the felt, so they never meet. */
+export interface FlipPlan {
+  from: [Rest, Rest, Rest]
+  to: [Rest, Rest, Rest]
+  /** The level axis each coin turns about (null: it stays as it lies) */
+  axes: [Vec3 | null, Vec3 | null, Vec3 | null]
+  /** Seconds after the start each coin begins to turn */
+  t0: [number, number, number]
+  turn: number
+  duration: number
+}
+
+export function planFlip(from: [Rest, Rest, Rest], backs: [boolean, boolean, boolean], seed: number): FlipPlan {
+  const r = seeded(seed)
+  const turn = 0.55
+  const axes = from.map((rest, i) => {
+    const up = faceUp(rest.q) > 0
+    if (up === !backs[i]) return null
+    const a = r() * Math.PI * 2
+    return [Math.cos(a), 0, Math.sin(a)] as Vec3
+  }) as FlipPlan['axes']
+  let k = 0
+  const t0 = axes.map((ax) => (ax ? 0.09 * k++ : 0)) as FlipPlan['t0']
+  const to = from.map((rest, i) => ({ p: [...rest.p] as Vec3, q: axes[i] ? mul(axisAngle(axes[i]!, Math.PI), rest.q) : rest.q })) as FlipPlan['to']
+  return { from, to, axes, t0, turn, duration: k ? 0.09 * (k - 1) + turn : 0 }
+}
+
+/** Coin `i` at `t` seconds into a flip */
+export function flipPose(plan: FlipPlan, i: number, t: number): Rest {
+  const ax = plan.axes[i]
+  const a = plan.from[i]
+  if (!ax) return a
+  const u = Math.max(0, Math.min(1, (t - plan.t0[i]) / plan.turn))
+  if (u >= 1) return plan.to[i]
+  const e = easeIO(u)
+  // high enough at the half turn for the rim to clear the felt
+  const lift = (COIN_RADIUS + 0.12) * Math.sin(Math.PI * u)
+  return { p: [a.p[0], a.p[1] + lift, a.p[2]], q: mul(axisAngle(ax, Math.PI * e), a.q) }
+}

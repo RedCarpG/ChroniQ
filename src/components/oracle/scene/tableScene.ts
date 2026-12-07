@@ -39,7 +39,7 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
-import { coinPose, planSettle, planToss, restsAfter, startRest, MAT_Y, type Rest, type TossPlan } from '../../../lib/oracle/tossPlan'
+import { coinPose, flipPose, planFlip, planSettle, planToss, restsAfter, startRest, MAT_Y, type FlipPlan, type Rest, type TossPlan } from '../../../lib/oracle/tossPlan'
 import { coinGeometry, coinMaterials } from './coin'
 import { COIN_FONT, COIN_WORDS, feltCanvas, grain, smokeCanvas, softCanvas, texture, woodCanvas } from './textures'
 
@@ -65,11 +65,15 @@ export interface TableScene {
   toss(backs: Backs, seed: number): Promise<void>
   /** Lay the coins straight down on the given faces, no toss */
   settle(backs: Backs, seed: number): void
+  /** Turn the coins over where they lie to the given faces, no toss (手里掷); resolves when they are flat */
+  flip(backs: Backs, seed: number): Promise<void>
   /** Step the table aside for the result panel, or bring it back */
   showResult(on: boolean): void
   setLayout(layout: SceneLayout): void
   /** The coins back where they lay when the page opened, the table in the middle */
   reset(): void
+  /** Stop drawing while the page is covered (the 解读 drawer over it); resume() draws again. Apart from
+   *  the tab being hidden, which the scene watches itself */
   pause(): void
   resume(): void
   dispose(): void
@@ -96,7 +100,10 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   /** Something changed that needs drawing (with reduced motion, only then is a frame drawn) */
   let dirty = true
   let disposed = false
-  let paused = false
+  /** held by the page (covered), or the tab hidden: either stops the drawing */
+  let held = false
+  let hidden = typeof document !== 'undefined' && document.hidden
+  const stopped = () => held || hidden
   let raf = 0
 
   const scene = new Scene()
@@ -264,6 +271,8 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
 
   // a toss in play
   let playing: { plan: TossPlan; start: number; done: () => void; resolved: boolean } | null = null
+  // a flip in play (手里掷)
+  let flipping: { plan: FlipPlan; start: number; done: () => void } | null = null
   const now = () => performance.now() / 1000
 
   // the camera: breathing slowly, turned a little by a drag, stepped aside for the result
@@ -338,7 +347,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   const STILL = 3.2
   const frame = () => {
     raf = 0
-    if (disposed || paused) return
+    if (disposed || stopped()) return
     raf = requestAnimationFrame(frame)
     const t = now()
     const dt = Math.min(0.05, t - last)
@@ -356,6 +365,20 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
         playing.done()
       }
       if (s >= playing.plan.duration) playing = null
+      moving = true
+    }
+    if (flipping) {
+      const s = t - flipping.start
+      coins.forEach((c, i) => {
+        const pose = flipPose(flipping!.plan, i, s)
+        c.position.set(...pose.p)
+        c.quaternion.set(...pose.q)
+      })
+      if (s >= flipping.plan.duration) {
+        const f = flipping
+        flipping = null
+        f.done()
+      }
       moving = true
     }
     const tf = reduce ? STILL : t
@@ -394,7 +417,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     }
   }
   const start = () => {
-    if (!raf && !disposed && !paused) {
+    if (!raf && !disposed && !stopped()) {
       last = now()
       raf = requestAnimationFrame(frame)
     }
@@ -406,7 +429,14 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     options.onLost?.()
   }
   canvas.addEventListener('webglcontextlost', onLost)
-  const onVisible = () => (document.hidden ? api.pause() : api.resume())
+  const onVisible = () => {
+    hidden = document.hidden
+    halt()
+    if (!hidden) {
+      dirty = true
+      start()
+    }
+  }
   document.addEventListener('visibilitychange', onVisible)
 
   function disposeMaterials(ms: Material[]) {
@@ -418,20 +448,33 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     }
   }
 
-  /** Finish a toss still in play at once (a new one, a reset) */
+  /** Finish a toss or a flip still in play at once (a new one, a reset, the page covered) */
   const cut = () => {
+    if (flipping) {
+      const f = flipping
+      flipping = null
+      place(f.plan.to)
+      f.done()
+    }
     if (!playing) return
     const p = playing
     playing = null
     place(restsAfter(p.plan))
     if (!p.resolved) p.done()
   }
+  const halt = () => {
+    if (!stopped()) return
+    // nothing is left half done while nothing is drawn: a toss waited on would never end
+    cut()
+    if (raf) cancelAnimationFrame(raf)
+    raf = 0
+  }
 
   const api: TableScene = {
     ready,
     toss(backs, seed) {
       cut()
-      if (reduce) {
+      if (reduce || stopped()) {
         api.settle(backs, seed)
         return new Promise((r) => setTimeout(r, 300))
       }
@@ -447,6 +490,20 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       rests = planSettle(backs, seed)
       place(rests)
       dirty = true
+    },
+    flip(backs, seed) {
+      cut()
+      const plan = planFlip(rests, backs, seed)
+      rests = plan.to
+      if (reduce || stopped() || plan.duration === 0) {
+        place(rests)
+        dirty = true
+        return Promise.resolve()
+      }
+      return new Promise<void>((done) => {
+        flipping = { plan, start: now(), done }
+        start()
+      })
     },
     showResult(on) {
       tshift = on ? 1 : 0
@@ -464,12 +521,11 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       dirty = true
     },
     pause() {
-      paused = true
-      if (raf) cancelAnimationFrame(raf)
-      raf = 0
+      held = true
+      halt()
     },
     resume() {
-      paused = false
+      held = false
       dirty = true
       start()
     },
