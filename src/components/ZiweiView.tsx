@@ -33,6 +33,8 @@ import { SchoolSettingsPanel } from './Schools'
 import { SectionNav } from './SectionNav'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
+import { useChartFollow } from './useChartFollow'
+import { ziweiPicksAt, type GoToLevel } from '../lib/chartTime'
 import { lunarYearOf, ziweiPrompt } from '../ai/prompts'
 import { chartName, ziweiStepped } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
@@ -129,7 +131,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   const active = palacePick.active
   const [pickedMode, setModeState] = useState<BoardMode>(loadMode)
   // 简洁 / 详细, as on the other charts; 天书's 简洁 is a scene (ZiweiScene), its 详细 the square board
-  const [fullChart, toggleFullChart] = useChartFull()
+  const [fullChart, toggleFullChart, tempFull] = useChartFull()
   const scene = tianshu && !fullChart
   // The scene shows the 三方四正; 四化飞星 is for 详细, the one chosen kept for coming back
   const mode: BoardMode = scene ? 'sanfang' : pickedMode
@@ -186,8 +188,11 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   // level above and shuts the finer rows; picking a level that was not shown
   // opens the next finer row to pick from.
   // The board crossfades its new or departing 运限 (styles.css: [data-vt='ziwei']).
-  const choose = (kind: LayerKind, again: boolean, pick: () => void) =>
+  const choose = (kind: LayerKind, again: boolean, pick: () => void) => {
+    // a 运限 picked by hand: the reader has taken over from the 解读
+    takeOver()
     smoothUpdate('ziwei', () => chooseNow(kind, again, pick))
+  }
   const chooseNow = (kind: LayerKind, again: boolean, pick: () => void) => {
     const i = LAYER_ORDER.indexOf(kind)
     if (again && shows(kind)) {
@@ -240,6 +245,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
       setDepth('hourly')
     })
   const update = (next: BaziInput) => {
+    takeOver()
     setDepth('natal')
     setOpen(INITIAL_OPEN)
     setPickedDecade(null)
@@ -250,6 +256,39 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
     onChange(next)
   }
   const shows = (kind: LayerKind) => layers.some((l) => l.kind === kind)
+  // Following the 解读 (docs/rfc/RFC-ai-date-sync.md §3.3): a time it names shown as its 大限 down to its
+  // level, the board's 运限 to that level (§2.1); the 时辰 is left as it is (the steps read no 流时)
+  const follow = useChartFollow<Picks>({
+    chart,
+    section: 'ziwei-fortune',
+    block: 'start',
+    full: fullChart,
+    tempFull,
+    picks: () => ({ depth, pickedDecade, pickedYear, pickedMonth, pickedDay, open }),
+    // set at once, not crossfaded: the page scrolls to the 运限 as they change
+    show: (g) => {
+      const p = ziweiPicksAt(chart, g.at, g.level)
+      const deep = LAYER_ORDER.indexOf(p.depth)
+      setPickedDecade(p.decade)
+      setPickedYear(p.year)
+      setPickedMonth(p.month)
+      setPickedDay(p.day)
+      setDepth(p.depth)
+      // the rows down to the level gone to opened, to see it picked
+      setOpen((o) => ({ ...o, ...Object.fromEntries(LAYER_ORDER.slice(0, deep + 1).map((k) => [ROW_OF[k], true])) }))
+    },
+    restore: (b) => {
+      setDepth(b.depth)
+      setPickedDecade(b.pickedDecade)
+      setPickedYear(b.pickedYear)
+      setPickedMonth(b.pickedMonth)
+      setPickedDay(b.pickedDay)
+      setOpen(b.open)
+    },
+  })
+  const { takeOver } = follow
+  /** Whether a level's pick was brought by the 解读 */
+  const followed = (kind: LayerKind) => kind !== 'hourly' && follow.followed(GO_LEVEL[kind])
   // 格局: the patterns the chart forms; hovering or picking one lights up its palaces on the board
   // (in place of a palace's 三方四正)
   const patterns = useMemo(() => findPatterns(chart), [chart])
@@ -275,7 +314,8 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   const soulSf = sanFangSiZheng(soulBranch)
   const castLayer = (branch: string) =>
     branch === soulBranch ? 'cast-l1' : branch === soulSf.opposite || soulSf.trines.includes(branch) ? 'cast-l2' : 'cast-l3'
-  const cast = useCasting(`${chart.chineseDate} ${chart.gender} ${soulBranch}`, 4, scene)
+  // back to 简洁 from 详细 for a while (following the 解读): the scene shown at once, not cast again
+  const cast = useCasting(`${chart.chineseDate} ${chart.gender} ${soulBranch}`, 4, scene && !follow.quietScene)
   const birthMutagens = Object.values(chart.palaces)
     .flatMap((p) => [...p.major, ...p.minor])
     .filter((s) => s.mutagen)
@@ -315,9 +355,17 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
               <TitleMark />
               {term('运限')}
             </h3>
+            {follow.tag}
             <div className="seg small" role="group" aria-label={t('叠加到')}>
               {DEPTHS.map((d) => (
-                <button key={d.value} className={depth === d.value ? 'on' : undefined} onClick={() => smoothUpdate('ziwei', () => setDepth(d.value))}>
+                <button
+                  key={d.value}
+                  className={depth === d.value ? 'on' : undefined}
+                  onClick={() => {
+                    takeOver()
+                    smoothUpdate('ziwei', () => setDepth(d.value))
+                  }}
+                >
                   {term(d.label)}
                 </button>
               ))}
@@ -337,6 +385,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
                     'fortune',
                     i === currentDecade && 'current',
                     shows('decadal') && i === decadeIndex && 'selected',
+                    shows('decadal') && i === decadeIndex && followed('decadal') && 'followed',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -365,7 +414,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
               {decade.years.map((y) => (
                 <button
                   key={y}
-                  className={['fortune', y === today.year && 'current', shows('yearly') && y === year && 'selected']
+                  className={['fortune', y === today.year && 'current', shows('yearly') && y === year && 'selected', shows('yearly') && y === year && followed('yearly') && 'followed']
                     .filter(Boolean)
                     .join(' ')}
                   onClick={() => pickYear(y)}
@@ -393,6 +442,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
                       'fortune',
                       year === today.year && m === today.month && 'current',
                       shows('monthly') && m === month && 'selected',
+                      shows('monthly') && m === month && followed('monthly') && 'followed',
                     ]
                       .filter(Boolean)
                       .join(' ')}
@@ -421,6 +471,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
                       'fortune',
                       isThisMonth && d === today.day && 'current',
                       shows('daily') && d === day && 'selected',
+                      shows('daily') && d === day && followed('daily') && 'followed',
                     ]
                       .filter(Boolean)
                       .join(' ')}
@@ -469,7 +520,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
         </section>
     ),
     // The handlers read only these (and state setters)
-    [chart, decadeIndex, year, month, day, hour, depth, open, today, currentDecade, isThisMonth, isToday, language, script, schools],
+    [chart, decadeIndex, year, month, day, hour, depth, open, today, currentDecade, isThisMonth, isToday, language, script, schools, follow.shown],
   )
   // 流派设置: in the birth form, or in 天书 by the chart's switches (SchoolsMenu)
   const schoolsPanel = <SchoolSettingsPanel registry={ZIWEI_SCHOOLS} settings={schools} onChange={onSchoolsChange} />
@@ -515,7 +566,14 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
           </div>
           )}
           {/* 简洁 / 详细 last, at the right, as on the other pages */}
-          <ChartViewSwitch full={fullChart} onToggle={() => (tianshu ? smoothUpdate('chart-view', toggleFullChart) : toggleFullChart())} />
+          <ChartViewSwitch
+            full={fullChart}
+            onToggle={() => {
+              follow.switched()
+              if (tianshu) smoothUpdate('chart-view', toggleFullChart)
+              else toggleFullChart()
+            }}
+          />
         </div>
         {scene ? (
           <ZiweiScene
@@ -677,13 +735,26 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
       {!scene && fortunes}
 
       {/* At the right edge, opened over the page when wanted */}
-      <RightDrawer label={t('解读')}>
+      <RightDrawer label={t('解读')} {...follow.drawer}>
         <ZiweiReadingCard chart={chart} />
-        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart }} />
+        <AiAnalysis id="ziwei-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo: follow.goTo, shown: follow.shown }} />
       </RightDrawer>
+      {follow.bar}
     </div>
   )
 }
+
+/** The 运限 as picked, kept to go back to after following the 解读 */
+interface Picks {
+  depth: Depth
+  pickedDecade: number | null
+  pickedYear: number | null
+  pickedMonth: number | null
+  pickedDay: number | null
+  open: typeof INITIAL_OPEN
+}
+/** A 运限 layer as a level the 解读 goes to */
+const GO_LEVEL: Record<Exclude<LayerKind, 'hourly'>, GoToLevel> = { decadal: 'decade', yearly: 'year', monthly: 'month', daily: 'day' }
 
 const KIND_LABEL: Record<ZiweiPattern['kind'], string> = { good: '吉格', bad: '凶格', neutral: '结构' }
 

@@ -245,4 +245,5 @@ export const AI: Record<string, string> = {
   回到盘上看这一层: 'See this layer on the chart',
   回到盘上看这个月: 'See this month on the chart',
   左边正在看: 'On the chart now',
+  '在日历里看这天 →': 'See this day in the calendar →',
 }

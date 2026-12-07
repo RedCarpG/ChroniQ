@@ -95,7 +95,7 @@ const iso = (d: Ymd) => `${d.year}-${String(d.month).padStart(2, '0')}-${String(
 
 /** The days of a 择日 as a calendar: the better days and those to avoid marked, days over greyed;
  *  tap a day for the program's reasons */
-export function PickCalendar({ pick }: { pick: PickResult }) {
+export function PickCalendar({ pick, openDay }: { pick: PickResult; /** 「在日历里看这天 →」: the day in the calendar */ openDay?: (day: Ymd) => void }) {
   const t = useT()
   const [open, setOpen] = useState<string | null>(null)
   const best = new Set(pick.best.map((d) => iso(d.date)))
@@ -164,12 +164,12 @@ export function PickCalendar({ pick }: { pick: PickResult }) {
           )
         })}
       </div>
-      {day && <DayDetail day={day} mark={mark(iso(day.date))} />}
+      {day && <DayDetail day={day} mark={mark(iso(day.date))} openDay={openDay} />}
     </section>
   )
 }
 
-function DayDetail({ day, mark }: { day: DayPick; mark: string }) {
+function DayDetail({ day, mark, openDay }: { day: DayPick; mark: string; openDay?: (day: Ymd) => void }) {
   const t = useT()
   return (
     <div className="ai-strip-detail">
@@ -188,6 +188,14 @@ function DayDetail({ day, mark }: { day: DayPick; mark: string }) {
         </ul>
       )}
       {day.excluded && <p className="muted">{day.excluded}</p>}
+      {/* another page, so only when pressed (docs/rfc/RFC-ai-date-sync.md §2.1) */}
+      {openDay && (
+        <div className="ai-strip-actions">
+          <button type="button" className="ghost ai-chart-link" onClick={() => openDay(day.date)}>
+            {t('在日历里看这天 →')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

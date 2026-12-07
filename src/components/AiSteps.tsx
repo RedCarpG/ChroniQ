@@ -14,7 +14,7 @@ import type { VerifyResult } from '../lib/reading/verify'
 import type { Verdict } from '../lib/steps'
 import { stepsText, type Steps } from '../lib/stepsText'
 import { useSettings, useT, useTerm } from '../settingsContext'
-import { goToOfLayer, goToOfWhen, sameGoTo, type ChartGoTo } from '../lib/chartTime'
+import { goToOfLayer, goToOfSteps, sameGoTo, type ChartGoTo } from '../lib/chartTime'
 import { AiText } from './AiText'
 import { drawerCovers, useDrawer } from './RightDrawer'
 import { monthDayText } from './BirthForm'
@@ -296,7 +296,8 @@ export function useGoToText() {
     const gz = term(g.ganzhi ?? '')
     switch (g.level) {
       case 'decade':
-        return `${gz}${term('运')}`
+        // a 紫微 大限 by its palace's 干支: 「大限甲申」; a 八字 大运: 「甲申运」
+        return g.system === 'ziwei' ? `${term('大限')}${gz}` : `${gz}${term('运')}`
       case 'year':
         return t('{year}{ganzhi}年', { year: g.at.year, ganzhi: gz })
       case 'month':
@@ -434,7 +435,7 @@ export function SteppedView({
           onPick={pick}
           panel={panelId}
           marks={state.layers.map(railMark)}
-          shownAt={follow ? s.layers.findIndex((l) => sameGoTo(goToOfLayer(l), follow.shown)) : -1}
+          shownAt={follow ? s.layers.findIndex((l) => sameGoTo(goToOfLayer(l, s.system), follow.shown)) : -1}
         />
       </div>
       <div ref={layerBox} id={panelId} className="ai-layer-box">
@@ -473,9 +474,9 @@ export function SteppedView({
           </div>
           {!folded && (
             <div className="ai-conclusion-body">
-              {follow && goToOfWhen(s.when) && (
+              {follow && goToOfSteps(s) && (
                 <div className="ai-conclusion-go">
-                  <ChartLink target={goToOfWhen(s.when)} follow={follow} />
+                  <ChartLink target={goToOfSteps(s)} follow={follow} />
                 </div>
               )}
               {c.status === 'done' && c.check && !c.check.passed && <CheckProblems check={c.check} rerun={t('可以点「全部重推」')} />}
@@ -549,7 +550,7 @@ function LayerCard({
         )}
         {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
         <span className="ai-layer-tools">
-          <ChartLink target={goToOfLayer(l)} follow={follow} what="layer" />
+          <ChartLink target={goToOfLayer(l, s.system)} follow={follow} what="layer" />
           {(v.status === 'done' || v.status === 'error') && !busy && (
             <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
               ↻
