@@ -220,7 +220,9 @@ html { -webkit-tap-highlight-color: transparent; }
 /* View transitions (smoothUpdate). <html data-vt> names the kind of change.
    Page switches: the old page slides out and fades while the new one slides in
    from the side of the new tab (data-page-dir says which way). */
-main { view-transition-name: page; }
+/* The page column, a container: 天书's scenes (一幕) lay out their corners by its width (@container main in
+   tianshu.css), not the window's, as the 解读 drawer can take the right of a wide window (RightDrawer) */
+main { view-transition-name: page; container: main / inline-size; }
 /* The 命盘 / 显示 drawer is lifted out with its own name, so while a transition runs (ticking an
    option in 显示 crossfades the calendar) it stays on top as it is, not under the page's layers. */
 .drawer { view-transition-name: drawer; }
