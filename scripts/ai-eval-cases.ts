@@ -170,6 +170,15 @@ export const WEB_CASES: WebCase[] = [
     build: ziwei(BIRTHS.B),
   }),
   make({
+    id: 'web-ziwei-next-month',
+    page: '紫微',
+    about: '紫微问一个月：下个月（2027 年 1 月，农历冬月、腊月之交）的事业',
+    runs: 1,
+    question: '下个月事业怎么样？',
+    aspect: '事业',
+    build: ziwei(BIRTHS.B),
+  }),
+  make({
     id: 'web-day-contract',
     page: '今日',
     about: '在今日页问另一天：下周三签合同，按问题换到 12 月 9 日',

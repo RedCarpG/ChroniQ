@@ -678,6 +678,8 @@
   .qz-seven { gap: 10px; }
   .qz-seven b { font-size: 30px; }
   .st-elements { width: 200px; }
+  /* the big three closer, so ORIENS ends short of the signs round the (smaller) wheel beside it */
+  .st-three { gap: 16px; }
   .st-elements .sa-el b { font-size: 24px; }
   .st-elements .sa-el i { letter-spacing: 0.14em; }
 }

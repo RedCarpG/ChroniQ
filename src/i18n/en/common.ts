@@ -125,6 +125,10 @@ export const COMMON: Record<string, string> = {
   有新版本: 'A new version is ready',
   清除对话: 'Clear conversation',
   '这段对话存在这个浏览器里，换页面回来还在；清除后就没有了': 'This conversation is kept in this browser, so it is still here when you come back; clearing it removes it',
+  '只清掉这段问答；命理库里推过的各层还在，再问同样的时间会直接沿用，不再花 token':
+    'Clears only this conversation. The layers already read stay in the reading library, so asking about the same time again reuses them without spending tokens',
+  '对话已清除。推过的各层还在': 'Conversation cleared. The layers already read are still in the ',
+  '里，可以在那里查看和删除。': ', where you can look at them or delete them.',
   '想问什么？比如「今天适合谈合作吗？」留空就生成完整解读': 'What would you like to ask? For example “Is today good for a partnership talk?” Leave it empty for the whole reading',
   想问的问题: 'Your question',
   提问: 'Ask',

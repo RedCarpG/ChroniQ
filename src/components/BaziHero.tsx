@@ -35,7 +35,7 @@ function today() {
   return { branch: month.name, into: span > 0 ? day.subtract(month.from.day) / span : 0, term: day.getTermDay().getSolarTerm().getName() }
 }
 
-export function BaziHero({ chart, moment, place }: { chart: BaziChart; moment?: ReactNode; place: string }) {
+export function BaziHero({ chart, moment, place, cast: castOn = true }: { chart: BaziChart; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
   const t = useT()
   const term = useTerm()
   const { language } = useSettings()
@@ -49,7 +49,7 @@ export function BaziHero({ chart, moment, place }: { chart: BaziChart; moment?: 
   const tendency = { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[reading.tendency]
   const list = (items: string[]) => items.join(t('、'))
   const now = useMemo(today, [])
-  const cast = useCasting(chart.pillars.map((p) => p.stem.char + p.branch.char).join('') + chart.gender, 4)
+  const cast = useCasting(chart.pillars.map((p) => p.stem.char + p.branch.char).join('') + chart.gender, 4, castOn)
   const linked = chart.relations.length
   const captions = [
     t('第一重 · 日主 {stem}{element}', { stem: dm.char, element: t(dm.element) }),

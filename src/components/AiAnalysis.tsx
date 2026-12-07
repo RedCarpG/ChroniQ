@@ -6,26 +6,28 @@
 // above the question or read off it; the page then hands over the data of that time.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { promptForPasting, QUESTION_LEAD, systemPrompt, type AskFocus } from '../ai/prompts'
-import { NATAL, readQuestion, sameWhen, type AiFocus, type AiWhen } from '../ai/focus'
+import { NATAL, readFollow, readQuestion, sameWhen, whenText, type AiFocus, type AiWhen, type FollowRead } from '../ai/focus'
 import { ASPECTS, type Aspect } from '../lib/aspects'
 import { aiLabel, aiReady, CLAUDE_MODELS, loadAi, saveAi, type AiSettings } from '../ai/settings'
 import { AiError, streamAnswer, type AiTurn } from '../ai/stream'
-import { forgetChat, loadChat, saveChat } from '../ai/history'
+import { forgetRounds, loadRounds, MAX_ROUNDS, saveRounds, type AiRound } from '../ai/history'
 import { useSettings, useT } from '../settingsContext'
 import { AiText } from './AiText'
 import { TitleMark } from './Logo'
 import { isStaleBuild } from '../pwa'
-import { modelOf, type SteppedAsk } from '../ai/steps'
-import { firstLine, LayerRail, SteppedView, Tone, useSteppedReading } from './AiSteps'
+import { modelOf, needsConclusion, type SteppedAsk } from '../ai/steps'
+import { firstLine, LayerRail, plannedLayers, SteppedView, Tone, useSteppedReading } from './AiSteps'
 import { LibraryPanel } from './AiLibrary'
 import type { PickAsk } from '../ai/pick'
 import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } from '../lib/pickDays'
 import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
+import { datesOfRound, type DateList } from '../ai/dates'
 import { PickCalendar, readInstead } from './AiStrips'
 import { useFoldLead } from './RightDrawer'
 import { ScrollRow } from './ScrollRow'
+import { goToOfSteps, type ChartGoTo } from '../lib/chartTime'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -46,6 +48,14 @@ export interface AiAsk {
   pick?: (focus: AskFocus) => PickAsk | null
   /** A line under the 择日 choice (今日 with 紫微 chosen: the days are picked by 八字 and 黄历) */
   pickNote?: string
+  /** The chart page shows a time the reading names (docs/rfc/RFC-ai-date-sync.md); left out, the
+   *  reading offers no 「左边看」. `auto`: the time of a reading just asked, as it starts (§3.1); the page
+   *  shows it only on a wide screen, in 详细, with no 运 picked by hand since the chart was opened */
+  goTo?: (g: ChartGoTo, how?: 'auto') => void
+  /** The time the chart page shows now from the reading, if it follows one */
+  shown?: ChartGoTo | null
+  /** A day of a 择日 opened in the calendar (今日: 「在日历里看这天 →」, another page); left out, no button */
+  openDay?: (day: { year: number; month: number; day: number }) => void
 }
 
 interface Props {
@@ -61,6 +71,23 @@ interface Props {
 const pad = (n: number) => String(n).padStart(2, '0')
 const dateOf = (d: { year: number; month: number; day: number }) => new Date(d.year, d.month - 1, d.day, 12)
 
+/** A round of the conversation as shown: kept (AiRound), plus what lasts only this visit */
+interface Round extends AiRound {
+  id: number
+  /** A 择日 answer as checked (and re-asked once if it failed) */
+  check?: { check: VerifyResult; retried: boolean }
+  /** Times a comparison named, to run on their own (RFC-ai-followup §1.2) */
+  offer?: AiWhen[]
+  /** Stopped by a round begun after it, or by 停止 */
+  stopped?: boolean
+}
+interface Conversation {
+  rounds: Round[]
+  /** Earlier rounds let go past MAX_ROUNDS */
+  dropped: number
+}
+const EMPTY: Conversation = { rounds: [], dropped: 0 }
+
 export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const t = useT()
   const { language } = useSettings()
@@ -68,19 +95,22 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const foldLead = useFoldLead()
   const [settings, setSettings] = useState<AiSettings>(loadAi)
   const [editing, setEditing] = useState(false)
-  const [turns, setTurns] = useState<AiTurn[]>([])
+  // The conversation: a few rounds, each a 方面 and time read (RFC-ai-followup §6)
+  const [conv, setConv] = useState<Conversation>(EMPTY)
+  const convRef = useRef(conv)
+  const nextId = useRef(1)
   const [live, setLive] = useState<string | null>(null)
+  // The round being answered in the chat while `live`
+  const [liveId, setLiveId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cut, setCut] = useState(false)
   const [question, setQuestion] = useState('')
   // A question asked with the first message, instead of the whole reading; left empty, the whole reading
   const [firstQuestion, setFirstQuestion] = useState('')
-  const [askedFirst, setAskedFirst] = useState('')
   // The 方面 and the time asked about (pages with `ask`): the whole reading until chosen
   const pageDay: AiWhen | null = asking?.times === 'day' ? { kind: 'day', ...asking.today } : null
   const [aspect, setAspect] = useState<Aspect>('整体')
   const [when, setWhen] = useState<AiWhen>(pageDay ?? NATAL)
-  const [focusShown, setFocusShown] = useState<AiFocus | null>(null)
   // What was last read off the question, so a choice made by hand stays until the question says otherwise
   const lastRead = useRef<{ aspect?: Aspect; when?: AiWhen }>({})
   const [readNote, setReadNote] = useState('')
@@ -93,44 +123,16 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   // Exchanges opened or folded by hand, while there are `n` of them (a new one starts afresh)
   const [opened, setOpened] = useState<{ n: number; set: Record<number, boolean> }>({ n: 0, set: {} })
   const [libraryOpen, setLibraryOpen] = useState(false)
-  // A 择日 answer as checked (and re-asked once if it failed)
-  const [pickCheck, setPickCheck] = useState<{ check: VerifyResult; retried: boolean } | null>(null)
+  const libraryRef = useRef<HTMLDetailsElement>(null)
+  // Just cleared: a line where the conversation was, saying the 命理库 still has the layers (RFC-ai-followup §3.1)
+  const [cleared, setCleared] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const system = systemPrompt(lang)
   /** The focus as asked: on a 'day' page always a day */
   const focusOf = (q: string, a = aspect, w = when): AskFocus => ({ aspect: a, when: pageDay && w.kind !== 'day' && w.kind !== 'range' ? pageDay : w, question: q.trim() })
   const tooLong = when.kind === 'range' && rangeDays(when) > MAX_RANGE_DAYS
-
-  // Another chart, day or language: its own conversation, as it was left if it was had before
-  useEffect(() => {
-    abort.current?.abort()
-    stepped.stop()
-    stepped.setState(null)
-    const kept = prompt ? loadChat(lang, prompt) : null
-    setTurns(kept?.turns ?? [])
-    // A reading had before: the 白话解读 above it is folded, as it is once a reading starts
-    if (kept) foldLead()
-    setAskedFirst(kept?.asked ?? '')
-    setFocusShown(kept?.focus ?? null)
-    if (kept?.focus) {
-      setAspect(kept.focus.aspect)
-      setWhen(kept.focus.when)
-    } else {
-      setAspect('整体')
-      setWhen(pageDay ?? NATAL)
-    }
-    lastRead.current = {}
-    setReadNote('')
-    setLive(null)
-    setError(null)
-    setCut(false)
-    setPickCheck(null)
-    setOpened({ n: 0, set: {} })
-  }, [prompt, lang])
-  /** Keeps the conversation in this browser, under the chart or day it is about */
-  const keep = (next: AiTurn[], asked: string, focus = focusShown) =>
-    prompt && saveChat(lang, prompt, { turns: next, asked, ...(focus ? { focus } : {}) })
-  useEffect(() => () => abort.current?.abort(), [])
+  /** A round's 方面 and time: the whole reading's when it has none */
+  const focusOfRound = (r: Round): AiFocus => r.focus ?? { aspect: '整体', when: pageDay ?? NATAL }
 
   const errorText = (err: unknown) => {
     if (err instanceof AiError) {
@@ -148,38 +150,106 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     if (isStaleBuild(err)) return t('网站已经更新，这个页面还是旧版本。请刷新页面后再试。')
     return err instanceof Error ? err.message : String(err)
   }
-
   const stepped = useSteppedReading(settings, lang, errorText, t('有一层没写成，结论要等它：点那一层的 ↻ 再试，或「全部重推」。'))
-  /** Writes a 分步推演 (all of it, or one layer again), then starts the follow-up from its 结论 and summaries */
-  const runSteps = async (sa: SteppedAsk, asked: string, focus: AiFocus | null, force?: 'all' | number) => {
+
+  /** The conversation changed; `save`: kept in this browser too, under the chart or day it is about */
+  const update = (next: Conversation, save = false) => {
+    convRef.current = next
+    setConv(next)
+    if (save && prompt) saveRounds(lang, prompt, { rounds: next.rounds.map(keptOf), dropped: next.dropped })
+  }
+  /** One round changed (found by id: it may have moved up as earlier ones were let go) */
+  const patch = (rid: number, change: (r: Round) => Round | null, save = false) => {
+    const c = convRef.current
+    if (!c.rounds.some((r) => r.id === rid)) return
+    update({ ...c, rounds: c.rounds.flatMap((r) => (r.id === rid ? (change(r) ?? []) : [r])) }, save)
+  }
+
+  // Another chart, day or language: its own conversation, as it was left if it was had before
+  useEffect(() => {
+    abort.current?.abort()
+    stepped.stop()
+    stepped.clear()
+    const kept = prompt ? loadRounds(lang, prompt) : null
+    const rounds: Round[] = (kept?.rounds ?? []).map((r) => ({ ...r, id: nextId.current++ }))
+    update({ rounds, dropped: kept?.dropped ?? 0 })
+    setCleared(false)
+    // A reading had before: the 白话解读 above it is folded, as it is once a reading starts
+    if (kept) foldLead()
+    const lastFocus = rounds.at(-1)?.focus
+    if (lastFocus) {
+      setAspect(lastFocus.aspect)
+      setWhen(lastFocus.when)
+    } else {
+      setAspect('整体')
+      setWhen(pageDay ?? NATAL)
+    }
+    // Each round's layers drawn again from the 命理库, no request sent (§6.1); else its text is shown
+    if (asking?.steps)
+      for (const r of rounds) {
+        const f = focusOfRound(r)
+        if (f.when.kind === 'range') continue
+        const sa = asking.steps(focusOf(r.asked, f.aspect, f.when))
+        if (sa) void stepped.restore(r.id, sa)
+      }
+    lastRead.current = {}
+    setReadNote('')
+    setLive(null)
+    setLiveId(null)
+    setError(null)
+    setCut(false)
+    setOpened({ n: 0, set: {} })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prompt, lang])
+  useEffect(() => () => abort.current?.abort(), [])
+
+  /** Writes a round's 分步推演 (all of it, or one layer again), then starts its follow-up from its 结论 and summaries */
+  const runSteps = async (rid: number, sa: SteppedAsk, force?: 'all' | number) => {
     abort.current?.abort()
     setError(null)
     setCut(false)
+    patch(rid, (r) => ({ ...r, stopped: false }))
     const started = Date.now()
-    const done = await stepped.run(sa, force, stepped.state)
-    if (!done) return
-    const next: AiTurn[] = [
-      { role: 'user', content: done.first, at: started },
-      { role: 'assistant', content: done.text, at: Date.now() },
-    ]
-    setTurns(next)
-    keep(next, asked, focus)
+    const done = await stepped.run(rid, sa, force)
+    if (done === 'stopped') patch(rid, (r) => ({ ...r, stopped: true }))
+    if (!done || done === 'stopped') return
+    const s = sa.steps
+    const gist = needsConclusion(s, sa.about) ? `${s.verdict}。${firstLine(done.text)}` : undefined
+    patch(
+      rid,
+      (r) => ({
+        ...r,
+        turns: [
+          { role: 'user', content: done.first, at: started },
+          { role: 'assistant', content: done.text, at: Date.now() },
+          // a layer written again: the questions after it stay
+          ...r.turns.slice(2),
+        ],
+        ...(gist ? { gist } : {}),
+      }),
+      true,
+    )
   }
 
-  /** Asks; `check` (a 择日): the answer is checked, and asked once more with what was wrong if it failed */
-  const ask = async (next: AiTurn[], asked = askedFirst, focus = focusShown, check?: (answer: string) => VerifyResult) => {
+  /**
+   * Asks in round `rid`; `send`: the messages sent, when not `next` itself (a follow-up told of the
+   * rounds before, §1.3); `check` (a 择日): the answer is checked, and asked once more with what was
+   * wrong if it failed
+   */
+  const ask = async (rid: number, next: AiTurn[], { send = next, check }: { send?: AiTurn[]; check?: (answer: string) => VerifyResult } = {}) => {
     abort.current?.abort()
     const controller = new AbortController()
     abort.current = controller
-    setTurns(next)
+    patch(rid, (r) => ({ ...r, turns: next, stopped: false, ...(check ? { check: undefined } : {}) }))
     setLive('')
+    setLiveId(rid)
     setError(null)
     setCut(false)
-    if (check || next.length === 1) setPickCheck(null)
     let text = ''
     try {
-      let result = await streamAnswer(settings, system, next, (d) => setLive((text += d)), controller.signal)
+      let result = await streamAnswer(settings, system, send, (d) => setLive((text += d)), controller.signal)
       if (controller.signal.aborted) return
+      let checked: Round['check']
       if (check) {
         let verdict = check(result.text || text)
         let retried = false
@@ -192,72 +262,91 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           if (controller.signal.aborted) return
           verdict = check(result.text || text)
         }
-        setPickCheck({ check: verdict, retried })
+        checked = { check: verdict, retried }
       }
-      const answered: AiTurn[] = [...next, { role: 'assistant', content: result.text || text, at: Date.now() }]
-      setTurns(answered)
+      const answer = result.text || text
+      const answered: AiTurn[] = [...next, { role: 'assistant', content: answer, at: Date.now() }]
+      // the first answer of a round without steps is its line for the rounds after
+      patch(rid, (r) => ({ ...r, turns: answered, ...(checked ? { check: checked } : {}), ...(next.length === 1 ? { gist: plainLine(answer) } : {}) }), true)
       setCut(result.cut)
-      keep(answered, asked, focus)
     } catch (err) {
       if (controller.signal.aborted) {
         // Stopped: keep what was written so far
-        if (text) {
-          const stopped: AiTurn[] = [...next, { role: 'assistant', content: text, at: Date.now() }]
-          setTurns(stopped)
-          keep(stopped, asked, focus)
-        }
+        if (text) patch(rid, (r) => ({ ...r, turns: [...next, { role: 'assistant', content: text, at: Date.now() }], stopped: true }), true)
+        else if (next.length === 1) patch(rid, () => null)
+        else patch(rid, (r) => ({ ...r, turns: next.slice(0, -1) }))
         return
       }
       setError(errorText(err))
-      // A failed question can be asked again: it goes back to the box
+      // A failed question can be asked again: it goes back to the box; a failed round is gone
       if (next.length > 1) {
-        setTurns(next.slice(0, -1))
+        patch(rid, (r) => ({ ...r, turns: next.slice(0, -1) }))
         setQuestion(next[next.length - 1].content)
-      } else setTurns([])
+      } else patch(rid, () => null)
     } finally {
       if (abort.current === controller) {
         abort.current = null
         setLive(null)
+        setLiveId(null)
       }
     }
   }
 
-  /** Asks the first question; `over`: a question with its 方面 and time given (a starter, a switch), not as typed */
-  const start = (over?: { q: string; aspect: Aspect; when: AiWhen }) => {
+  /**
+   * Begins a round for a 方面 and time (RFC-ai-followup §7): the 择日, the 分步推演 (the chart beside may
+   * follow it at once) or the single request. 'replace' starts the conversation afresh (提问, 重新解读);
+   * 'append' adds the round under the ones before (a follow-up read as another time, 换成…看). A round
+   * still being written is stopped first.
+   */
+  const beginRound = (q: string, a: Aspect, w: AiWhen, mode: 'replace' | 'append') => {
     if (!prompt) return
-    const q = over ? over.q : firstQuestion
-    const a = over ? over.aspect : aspect
-    const w = over ? over.when : when
-    const asked = q.trim()
     const message = firstMessage(q, a, w)
     if (!message) return
+    // 择日: the program's picks, one request, checked
+    const pa = w.kind === 'range' && asking?.pick ? asking.pick(focusOf(q, a, w)) : null
+    if (w.kind === 'range' && asking?.pick && (!pa || pa.result.problem)) {
+      setError(pa?.result.problem === 'past' ? t('这段日子都已经过去了，换一段再问。') : t('范围超过 {n} 天，请缩小到一个月以内再问。', { n: MAX_RANGE_DAYS }))
+      return
+    }
+    // one round is written at a time
+    abort.current?.abort()
+    stepped.stop()
     // Asking: the 白话解读 above has been read, and folds to make room
     foldLead()
-    // A new reading: the history's folds start afresh
+    // A new round: the history's folds start afresh
     setOpened({ n: 0, set: {} })
+    setCleared(false)
     // The 方面 and time shown over the answer, when not the whole reading
-    const focus = asking && (a !== '整体' || (w.kind !== 'natal' && !(pageDay && sameWhen(w, pageDay)))) ? { aspect: a, when: w } : null
-    setAskedFirst(asked)
-    setFocusShown(focus)
-    // 择日: the program's picks, one request, checked
-    if (w.kind === 'range' && asking?.pick) {
-      const pa = asking.pick(focusOf(q, a, w))
-      if (!pa || pa.result.problem) {
-        setError(pa?.result.problem === 'past' ? t('这段日子都已经过去了，换一段再问。') : t('范围超过 {n} 天，请缩小到一个月以内再问。', { n: MAX_RANGE_DAYS }))
-        return
-      }
-      stepped.setState(null)
-      void ask([{ role: 'user', content: pa.request, at: Date.now() }], asked, focus, pa.check)
+    const focus = asking && (a !== '整体' || (w.kind !== 'natal' && !(pageDay && sameWhen(w, pageDay)))) ? { aspect: a, when: w } : undefined
+    const rid = nextId.current++
+    const round: Round = { id: rid, asked: q.trim(), turns: [], at: Date.now(), ...(focus ? { focus } : {}) }
+    const c = convRef.current
+    if (mode === 'replace') {
+      stepped.clear()
+      update({ rounds: [round], dropped: 0 })
+    } else {
+      // the earliest let go past MAX_ROUNDS (§6.1)
+      const rounds = [...c.rounds, round]
+      const over = Math.max(0, rounds.length - MAX_ROUNDS)
+      update({ rounds: rounds.slice(over), dropped: c.dropped + over })
+    }
+    if (pa) {
+      void ask(rid, [{ role: 'user', content: pa.request, at: Date.now() }], { check: pa.check })
       return
     }
     const sa = asking?.steps?.(focusOf(q, a, w))
     if (sa) {
-      setTurns([])
-      void runSteps(sa, asked, focus)
+      // The time just asked about: the chart page beside may follow it at once (the page decides)
+      const g = asking?.goTo && goToOfSteps(sa.steps)
+      if (g) asking.goTo!(g, 'auto')
+      void runSteps(rid, sa)
       return
     }
-    void ask([{ role: 'user', content: message, at: Date.now() }], asked, focus)
+    void ask(rid, [{ role: 'user', content: message, at: Date.now() }])
   }
+  /** Asks the first question; `over`: a question with its 方面 and time given (a starter), not as typed */
+  const start = (over?: { q: string; aspect: Aspect; when: AiWhen }) =>
+    beginRound(over ? over.q : firstQuestion, over ? over.aspect : aspect, over ? over.when : when, 'replace')
   /** A 方面 and time put in the choices, as if picked by hand; the question box emptied unless given */
   const choose = (a: Aspect, w: AiWhen, q = '') => {
     setAspect(a)
@@ -271,18 +360,63 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     choose(a, w, q)
     if (ready) start({ q, aspect: a, when: w })
   }
-  /** Another 方面 or time for the reading shown: the steps run again for it (layers already written
-   *  for this chart are taken from the 命理库), not a question to the AI */
+  /** Another 方面 or time for the reading shown: a round of the steps for it under the ones before
+   *  (layers already written for this chart are taken from the 命理库), not a question to the AI */
   const switchTo = (a: Aspect, w: AiWhen) => {
     choose(a, w)
-    start({ q: '', aspect: a, when: w })
+    beginRound('', a, w, 'append')
   }
-  const follow = (text = question) => {
+
+  // The round the chat goes on in: the latest one answered
+  const chatRound = [...conv.rounds].reverse().find((r) => r.turns.length > 0)
+  /** What a follow-up typed asks for: another round, or a question in the chat (§1.1) */
+  const readOf = (text: string): FollowRead | null => {
+    const cur = conv.rounds.at(-1)
+    if (!asking || !cur || !text.trim()) return null
+    return readFollow(text, focusOfRound(cur), dateOf(asking.today), asking.thisYear, { times: asking.times, ranges: !!asking.pick })
+  }
+  /**
+   * A follow-up: another time or 方面 read off it begins a round for it under the ones before; else (or
+   * `chat`, 「只当追问」, or a chip of questions) it is asked in the chat of the latest round, told in a
+   * line each of the rounds before it (§1.3)
+   */
+  const follow = (text = question, chat = false) => {
     const q = text.trim()
-    if (!q || live !== null) return
+    if (!q || busy) return
+    const read = chat ? null : readOf(q)
+    if (read?.kind === 'round') {
+      setQuestion('')
+      beginRound(q, read.focus.aspect, read.focus.when, 'append')
+      return
+    }
+    const cur = chatRound
+    if (!cur) return
     setQuestion('')
-    void ask([...turns, { role: 'user', content: q, at: Date.now() }])
+    const next: AiTurn[] = [...cur.turns, { role: 'user', content: q, at: Date.now() }]
+    patch(cur.id, (r) => ({ ...r, offer: read?.kind === 'chat' ? read.offer : undefined }))
+    const before = earlierNote(conv.rounds.slice(0, conv.rounds.findIndex((r) => r.id === cur.id)))
+    void ask(cur.id, next, before ? { send: [{ ...next[0], content: `${before}\n\n${next[0].content}` }, ...next.slice(1)] } : {})
   }
+  // The follow-up as typed: what it will do, said before it is sent (§1.2)
+  const pending = useMemo(() => readOf(question), [question, conv, asking?.today, asking?.thisYear]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pendingRound = pending?.kind === 'round' ? pending.focus : null
+  const pendingSteps = useMemo(
+    () => (pendingRound && pendingRound.when.kind !== 'range' ? (asking?.steps?.(focusOf(question, pendingRound.aspect, pendingRound.when)) ?? null) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pendingRound && JSON.stringify(pendingRound), asking?.steps],
+  )
+  // the layers the 命理库 has for it (no request), to say whether it costs tokens
+  const [plan, setPlan] = useState<{ sa: SteppedAsk; reused: number[]; write: number[]; conclusion: boolean } | null>(null)
+  useEffect(() => {
+    let gone = false
+    if (!pendingSteps) return setPlan(null)
+    void plannedLayers(pendingSteps, settings, lang)
+      .then((p) => !gone && setPlan({ sa: pendingSteps, ...p }))
+      .catch(() => !gone && setPlan(null))
+    return () => {
+      gone = true
+    }
+  }, [pendingSteps, settings, lang])
   const copy = async () => {
     if (!prompt) return
     try {
@@ -321,6 +455,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           : w.kind === 'range'
             ? [t('{from} 到 {to}', { from: t('{month}月{day}日', { ...w.from }), to: t('{month}月{day}日', { ...w.to }) }), ...(w.matter ? [t(w.matter)] : [])].join(' · ')
             : t('{year} 年 {month} 月 {day} 日', { year: w.year, month: w.month, day: w.day })
+  /** A round's 方面 and time as a label: 「事业 · 2027 年」; empty for the whole reading */
+  const labelOf = (f?: AiFocus) => (f ? [f.aspect !== '整体' ? t(f.aspect) : '', f.when.kind !== 'natal' ? whenLabel(f.when) : ''].filter(Boolean).join(' · ') : '')
 
   const save = (next: AiSettings) => {
     setSettings(next)
@@ -329,11 +465,10 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
 
   const ready = aiReady(settings)
   const busy = live !== null || stepped.busy
-  const st = stepped.state
-  // The conversation as shown: the first message (the chart) is not, the answers and later questions are;
-  // under a 分步推演 its layers are shown instead of the first answer
-  const shown = turns.slice(st ? 2 : 1)
-  const answered = shown.length > 0 || !!st
+  const states = stepped.states
+  const last = conv.rounds.at(-1)
+  const st = last ? states[last.id] : undefined
+  const answered = conv.rounds.some((r) => !!states[r.id] || r.turns.length > 1 || (r.turns.length === 1 && liveId === r.id))
   const libraryChart = useMemo(() => {
     const sa = asking?.steps?.({ aspect: '整体', when: NATAL })
     return sa ? { chart: sa.chart, name: sa.name, input: sa.input } : undefined
@@ -364,23 +499,30 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     }
     return null
   }
-  // Under a finished 分步推演: why the layer that holds back most, the next time, the other 方面
+  // Under the latest round: a time a comparison named, to run on its own (§1.2); then, under a finished
+  // 分步推演, why the layer that holds back most, the next time, the other 方面
   const follows: { label: string; run: () => void }[] = []
+  const lastFocus = last ? focusOfRound(last) : null
+  if (last && lastFocus && chatRound?.id === last.id)
+    for (const w of last.offer ?? []) {
+      if (conv.rounds.some((r) => r.focus && r.focus.aspect === lastFocus.aspect && sameWhen(r.focus.when, w))) continue
+      follows.push({ label: t('推演 {what}', { what: whenLabel(w) }), run: () => beginRound('', lastFocus.aspect, w, 'append') })
+    }
   const stepsDone = !!st && (st.conclusion ?? st.layers[st.layers.length - 1])?.status === 'done'
-  if (st && stepsDone && asking?.steps && turns.length > 0) {
+  if (st && lastFocus && stepsDone && asking?.steps && last!.turns.length > 0) {
     const s = st.ask.steps
     const worst = s.layers.filter((l) => l.kind !== '本命').sort((x, y) => x.score - y.score)[0]
     if (worst) {
       const q = t('为什么{layer}是「{verdict}」？', { layer: [t(worst.kind), worst.ganzhi].filter(Boolean).join(lang === 'en' ? ' ' : ''), verdict: t(worst.verdict) })
-      follows.push({ label: q, run: () => follow(q) })
+      follows.push({ label: q, run: () => follow(q, true) })
     }
-    const nw = nextWhen(when)
+    const nw = nextWhen(lastFocus.when)
     if (s.system === 'bazi' && s.months?.length) {
       const q = t('哪个月最适合动？')
-      follows.push({ label: q, run: () => follow(q) })
-    } else if (nw) follows.push({ label: readInstead(whenLabel(nw), t), run: () => switchTo(aspect, nw) })
-    const other: Aspect = aspect === '感情' ? '事业' : '感情'
-    follows.push({ label: readInstead(t(other), t), run: () => switchTo(other, when) })
+      follows.push({ label: q, run: () => follow(q, true) })
+    } else if (nw) follows.push({ label: readInstead(whenLabel(nw), t), run: () => switchTo(lastFocus.aspect, nw) })
+    const other: Aspect = lastFocus.aspect === '感情' ? '事业' : '感情'
+    follows.push({ label: readInstead(t(other), t), run: () => switchTo(other, lastFocus.when) })
   }
   // Before the first answer: questions to start from, each with its 方面 and time
   const starters: { q: string; aspect: Aspect; when: AiWhen }[] = !asking
@@ -398,78 +540,111 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             ? [{ q: t('这周哪天适合签合同？'), aspect: '整体' as Aspect, when: { kind: 'range', from: asking.today, to: weekEnd(asking.today), matter: '签约' } as AiWhen }]
             : []),
         ]
-  // A 择日 answered: the program's picks for the range it was about, drawn over the answer
-  const pickShown = useMemo(
-    () => (asking?.pick && focusShown?.when.kind === 'range' && !st ? asking.pick({ aspect: focusShown.aspect, when: focusShown.when }) : null),
+  // Each 择日 round: the program's picks for the range it was about, drawn over its answer
+  const picks = useMemo(() => {
+    const out: Record<number, PickAsk | null> = {}
+    if (asking?.pick) for (const r of conv.rounds) if (r.focus?.when.kind === 'range') out[r.id] = asking.pick({ aspect: r.focus.aspect, when: r.focus.when })
+    return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [asking?.pick, focusShown, st],
-  )
+  }, [asking?.pick, conv.rounds.map((r) => r.id).join()])
   // The program's picks for a range, before anything is written (no key needed)
   const pickPreview = useMemo(
     () => (asking?.pick && prompt && when.kind === 'range' && !tooLong ? asking.pick({ aspect, when }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [asking?.pick, prompt, aspect, when],
   )
+  const dateFollow = useMemo(() => (asking?.goTo ? { goTo: asking.goTo, shown: asking.shown ?? null } : undefined), [asking?.goTo, asking?.shown])
 
-  // The conversation as exchanges, each a question and its answer: the latest open, the older folded
-  // to their question, 方面 and time, and a line of the answer
-  const focusLabel = focusShown
-    ? [focusShown.aspect !== '整体' ? t(focusShown.aspect) : '', focusShown.when.kind !== 'natal' ? whenLabel(focusShown.when) : ''].filter(Boolean).join(' · ')
-    : ''
+  // The conversation as exchanges, round after round, each a question and its answer: the latest open,
+  // the older folded to their question, 方面 and time, and a line of the answer (RFC-ai-followup step 3:
+  // every round drawn in full, as one was before)
   const liveNode = live ? <AiText text={live} /> : <p className="muted ai-thinking">{t('正在思考…')}</p>
-  const exchanges: Omit<ExchangeProps, 'open' | 'onToggle'>[] = []
-  if (st || turns.length > 1 || (turns.length === 1 && live !== null)) {
-    const answer = st ? undefined : turns[1]
-    const c = st?.conclusion
-    exchanges.push({
-      q: askedFirst || focusLabel || t('完整解读'),
-      meta: askedFirst ? focusLabel : '',
-      at: turns[0]?.at,
-      gist: st ? (
-        <>
-          <Tone verdict={st.ask.steps.verdict} near={st.ask.steps.near} /> {c?.text ? firstLine(c.text) : ''}
-        </>
-      ) : answer ? (
-        plainLine(answer.content)
-      ) : (
-        ''
-      ),
-      children: st ? (
-        <SteppedView
-          state={st}
-          full={!!asking?.full}
-          busy={busy}
-          model={modelOf(settings)}
-          onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
-          onNoted={stepped.updateRecord}
-          onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
-        />
-      ) : (
-        <>
-          {pickShown && <PickCalendar pick={pickShown.result} />}
-          {answer ? <AiText text={answer.content} /> : liveNode}
-          {pickCheck && <PickCheckNote check={pickCheck.check} retried={pickCheck.retried} />}
-        </>
-      ),
-    })
+  const groups: { round: Round; dates: DateList | null; items: Omit<ExchangeProps, 'open' | 'onToggle'>[] }[] = []
+  for (const r of conv.rounds) {
+    const rs = states[r.id]
+    const pick = picks[r.id] ?? null
+    const label = labelOf(r.focus)
+    const isLive = liveId === r.id && live !== null
+    const items: Omit<ExchangeProps, 'open' | 'onToggle'>[] = []
+    if (rs || r.turns.length > 1 || (r.turns.length === 1 && isLive)) {
+      const answer = rs ? undefined : r.turns[1]
+      const c = rs?.conclusion
+      items.push({
+        q: r.asked || label || t('完整解读'),
+        meta: [r.asked ? label : '', r.stopped ? t('已停止') : ''].filter(Boolean).join(' · '),
+        at: r.turns[0]?.at ?? r.at,
+        gist: rs ? (
+          <>
+            <Tone verdict={rs.ask.steps.verdict} near={rs.ask.steps.near} /> {c?.text ? firstLine(c.text) : ''}
+          </>
+        ) : answer ? (
+          plainLine(answer.content)
+        ) : (
+          ''
+        ),
+        children: rs ? (
+          <SteppedView
+            round={r.id}
+            state={rs}
+            full={!!asking?.full}
+            busy={busy}
+            model={modelOf(settings)}
+            onRerun={(i) => void runSteps(r.id, rs.ask, i)}
+            onNoted={(target, rec) => stepped.updateRecord(r.id, target, rec)}
+            onMonth={ready && !busy && asking?.steps ? (m) => switchTo(focusOfRound(r).aspect, { kind: 'month', ...m }) : undefined}
+            follow={dateFollow}
+          />
+        ) : (
+          <>
+            {pick && <PickCalendar pick={pick.result} openDay={asking?.openDay} />}
+            {answer ? <AiText text={answer.content} /> : liveNode}
+            {r.check && <PickCheckNote check={r.check.check} retried={r.check.retried} />}
+          </>
+        ),
+      })
+    }
+    const rest = r.turns.slice(2)
+    for (let i = 0; i < rest.length; i += 2) {
+      const a = rest[i + 1]
+      items.push({
+        q: rest[i].content,
+        meta: label,
+        at: rest[i].at,
+        gist: a ? plainLine(a.content) : '',
+        children: a ? <AiText text={a.content} /> : isLive ? liveNode : null,
+      })
+    }
+    // The times its answers may link (RFC-ai-date-sync step 3): its layers and 流月, or its 择日 days;
+    // only where a tag can do something (the chart beside, the calendar)
+    const dates = asking?.goTo && rs ? datesOfRound({ steps: rs.ask.steps }) : asking?.openDay && pick ? datesOfRound({ pick: pick.result }) : null
+    if (items.length) groups.push({ round: r, dates, items })
   }
-  const rest = turns.slice(2)
-  for (let i = 0; i < rest.length; i += 2) {
-    const a = rest[i + 1]
-    exchanges.push({
-      q: rest[i].content,
-      meta: focusLabel,
-      at: rest[i].at,
-      gist: a ? plainLine(a.content) : '',
-      children: a ? <AiText text={a.content} /> : live !== null ? liveNode : null,
-    })
-  }
-  const isOpen = (i: number) => (opened.n === exchanges.length && i in opened.set ? opened.set[i] : i === exchanges.length - 1)
-  const toggle = (i: number) =>
-    setOpened((o) => ({ n: exchanges.length, set: { ...(o.n === exchanges.length ? o.set : {}), [i]: !isOpen(i) } }))
+  const exchangeCount = groups.reduce((n, g) => n + g.items.length, 0)
+  const isOpen = (i: number) => (opened.n === exchangeCount && i in opened.set ? opened.set[i] : i === exchangeCount - 1)
+  const toggle = (i: number) => setOpened((o) => ({ n: exchangeCount, set: { ...(o.n === exchangeCount ? o.set : {}), [i]: !isOpen(i) } }))
+  let exchangeAt = 0
+
+  // The line under the follow-up box: a new round it will begin, and what it will write (§1.2)
+  const pendingLine = (() => {
+    if (!pendingRound) return ''
+    const what = labelOf(pendingRound) || t('完整解读')
+    if (pendingRound.when.kind === 'range') return t('会重新择日：{what}', { what })
+    if (!pendingSteps) return t('会重新解读：{what}', { what })
+    if (!plan || plan.sa !== pendingSteps) return t('会重新推演：{what}', { what })
+    const name = (i: number) => t(plan.sa.steps.layers[i].kind)
+    const write = [...plan.write.map(name), ...(plan.conclusion ? [t('结论')] : [])]
+    const reused = plan.reused.map(name)
+    const join = (xs: string[]) => xs.join(t('、'))
+    const how = !write.length
+      ? t('各层和结论都沿用，不花 token')
+      : reused.length
+        ? t('{reused}沿用，要写{write}', { reused: join(reused), write: join(write) })
+        : t('要写{write}', { write: join(write) })
+    return t('会重新推演：{what}（{how}）', { what, how })
+  })()
 
   return (
-    <TermsProvider dayMaster={dayMaster}>
+    <TermsProvider dayMaster={dayMaster} follow={dateFollow} openDay={asking?.openDay}>
       <section className="card ai-card" id={id}>
         <div className="ai-head">
           <h3>
@@ -499,9 +674,36 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           </p>
         )}
 
-        {exchanges.map((x, i) => (
-          <Exchange key={i} {...x} open={isOpen(i)} onToggle={() => toggle(i)} />
+        {conv.dropped > 0 && groups.length > 0 && <p className="muted ai-note ai-dropped">{t('更早的 {n} 轮没有留下（命理库里的推演还在）', { n: conv.dropped })}</p>}
+        {groups.map((g) => (
+          <TermsProvider key={g.round.id} dates={g.dates}>
+            <div className="ai-round">
+              {g.items.map((x) => {
+                const i = exchangeAt++
+                return <Exchange key={i} {...x} open={isOpen(i)} onToggle={() => toggle(i)} />
+              })}
+            </div>
+          </TermsProvider>
         ))}
+        {cleared && !answered && !busy && asking?.steps && (
+          <p className="muted ai-note ai-cleared" role="status">
+            {t('对话已清除。推过的各层还在')}
+            <button
+              type="button"
+              className="ai-cleared-link"
+              onClick={() => {
+                const d = libraryRef.current
+                if (!d) return
+                d.open = true
+                setLibraryOpen(true)
+                d.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+              }}
+            >
+              {t('命理库')}
+            </button>
+            {t('里，可以在那里查看和删除。')}
+          </p>
+        )}
         {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
         {error && (
           <p className="ai-error" role="alert">
@@ -525,7 +727,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           />
         )}
         {!answered && !busy && preview && <LayerRail steps={preview} />}
-        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} />)}
+        {!answered && !busy && pickPreview && (pickPreview.result.problem ? <PickPreview pick={pickPreview} /> : <PickCalendar pick={pickPreview.result} openDay={asking?.openDay} />)}
         {!answered && !busy && prompt && (
           <textarea
             className="ai-first-question"
@@ -567,8 +769,8 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
               </button>
             )
           )}
-          {st && !busy && ready && (
-            <button type="button" className="ghost" title={t('这次问到的各层和结论都重新写')} onClick={() => void runSteps(st.ask, askedFirst, focusShown, 'all')}>
+          {st && last && !busy && ready && (
+            <button type="button" className="ghost" title={t('这次问到的各层和结论都重新写')} onClick={() => void runSteps(last.id, st.ask, 'all')}>
               {t('全部重推')}
             </button>
           )}
@@ -576,15 +778,17 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             <button
               type="button"
               className="ghost"
-              title={t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')}
+              title={
+                asking?.steps
+                  ? t('只清掉这段问答；命理库里推过的各层还在，再问同样的时间会直接沿用，不再花 token')
+                  : t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')
+              }
               onClick={() => {
-                if (prompt) forgetChat(lang, prompt)
-                setTurns([])
-                setAskedFirst('')
-                setFocusShown(null)
+                if (prompt) forgetRounds(lang, prompt)
+                setCleared(true)
+                update(EMPTY)
                 setCut(false)
-                setPickCheck(null)
-                stepped.setState(null)
+                stepped.clear()
               }}
             >
               {t('清除对话')}
@@ -607,7 +811,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         </ScrollRow>
 
         {follows.length > 0 && !busy && ready && <Chips label={t('可以接着问')} items={follows} />}
-        {turns.length > 0 && !busy && ready && (
+        {chatRound && !busy && ready && (
           <form
             className="ai-follow"
             onSubmit={(e) => {
@@ -618,7 +822,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             <textarea
               rows={2}
               value={question}
-              placeholder={t('接着问，比如「今年适合换工作吗？」')}
+              placeholder={asking ? t('接着问，比如「2028 年呢」「那感情呢」，或者问这一轮的细节') : t('接着问，比如「今年适合换工作吗？」')}
               aria-label={t('接着问')}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => {
@@ -631,11 +835,19 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             <button type="submit" className="primary" disabled={!question.trim()}>
               {t('发送')}
             </button>
+            {pendingLine && (
+              <p className="muted ai-focus-note ai-follow-note" role="status">
+                <span>{pendingLine}</span>
+                <button type="button" className="ghost ai-follow-chat" title={t('这一次不重新推演，当作对这一轮的追问发出去')} onClick={() => follow(question, true)}>
+                  {t('只当追问')}
+                </button>
+              </p>
+            )}
           </form>
         )}
 
         {asking?.steps && (
-          <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
+          <details ref={libraryRef} className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
             <summary>{t('命理库')}</summary>
             {/* Read when opened, so it lists what was just written */}
             {libraryOpen && <LibraryPanel current={libraryChart} />}
@@ -650,6 +862,25 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
       </section>
     </TermsProvider>
   )
+}
+
+/** A round as kept: what lasts only this visit left out */
+const keptOf = ({ focus, asked, turns, gist, at }: Round): AiRound => ({ asked, turns, at, ...(focus ? { focus } : {}), ...(gist ? { gist } : {}) })
+
+/**
+ * The rounds before the one a follow-up is asked in, a line each (the latest five): its 方面 and time,
+ * and where it came out (RFC-ai-followup §1.3). Not their texts: those belong to their own round
+ */
+function earlierNote(rounds: AiRound[]): string {
+  const lines = rounds
+    .filter((r) => r.turns.length > 1)
+    .slice(-5)
+    .map((r) => {
+      const what = r.focus ? [r.focus.aspect !== '整体' ? r.focus.aspect : '', whenText(r.focus.when)].filter(Boolean).join(' · ') : '整份解读'
+      const line = r.gist ?? plainLine(r.turns[1].content)
+      return `- ${what}${r.asked ? `（问：${r.asked}）` : ''}：${line}`
+    })
+  return lines.length ? ['这段对话前面还推过（各一句，只供比较；这一轮的推演在下面，不要把前面的当成这一轮的）：', ...lines].join('\n') : ''
 }
 
 /** The 方面 and the time to ask about: 整体 and 本命 (or the page's day) unless chosen */

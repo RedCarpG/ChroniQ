@@ -62,8 +62,11 @@ export function TodayPage({
   onViewSky,
   onViewMoon,
   onViewSolar,
+  onViewDay,
 }: {
   fallbackPlace: StarPlace
+  /** Open the calendar at a day (a day of the AI's 择日) */
+  onViewDay?: (day: { year: number; month: number; day: number }) => void
   onViewSky: (moment: SkyMoment) => void
   /** Open 观月 now, or 太阳系 with a planet picked */
   onViewMoon: () => void
@@ -202,6 +205,7 @@ export function TodayPage({
     // 择日 of a stretch of days: by the 八字 (if a chart is chosen) and the 黄历
     pick: (focus) => (focus.when.kind === 'range' ? pickOf(focus) : null),
     pickNote: zw ? t('择日只看八字和黄历，不看紫微。') : chart ? undefined : t('没选命盘：只按黄历挑日子。'),
+    openDay: onViewDay,
   }
   function pickOf(focus: AskFocus) {
     const range = focus.when.kind === 'range' ? focus.when : { kind: 'range' as const, from: todayYmd, to: todayYmd }

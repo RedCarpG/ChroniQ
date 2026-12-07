@@ -4,7 +4,7 @@
 // SCHEMA_VERSION and migrate(); a record is checked before it is written.
 import type { Aspect } from '../aspects'
 import type { BaziInput } from '../bazi'
-import type { LayerKind, Verdict } from '../steps'
+import type { Depth, LayerKind, Verdict } from '../steps'
 import { VERDICTS } from '../steps'
 
 export const SCHEMA_VERSION = 1
@@ -31,6 +31,12 @@ export interface ReadingRecord {
   basis: { schools: string; rulesVersion: number; verdict: Verdict; summary: string }
   /** What the AI wrote: the part that cannot be cast again */
   text: string
+  /**
+   * How long the layer was written (full > brief > line, steps.ts depthOf). Not in the key: a layer
+   * written shorter than a later question needs is written again and replaces it (RFC-ai-followup
+   * §3.3). Left out on 结论 records and on records written before it existed, which count as a line.
+   */
+  depth?: Depth
   aiSummary: string
   model: string
   question?: string
@@ -59,6 +65,7 @@ export interface LibraryExport {
 }
 
 const LAYERS: readonly string[] = ['本命', '大运', '大限', '流年', '流月', '流日', '结论']
+const DEPTHS: readonly string[] = ['full', 'brief', 'line']
 const isStr = (x: unknown): x is string => typeof x === 'string'
 
 /** Why a record is not valid, or undefined when it is */
@@ -73,6 +80,7 @@ export function invalidRecord(r: unknown): string | undefined {
   if (typeof x.used !== 'number') return 'used'
   const b = x.basis as Record<string, unknown> | undefined
   if (!b || !isStr(b.schools) || typeof b.rulesVersion !== 'number' || !VERDICTS.includes(b.verdict as Verdict) || !isStr(b.summary)) return 'basis'
+  if (x.depth !== undefined && !DEPTHS.includes(x.depth as string)) return 'depth'
   if (x.outcome !== undefined && !OUTCOMES.includes(x.outcome as Outcome)) return 'outcome'
   return undefined
 }

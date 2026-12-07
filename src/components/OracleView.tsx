@@ -1,13 +1,13 @@
 // 问事 (第一步: 周易筮占): write the question, cast six lines (coins tossed here, coins tossed by hand,
 // yarrow stalks played out here, or six numbers typed in), and read the 本卦 and 之卦 by 朱熹's
 // 考變占. The 經 shows in the script of the interface; AI 解读 sits in the right drawer, as on the
-// 命理 pages. Casts can be kept, with a note, in this browser only (lib/oracle/yijingLog).
+// 命理 pages. Casts can be kept, with a note, in this browser only (lib/oracle/yijingLog), and
+// exported to a file or imported from one (lib/oracle/yijingBackup).
 
 import { useMemo, useState } from 'react'
 import { yijingPrompt } from '../ai/yijingPrompt'
 import {
   castFromValues,
-  KAOBIANZHAN_SOURCE,
   lineLabel,
   passageText,
   reading,
@@ -19,57 +19,16 @@ import {
   type LineValue,
 } from '../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../lib/oracle/yijingLog'
-import { useSettings, useT, useTerm } from '../settingsContext'
+import { useT, useTerm } from '../settingsContext'
 import { AiAnalysis } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
+import { METHODS } from './oracle/methods'
+import { ReadingCard } from './oracle/ReadingCard'
+import { useRuleSays, useScript } from './oracle/readingWords'
+import { SavedList } from './oracle/SavedCasts'
 import './oracle.css'
 
-const METHODS: { method: CastMethod; label: string; note: string }[] = [
-  { method: 'coins', label: '页面抛硬币', note: '点一次抛一爻，三枚硬币，字为 2、背为 3，相加得 6–9。' },
-  { method: 'coinsByHand', label: '自己抛硬币', note: '手里抛三枚硬币，每次点选有几个「背」（没有字的一面），从下往上共六次。' },
-  { method: 'yarrow', label: '揲蓍', note: '按「大衍之数五十」模拟分蓍、挂一、揲四、归奇，每爻三变。' },
-  { method: 'entered', label: '输入六个数', note: '已用蓍草或别的方式起好卦：从初爻到上爻填 6、7、8、9。' },
-]
-
 const VALUE_NOTE: Record<LineValue, string> = { 6: '老阴', 7: '少阳', 8: '少阴', 9: '老阳' }
-
-/** The reading rule in plain words, through t() (Reading.says, as interface text) */
-function useRuleSays(): (cast: Cast) => string {
-  const t = useT()
-  return (cast) => {
-    const r = reading(cast)
-    switch (r.ruleId) {
-      case 'ZX-0':
-        return t('六爻都不变：读本卦卦辞（内卦为贞，外卦为悔）。')
-      case 'ZX-1':
-        return t('一爻变：读本卦这一变爻的爻辞。')
-      case 'ZX-2':
-        return t('二爻变：读本卦两个变爻的爻辞，以上面那一爻为主。')
-      case 'ZX-3':
-        return r.lead === 'ben'
-          ? t('三爻变：读本卦和之卦的卦辞。变爻含初爻，属前十卦，以本卦（贞）为主。')
-          : t('三爻变：读本卦和之卦的卦辞。变爻不含初爻，属后十卦，以之卦（悔）为主。')
-      case 'ZX-4':
-        return t('四爻变：读之卦里两个不变爻的爻辞，以下面那一爻为主。')
-      case 'ZX-5':
-        return t('五爻变：读之卦里那个不变爻的爻辞。')
-      default:
-        return cast.ben.number === 1
-          ? t('六爻全变：乾卦读「用九」。')
-          : cast.ben.number === 2
-            ? t('六爻全变：坤卦读「用六」。')
-            : t('六爻全变：读之卦的卦辞。')
-    }
-  }
-}
-
-/** The script the 經 shows in: 繁體 for the 繁體 interface, the 专有名词 setting in English */
-function useScript(): 'hans' | 'hant' {
-  const { language, script } = useSettings()
-  if (language === 'zh-Hant') return 'hant'
-  if (language === 'en') return script === 'trad' ? 'hant' : 'hans'
-  return 'hans'
-}
 
 export function OracleView() {
   const t = useT()
@@ -208,21 +167,24 @@ export function OracleView() {
 
       {cast && <CastResult cast={cast} />}
 
-      {log.length > 0 && (
-        <SavedList
-          log={log}
-          openedId={opened?.id ?? null}
-          onOpen={(c) => {
-            setOpened(c)
-            setSavedId(null)
-          }}
-          onNote={(id, note) => setLog(setNote(id, note))}
-          onRemove={(id) => {
-            setLog(removeCast(id))
-            if (opened?.id === id) restart()
-          }}
-        />
-      )}
+      <SavedList
+        log={log}
+        openedId={opened?.id ?? null}
+        onOpen={(c) => {
+          setOpened(c)
+          setSavedId(null)
+        }}
+        onNote={(id, note) => setLog(setNote(id, note))}
+        onRemove={(id) => {
+          setLog(removeCast(id))
+          if (opened?.id === id) restart()
+        }}
+        onImported={(next) => {
+          setLog(next)
+          if (opened && !next.some((c) => c.id === opened.id)) restart()
+          if (savedId && !next.some((c) => c.id === savedId)) setSavedId(null)
+        }}
+      />
 
       <RightDrawer label={t('解读')}>
         {cast ? (
@@ -365,76 +327,6 @@ function CastResult({ cast }: { cast: Cast }) {
           })}
         </div>
       )}
-    </section>
-  )
-}
-
-/** In the 解读 drawer, above AI 解读: which words to read and why, by the rule, offline */
-function ReadingCard({ cast }: { cast: Cast }) {
-  const t = useT()
-  const r = reading(cast)
-  const says = useRuleSays()
-  return (
-    <section className="card chart-reading">
-      <h3 className="section-title">{t('读卦规则')}</h3>
-      <p>{says(cast)}</p>
-      <blockquote className="oracle-quote" data-no-hant>
-        {r.quote}
-      </blockquote>
-      <p className="muted">
-        {t('出处：{source}', { source: KAOBIANZHAN_SOURCE })}
-        {r.grade === 'B' && ` ${t('原文只说「前十卦主贞，后十卦主悔」；按朱熹卦变图，前十卦正是变爻含初爻的那十个。')}`}
-      </p>
-    </section>
-  )
-}
-
-function SavedList({
-  log,
-  openedId,
-  onOpen,
-  onNote,
-  onRemove,
-}: {
-  log: SavedCast[]
-  openedId: string | null
-  onOpen: (c: SavedCast) => void
-  onNote: (id: string, note: string) => void
-  onRemove: (id: string) => void
-}) {
-  const t = useT()
-  const term = useTerm()
-  return (
-    <section className="card oracle-saved">
-      <h3 className="section-title">{t('保存的卦')}</h3>
-      <p className="muted">{t('只存在这个浏览器里。可以事后写下结果，看看当时的卦怎么说。')}</p>
-      <ul>
-        {[...log].reverse().map((c) => {
-          const cast = castFromValues(c.values)
-          return (
-            <li key={c.id} className={c.id === openedId ? 'on' : ''}>
-              <button type="button" className="ghost oracle-saved-open" onClick={() => onOpen(c)}>
-                <span>{new Date(c.at).toLocaleDateString()}</span>
-                <strong>
-                  {term(cast.ben.name)}
-                  {cast.changing.length > 0 && ` → ${term(cast.zhi.name)}`}
-                </strong>
-                <span className="muted">{c.question || t('（没写问题）')}</span>
-              </button>
-              <input
-                className="oracle-note"
-                defaultValue={c.note}
-                aria-label={t('后来怎样')}
-                placeholder={t('后来怎样')}
-                onBlur={(e) => e.target.value !== c.note && onNote(c.id, e.target.value)}
-              />
-              <button type="button" className="ghost" aria-label={t('删除')} title={t('删除')} onClick={() => onRemove(c.id)}>
-                ✕
-              </button>
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }

@@ -21,7 +21,12 @@ const drawer = async (p) => {
   await p.click('.right-drawer-handle')
   await p.sleep(600)
 }
-if (!plainSet) for (const p of ['bazi', 'star']) scenes[`${p}-简洁-解读`] = { url: `?p=${p}&full=off&lang=zh`, steps: drawer }
+// At half (the default, docs/rfc/RFC-ai-followup.md §2) and full, which lies over the page
+if (!plainSet) {
+  for (const p of ['bazi', 'star']) scenes[`${p}-简洁-解读`] = { url: `?p=${p}&full=off&lang=zh`, steps: drawer }
+  scenes['bazi-详细-解读'] = { url: '?p=bazi&full=on&lang=zh', steps: drawer }
+  scenes['bazi-简洁-解读全屏'] = { url: '?p=bazi&full=off&lang=zh&w=full', steps: drawer }
+}
 
 export default {
   setup: async () => ({ base, close: async () => {} }),
@@ -31,6 +36,7 @@ export default {
     const q = new URLSearchParams(location.search)
     sessionStorage.setItem('chroniq-page', q.get('p') || 'calendar')
     localStorage.setItem('chroniq-chart-full', q.get('full') || 'off')
+    localStorage.setItem('chroniq-ai-drawer-width', q.get('w') || 'half')
     localStorage.setItem('chroniq-settings', JSON.stringify({ language: q.get('lang') || 'zh', theme: '${theme}', sound: 'off' }))
     localStorage.setItem('chroniq-bazi-last', JSON.stringify({ year: 1990, month: 5, day: 15, hour: 22, minute: 30, gender: 1 }))
   })()`,

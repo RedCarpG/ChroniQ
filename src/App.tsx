@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
@@ -63,7 +63,8 @@ const TimelinePage = lazy(() => loadTimeline().then((m) => ({ default: m.Timelin
 const loadMoon = () => import('./components/MoonPage')
 const MoonPage = lazy(() => loadMoon().then((m) => ({ default: m.MoonPage })))
 // 问事, with the text of the 周易
-const loadOracle = () => import('./components/OracleView')
+// The preview build has 问事 as a scene (RFC-oracle-3d, until S5); the release, the 2D page
+const loadOracle = (): Promise<{ OracleView: () => ReactNode }> => (__ORACLE_3D__ ? import('./components/oracle/OracleView') : import('./components/OracleView'))
 const OracleView = lazy(() => loadOracle().then((m) => ({ default: m.OracleView })))
 const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { oracle: loadOracle, today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
 const loadedTabs = new Set<Tab>()
@@ -102,6 +103,8 @@ export function App() {
   // Opened from a day's Moon (日历, 今日): the day 观月 starts at; from a planet (今日): the one 太阳系 picks
   const [moonDay, setMoonDay] = useState<{ year: number; month: number; day: number } | number | null>(null)
   const [solarPlanet, setSolarPlanet] = useState<string | null>(null)
+  // Opened from a day of 今日's 择日 (the AI 解读): the day the calendar picks, for that visit
+  const [calendarDay, setCalendarDay] = useState<{ year: number; month: number; day: number } | null>(null)
   // From a chart's 生辰月相海报: the Moon at the moment of birth, seen from the birthplace
   const [moonBirth, setMoonBirth] = useState<Place | null>(null)
   const viewMoon = (day: { year: number; month: number; day: number } | number | null) => {
@@ -128,6 +131,7 @@ export function App() {
       setMoonBirth(null)
     }
     if (next !== 'solar') setSolarPlanet(null)
+    if (next !== 'calendar') setCalendarDay(null)
     setLoadError(false)
     const root = document.documentElement
     root.dataset.pageDir = TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 'next' : 'back'
@@ -255,7 +259,8 @@ export function App() {
     soundWas.current = settings.sound
   }, [settings.sound])
   // 天象, 观月 and 太阳系 are drawn over the whole screen, their controls laid over it (Immersive)
-  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar'
+  // (and 问事 as a scene, in the preview build)
+  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || (__ORACLE_3D__ && tab === 'oracle')
   // The decorative stars (starfield.ts) step aside on those pages, which draw a sky of their own,
   // and on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
   const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show')
@@ -416,6 +421,7 @@ export function App() {
                 goTab('bazi')
               }}
               onViewMoon={(at) => viewMoon(typeof at === 'number' ? at : { year: at.getYear(), month: at.getMonth(), day: at.getDay() })}
+              startDay={calendarDay}
             />
           ) : tab === 'today' ? (
             <Suspense fallback={<SplashSignal />}>
@@ -427,6 +433,10 @@ export function App() {
                 }}
                 onViewMoon={() => viewMoon(null)}
                 onViewSolar={viewSolar}
+                onViewDay={(day) => {
+                  setCalendarDay(day)
+                  goTab('calendar')
+                }}
               />
             </Suspense>
           ) : tab === 'oracle' ? (

@@ -197,6 +197,20 @@ export const AI: Record<string, string> = {
   '哪个月最适合动？': 'Which month is best to make a move?',
   '换成{what}看': 'Read it for {what} instead',
   '换成 {what}看': 'Read it for {what} instead',
+  // A follow-up read as a new round (docs/rfc/RFC-ai-followup.md §1)
+  '推演 {what}': 'Read {what}',
+  '会重新推演：{what}': 'A new reading: {what}',
+  '会重新推演：{what}（{how}）': 'A new reading: {what} ({how})',
+  '会重新择日：{what}': 'New days to pick: {what}',
+  '会重新解读：{what}': 'A new reading: {what}',
+  '各层和结论都沿用，不花 token': 'every layer and the conclusion kept, no tokens spent',
+  '{reused}沿用，要写{write}': '{reused} kept; writes {write}',
+  '要写{write}': 'writes {write}',
+  只当追问: 'Just ask',
+  '这一次不重新推演，当作对这一轮的追问发出去': 'Send it as a question on this reading, without a new reading',
+  '接着问，比如「2028 年呢」「那感情呢」，或者问这一轮的细节': 'Ask on, e.g. “And 2028?”, “What about love?”, or about this reading',
+  已停止: 'Stopped',
+  '更早的 {n} 轮没有留下（命理库里的推演还在）': '{n} earlier rounds were not kept (their layers are still in the library)',
   // What a word in an answer means (src/ai/terms.ts)
   '{stem}是阳{el}；{branch}里主要是{main}（{mainEl}）。': '{stem} is yang {el}; {branch} holds mainly {main} ({mainEl}).',
   '{stem}是阴{el}；{branch}里主要是{main}（{mainEl}）。': '{stem} is yin {el}; {branch} holds mainly {main} ({mainEl}).',
@@ -237,4 +251,20 @@ export const AI: Record<string, string> = {
   本月: 'This month',
   已经过去: 'Already over',
   '一 二 三 四 五 六 日': 'M T W T F S S',
+  // Showing a time of the reading on the chart page beside (docs/rfc/RFC-ai-date-sync.md)
+  '左边看 {what} ←': 'Show {what} on the chart ←',
+  '左边看这一层 ←': 'Show this layer on the chart ←',
+  '左边看这个月 ←': 'Show this month on the chart ←',
+  '回到盘上看 {what}': 'See {what} on the chart',
+  回到盘上看这一层: 'See this layer on the chart',
+  回到盘上看这个月: 'See this month on the chart',
+  左边正在看: 'On the chart now',
+  '在日历里看这天 →': 'See this day in the calendar →',
+  // The 解读 drawer's width button (docs/rfc/RFC-ai-followup.md §2.2)
+  全屏: 'Full screen',
+  半屏: 'Half screen',
+  还原: 'Restore',
+  // A time in the answer that is on the round's list (RFC ai-date-sync step 3)
+  点开看这段时间: 'tap for this time',
+  择日: 'Picked day',
 }
