@@ -3410,12 +3410,25 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
 
 /* ---------- A panel at the right edge (解读: the 白话解读 and the AI's), opened by a tab. On a wide screen the page
    moves left to make room for it (RightDrawer puts right-open on <html>); narrower, it lies over the page ---------- */
-:root { --right-w: min(440px, calc(100vw - 48px)); }
+/* Widths (docs/rfc/RFC-ai-followup.md §2), all in zoomed px, as the drawer takes the zoom itself (100vw / zoom is
+   the window in those px): half, about half the window but the page keeping 800px (its 740px column for 一幕's
+   four corners, the column's 16px sides, and room for a scrollbar or the like: at 780px headless Chrome left
+   the column 738px and 一幕 fell to one column); full (.right-drawer.full, a button by the ✕), the whole window but the two
+   tabs at its edges, over the page; below 1360px 440px over the page, and below 861px no full. */
+:root { --right-w: min(440px, calc(100vw / var(--ui-zoom) - 48px)); --right-full-w: calc(100vw / var(--ui-zoom) - 80px); }
+@media (min-width: 861px) {
+  .right-drawer.full { --right-w: var(--right-full-w); }
+  /* Full, the cards keep a readable measure in the middle till 解读 has its own two-column layout there
+     (RFC-ai-followup §5.3, a later step) */
+  .right-drawer.full .right-drawer-panel > .card { max-width: 960px; margin-inline: auto; }
+  /* over the whole page, which would show through the glass as a blur of its buttons */
+  .right-drawer.full .right-drawer-panel { background: var(--surface); }
+}
 @media (min-width: 1360px) {
-  :root { --right-w: 520px; }
+  :root { --right-w: clamp(520px, calc(100vw / var(--ui-zoom) - 800px), calc(50vw / var(--ui-zoom))); }
   body { transition: padding-right 0.25s ease; }
-  /* In zoomed px, as the drawer takes the zoom itself; the page column (max 1120px) centres in what is left */
-  :root.right-open body { padding-right: calc(var(--right-w) * var(--ui-zoom)); }
+  /* The page column (max 1120px) centres in what is left; a full drawer lies over the page, which stays */
+  :root.right-open:not(.right-full) body { padding-right: calc(var(--right-w) * var(--ui-zoom)); }
 }
 @media (min-width: 1360px) and (prefers-reduced-motion: reduce) { body { transition: none; } }
 .right-drawer {
@@ -3435,19 +3448,24 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
   /* the room for the scrollbar kept, so folding something (the 结论, a layer) never changes the width */
   scrollbar-gutter: stable;
   background: color-mix(in srgb, var(--surface) 92%, transparent); border-left: 1px solid var(--border); backdrop-filter: blur(10px);
-  box-shadow: none; transition: box-shadow 0.25s;
+  box-shadow: none; transition: box-shadow 0.25s, width 0.25s ease;
 }
 .right-drawer.open .right-drawer-panel { box-shadow: -8px 0 32px rgb(0 0 0 / 0.22); }
 .right-drawer-panel > .card { padding: 0; background: none; border: 0; box-shadow: none; }
 .right-drawer-close { position: absolute; top: 10px; right: 10px; z-index: 1; padding: 4px 8px; }
+/* 全屏 / 半屏 by the ✕, as large (32px); not on a phone, where the drawer is all but the screen already */
+.right-drawer-close, .right-drawer-width { min-width: 32px; min-height: 32px; }
+.right-drawer-width { position: absolute; top: 10px; right: 48px; z-index: 1; padding: 4px 8px; font-size: 16px; line-height: 1; }
+@media (max-width: 860px) { .right-drawer-width { display: none; } }
 /* 今日's AI panel: which chart the reading goes by, or that there is none yet */
 .ai-basis {
-  margin: 0 44px 14px 0; padding: 8px 12px; font-size: 12.5px; line-height: 1.6; color: var(--text);
+  margin: 0 84px 14px 0; padding: 8px 12px; font-size: 12.5px; line-height: 1.6; color: var(--text);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 8px; background: var(--accent-soft);
 }
 .ai-basis.none { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 /* The first card's heading keeps clear of the ✕ above it (so the AI card's 设置 is not crowded against it) */
-.right-drawer-close + .card > :first-child { padding-right: 52px; }
+.right-drawer-close + .card > :first-child { padding-right: 92px; }
+@media (max-width: 860px) { .right-drawer-close + .card > :first-child { padding-right: 52px; } .ai-basis { margin-right: 44px; } }
 /* 白话解读 first, then the AI's, a fine line between */
 .right-drawer-panel > .card + .card { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); border-radius: 0; }
 /* A narrow panel read at arm's length: smaller than the page's own cards */
