@@ -1,6 +1,7 @@
 // Where the 命理库 is kept: an interface any storage can meet (IndexedDB in the browser, idb.ts; a
 // folder for a later command-line version), and an in-memory one for tests and for browsers that
 // give no IndexedDB.
+import type { Depth } from '../steps'
 import type { LibraryChart, ReadingRecord } from './schema'
 
 export interface LibraryStore {
@@ -52,14 +53,20 @@ export async function putReplacing(store: LibraryStore, record: ReadingRecord): 
   await store.put(record)
 }
 
+const LONG: Record<Depth, number> = { line: 0, brief: 1, full: 2 }
+
 /**
  * A record that can stand for a layer now: same key, and written when the program gave the same
  * 方向. When the 方向 has changed since (a fix without a rules version bump), the record is kept but
  * not reused, so the AI's words never sit under a badge they disagree with.
+ * `depth`: how long the layer is needed this time. A record written shorter is not reused (asked
+ * about March first, 流年 got one line; asked about the year next, it is written again at length).
+ * A record without a depth was written before it was kept and counts as one line (RFC-ai-followup §3.3).
  */
-export async function reusable(store: LibraryStore, key: string, verdict: string): Promise<ReadingRecord | undefined> {
+export async function reusable(store: LibraryStore, key: string, verdict: string, depth?: Depth): Promise<ReadingRecord | undefined> {
   const r = await store.get(key)
   if (!r || r.basis.verdict !== verdict) return undefined
+  if (depth && LONG[r.depth ?? 'line'] < LONG[depth]) return undefined
   const touched = { ...r, used: Date.now() }
   await store.put(touched)
   return touched

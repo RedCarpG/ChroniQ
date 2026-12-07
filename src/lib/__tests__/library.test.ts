@@ -72,6 +72,49 @@ describe('store', () => {
     expect(await store.get(r.key)).toBeDefined()
   })
 
+  it('reuses a layer only when it was written at least as long as now needed (RFC-ai-followup §3.3)', async () => {
+    const y = baziSteps(A, { kind: 'year', year: 2027 }, '事业', undefined, NOW)
+    const m = baziSteps(A, { kind: 'month', year: 2027, month: 3 }, '事业', undefined, NOW)
+    // the 流年 is the asked layer of the year, and one line of the month
+    expect(y.layers[2].depth).toBe('full')
+    expect(m.layers[2].depth).toBe('line')
+    const key = layerKey(y, 2, ctx)
+    expect(layerKey(m, 2, ctx)).toBe(key)
+    const verdict = y.layers[2].verdict
+
+    // One line of 流年 kept (asked about March), then the whole year asked: not reused
+    const short = new MemoryStore()
+    const line = layerRecord(m, 2, TEXT, ctx)
+    expect(line.depth).toBe('line')
+    expect(invalidRecord(line)).toBeUndefined()
+    await short.put(line)
+    expect(await reusable(short, key, verdict, 'full')).toBeUndefined()
+    expect(await reusable(short, key, verdict, 'brief')).toBeUndefined()
+    expect(await reusable(short, key, verdict, 'line')).toBeDefined()
+    // written again at length, it replaces the line
+    await putReplacing(short, layerRecord(y, 2, TEXT, ctx))
+    expect((await short.get(key))?.depth).toBe('full')
+    expect(await short.list()).toHaveLength(1)
+
+    // The year kept at length, then a month asked: reused
+    const long = new MemoryStore()
+    await long.put(layerRecord(y, 2, TEXT, ctx))
+    expect(await reusable(long, key, verdict, m.layers[2].depth)).toBeDefined()
+    expect(await reusable(long, key, verdict, 'brief')).toBeDefined()
+
+    // A record from before depth was kept counts as one line
+    const legacy = new MemoryStore()
+    const { depth: _, ...old } = layerRecord(y, 2, TEXT, ctx)
+    expect(invalidRecord(old)).toBeUndefined()
+    await legacy.put(old)
+    expect(await reusable(legacy, key, verdict, 'full')).toBeUndefined()
+    expect(await reusable(legacy, key, verdict, 'line')).toBeDefined()
+    // without a depth asked (the 结论), only the 方向 counts
+    expect(await reusable(legacy, key, verdict)).toBeDefined()
+    // a depth that is not one of the three is not a valid record
+    expect(invalidRecord({ ...old, depth: 'long' })).toBe('depth')
+  })
+
   it('a re-run replaces a layer, keeping the old one when it has a note', async () => {
     const store = new MemoryStore()
     const old = { ...layerRecord(s, 2, TEXT, ctx), note: '果然换了岗位', createdAt: '2026-12-01T00:00:00.000Z' }

@@ -103,6 +103,9 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   // Exchanges opened or folded by hand, while there are `n` of them (a new one starts afresh)
   const [opened, setOpened] = useState<{ n: number; set: Record<number, boolean> }>({ n: 0, set: {} })
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const libraryRef = useRef<HTMLDetailsElement>(null)
+  // Just cleared: a line where the conversation was, saying the 命理库 still has the layers (RFC-ai-followup §3.1)
+  const [cleared, setCleared] = useState(false)
   // A 择日 answer as checked (and re-asked once if it failed)
   const [pickCheck, setPickCheck] = useState<{ check: VerifyResult; retried: boolean } | null>(null)
   const abort = useRef<AbortController | null>(null)
@@ -117,6 +120,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     stepped.stop()
     stepped.setState(null)
     const kept = prompt ? loadChat(lang, prompt) : null
+    setCleared(false)
     setTurns(kept?.turns ?? [])
     // A reading had before: the 白话解读 above it is folded, as it is once a reading starts
     if (kept) foldLead()
@@ -526,6 +530,25 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         {exchanges.map((x, i) => (
           <Exchange key={i} {...x} open={isOpen(i)} onToggle={() => toggle(i)} />
         ))}
+        {cleared && !answered && !busy && asking?.steps && (
+          <p className="muted ai-note ai-cleared" role="status">
+            {t('对话已清除。推过的各层还在')}
+            <button
+              type="button"
+              className="ai-cleared-link"
+              onClick={() => {
+                const d = libraryRef.current
+                if (!d) return
+                d.open = true
+                setLibraryOpen(true)
+                d.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+              }}
+            >
+              {t('命理库')}
+            </button>
+            {t('里，可以在那里查看和删除。')}
+          </p>
+        )}
         {cut && <p className="muted ai-note">{t('回答太长，到上限截断了。')}</p>}
         {error && (
           <p className="ai-error" role="alert">
@@ -600,9 +623,14 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
             <button
               type="button"
               className="ghost"
-              title={t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')}
+              title={
+                asking?.steps
+                  ? t('只清掉这段问答；命理库里推过的各层还在，再问同样的时间会直接沿用，不再花 token')
+                  : t('这段对话存在这个浏览器里，换页面回来还在；清除后就没有了')
+              }
               onClick={() => {
                 if (prompt) forgetChat(lang, prompt)
+                setCleared(true)
                 setTurns([])
                 setAskedFirst('')
                 setFocusShown(null)
@@ -659,7 +687,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
         )}
 
         {asking?.steps && (
-          <details className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
+          <details ref={libraryRef} className="ai-library-entry" onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
             <summary>{t('命理库')}</summary>
             {/* Read when opened, so it lists what was just written */}
             {libraryOpen && <LibraryPanel current={libraryChart} />}
