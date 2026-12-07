@@ -51,7 +51,8 @@ describe('问事 as a scene', () => {
     expect(new Set((scene.toss.mock.calls as unknown as [boolean[], number][]).map((c) => c[1])).size).toBe(6)
     expect(container.querySelectorAll('.o3-rec li.on')).toHaveLength(6)
     await waitFor(() => expect(container.querySelector('.o3')!.classList.contains('done')).toBe(true))
-    expect(scene.showResult).toHaveBeenLastCalledWith(true)
+    // the scene hears of it in an effect, which may run a moment after the class is painted
+    await waitFor(() => expect(scene.showResult).toHaveBeenLastCalledWith(true))
     const panel = container.querySelector('.o3-result')!
     expect(panel.querySelector('.o3-hexname')!.textContent).toBeTruthy()
     expect(panel.querySelectorAll('.o3-pass li').length).toBeGreaterThan(0)
