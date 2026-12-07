@@ -75,3 +75,8 @@ export function removeCast(id: string, storage: Storage = localStorage): SavedCa
   store(log, storage)
   return log
 }
+
+/** Stores a whole list (an import, already planned and capped); false when storage refused it */
+export function replaceLog(log: SavedCast[], storage: Pick<Storage, 'setItem'> = localStorage): boolean {
+  return store(log, storage)
+}
