@@ -3369,6 +3369,7 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
 .ai-note-form input { flex: 1; min-width: 8em; }
 .ai-note-form .primary { padding: 2px 10px; font-size: 12.5px; }
 /* 命理库 */
+.ai-cleared-link { display: inline; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ai-library-entry > summary { cursor: pointer; font-size: 13px; color: var(--accent); }
 .ai-library { display: grid; gap: 8px; margin-top: 8px; font-size: 12.5px; }
 .ai-library p { margin: 0; }

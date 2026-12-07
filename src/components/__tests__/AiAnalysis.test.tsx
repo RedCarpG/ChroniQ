@@ -262,11 +262,23 @@ describe('分步推演', () => {
     expect(document.querySelectorAll('.ai-layer')).toHaveLength(0)
 
     // The same again: every layer and the 结论 come from the 命理库, nothing is sent
+    // 清除对话 says it keeps the 命理库, and after it a line links there (RFC-ai-followup §3.1)
+    expect(screen.getByText('清除对话').getAttribute('title')).toContain('命理库里推过的各层还在')
     fireEvent.click(screen.getByText('清除对话'))
+    const note = document.querySelector('.ai-cleared')
+    expect(note?.textContent).toBe('对话已清除。推过的各层还在命理库里，可以在那里查看和删除。')
+    const library = document.querySelector<HTMLDetailsElement>('.ai-library-entry')!
+    expect(library.open).toBe(false)
+    fireEvent.click(screen.getByText('命理库', { selector: '.ai-cleared-link' }))
+    expect(library.open).toBe(true)
+    // the records are still there, listed in the panel it opened
+    await waitFor(() => expect(library.querySelectorAll('.ai-library-chart li').length).toBeGreaterThanOrEqual(4))
     fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
     fireEvent.click(screen.getByText('提问'))
     await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
     expect(bodies).toHaveLength(4)
+    // a new reading: the line is gone
+    expect(document.querySelector('.ai-cleared')).toBeNull()
     fireEvent.click(rail()[1])
     expect(screen.getAllByText(/沿用 \d+月\d+日的推演/)).toHaveLength(1)
 

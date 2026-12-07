@@ -42,6 +42,7 @@ export function layerRecord(s: Steps, i: number, text: string, c: RecordContext)
     ...(l.range ? { range: l.range } : {}),
     basis: { schools: JSON.stringify(c.schools), rulesVersion: READING_RULES_VERSION, verdict: l.verdict, summary: layerSummary(s, i) },
     text,
+    depth: l.depth,
     aiSummary: noteOf(text) ?? '',
   }
 }

@@ -91,7 +91,7 @@ export function useSteppedReading(settings: AiSettings, lang: 'zh' | 'en', error
       if (one !== undefined && i !== one) return start.layers[i].status === 'done' ? noteOf(start.layers[i].text) : false
       const key = layerKey(s, i, ctx)
       if (force === undefined) {
-        const kept = await reusable(store, key, s.layers[i].verdict)
+        const kept = await reusable(store, key, s.layers[i].verdict, s.layers[i].depth)
         if (kept) {
           texts[i] = kept.text
           setLayer(i, { status: 'done', text: kept.text, reused: { createdAt: kept.createdAt, model: kept.model }, record: kept })
