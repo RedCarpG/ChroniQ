@@ -246,6 +246,10 @@ export const AI: Record<string, string> = {
   回到盘上看这个月: 'See this month on the chart',
   左边正在看: 'On the chart now',
   '在日历里看这天 →': 'See this day in the calendar →',
+  // The 解读 drawer's width button (docs/rfc/RFC-ai-followup.md §2.2)
+  全屏: 'Full screen',
+  半屏: 'Half screen',
+  还原: 'Restore',
   // A time in the answer that is on the round's list (RFC ai-date-sync step 3)
   点开看这段时间: 'tap for this time',
   择日: 'Picked day',

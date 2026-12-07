@@ -9,7 +9,7 @@ import type { GoToLevel, ChartGoTo } from '../lib/chartTime'
 import { useT } from '../settingsContext'
 import { useGoToText } from './AiSteps'
 import type { TempFull } from './ChartViewSwitch'
-import { drawerCovers } from './RightDrawer'
+import { drawerCovers, useDrawerWidth } from './RightDrawer'
 
 const LEVELS: GoToLevel[] = ['decade', 'year', 'month', 'day']
 
@@ -46,6 +46,8 @@ export function useChartFollow<P>({
   // Where the drawer lies over the page: a bar at the foot of the screen, back to the reading
   const [bar, setBar] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // The drawer's width, held here as its open state is: a time shown from a full drawer narrows it first
+  const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   // Back to 简洁 from 详细 for a while: the scene is shown at once, not cast again
   const [quietScene, setQuietScene] = useState(false)
   const scrollTo = useRef<ScrollLogicalPosition | null>(null)
@@ -60,11 +62,14 @@ export function useChartFollow<P>({
   }
   /**
    * Shows a time the 解读 names. `auto`, the time of a reading just asked: only beside the drawer (a wide
-   * screen), in 详细 chosen by the reader, and while no 运 has been picked by hand (§3.1)
+   * screen, the drawer not full), in 详细 chosen by the reader, and while no 运 has been picked by hand
+   * (§3.1; RFC-ai-followup §1.4). Asked for from a full drawer, the drawer goes back to half first, so on a
+   * wide screen the page is beside it again (RFC-ai-followup §2.3)
    */
   const goTo = (g: ChartGoTo, how?: 'auto') => {
-    const covers = drawerCovers()
-    if (how === 'auto' && (covers || !full || tempFull.on || touched.current)) return
+    if (how === 'auto' && (drawerCovers(drawerWidth) || !full || tempFull.on || touched.current)) return
+    if (drawerWidth === 'full') setDrawerWidth('half')
+    const covers = drawerCovers('half')
     setFollow((f) => ({ goTo: g, before: f?.before ?? picks(), tempFull: f?.tempFull ?? tempFull.on }))
     show(g)
     // 简洁 has no 岁运: 详细 for now, not kept (§4.3)
@@ -137,8 +142,8 @@ export function useChartFollow<P>({
     quietScene,
     /** Whether a level's pick was brought by the 解读: the level gone to and those above it */
     followed: (level: GoToLevel) => !!shown && LEVELS.indexOf(level) <= LEVELS.indexOf(shown.level),
-    /** The drawer, opened and folded by the page too */
-    drawer: { open: drawerOpen, onOpenChange: setDrawerOpen },
+    /** The drawer, opened and folded and its width set by the page too */
+    drawer: { open: drawerOpen, onOpenChange: setDrawerOpen, width: drawerWidth, onWidthChange: setDrawerWidth },
     /** 「跟着解读：… · 回到原来的」 by the 岁运 */
     tag: shown && (
       <span className="follow-tag" role="status">

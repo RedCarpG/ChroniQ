@@ -264,3 +264,40 @@ describe('BaziView following the reading just asked (§3.1)', () => {
     expect(v.row.chips(v.year).at(-1)).toBe(year)
   })
 })
+
+describe('BaziView with the 解读 drawer full (docs/rfc/RFC-ai-followup.md §2.3)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  async function ask(question = '2027年事业怎么样？') {
+    fakeModel()
+    localStorage.setItem('chroniq-chart-full', 'on')
+    localStorage.setItem('chroniq-ai-drawer-width', 'full')
+    const view = setUp()
+    fireEvent.click(document.querySelector('.right-drawer-handle')!)
+    expect(document.querySelector('.right-drawer.full')).not.toBeNull()
+    const before = view.columns()
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: question } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    return { ...view, before }
+  }
+
+  it('does not follow the reading just asked: the page is under the drawer', async () => {
+    const v = await ask()
+    expect(v.columns()).toEqual(v.before)
+    expect(document.querySelector('.follow-tag')).toBeNull()
+    expect(document.querySelector('.right-drawer.full')).not.toBeNull()
+  })
+
+  it('左边看 narrows the drawer to half first, then the page beside it shows the time', async () => {
+    const v = await ask()
+    const link = document.querySelector<HTMLButtonElement>('.ai-conclusion button.ai-chart-link')!
+    // it will be beside the page once half: 左边看, as at half
+    expect(link.textContent).toBe('左边看 2027丁未年 ←')
+    fireEvent.click(link)
+    expect(document.querySelector('.right-drawer.full')).toBeNull()
+    expect(document.querySelector('.right-drawer.open')).not.toBeNull()
+    expect(localStorage.getItem('chroniq-ai-drawer-width')).toBe('half')
+    expect(v.columns()).toEqual(['流年', '大運'])
+    expect(document.querySelector('.follow-tag')?.textContent).toContain('跟着解读：2027丁未年')
+  })
+})

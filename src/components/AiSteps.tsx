@@ -325,7 +325,9 @@ export function ChartLink({ target, follow, what }: { target: ChartGoTo | null; 
   const drawer = useDrawer()
   if (!target || !follow) return null
   if (sameGoTo(target, follow.shown)) return <span className="ai-chart-link shown">◂ {t('左边正在看')}</span>
-  const covers = drawerCovers()
+  // as it will lie once the time is shown: a full drawer goes back to half first (RFC-ai-followup §2.3),
+  // beside the page on a wide screen, so the button reads 左边看 there at either width
+  const covers = drawerCovers('half')
   const label =
     what === 'layer'
       ? covers
