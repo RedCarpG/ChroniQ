@@ -459,7 +459,6 @@ export function SteppedView({
           <div className="ai-conclusion-head">
             <span className="ai-conclusion-title">{t('结论')}</span>
             <Tone verdict={s.verdict} near={s.near} />
-            {!folded && <ChartLink target={goToOfWhen(s.when)} follow={follow} />}
             {folded ? (
               <span className="ai-conclusion-line">{lineText}</span>
             ) : (
@@ -474,6 +473,11 @@ export function SteppedView({
           </div>
           {!folded && (
             <div className="ai-conclusion-body">
+              {follow && goToOfWhen(s.when) && (
+                <div className="ai-conclusion-go">
+                  <ChartLink target={goToOfWhen(s.when)} follow={follow} />
+                </div>
+              )}
               {c.status === 'done' && c.check && !c.check.passed && <CheckProblems check={c.check} rerun={t('可以点「全部重推」')} />}
               {c.status === 'error' ? (
                 <p className="ai-error">{c.error}</p>

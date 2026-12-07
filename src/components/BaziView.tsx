@@ -122,6 +122,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   // Where the drawer lies over the page: a bar at the foot of the screen, back to the reading
   const [bar, setBar] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Back to 简洁 from 详细 for a while: the scene is shown at once, not cast again
+  const [quietScene, setQuietScene] = useState(false)
   const scrollTo = useRef<ScrollLogicalPosition | null>(null)
   // A 岁运 picked by hand: the reader has taken over
   const takeOver = () => {
@@ -213,7 +215,10 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
     setOpen(b.open)
     tempFull.set(b.tempFull)
     // back to the scene of 简洁, which is the first screen
-    if (tempFull.on && !b.tempFull) window.scrollTo?.({ top: 0 })
+    if (tempFull.on && !b.tempFull) {
+      setQuietScene(true)
+      window.scrollTo?.({ top: 0 })
+    }
   }
   const backToReading = () => {
     setBar(false)
@@ -244,6 +249,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   useEffect(() => {
     setFollow(null)
     setBar(false)
+    setQuietScene(false)
   }, [chart])
   const followed = (level: FortuneLevel | 'decade') =>
     !!follow && ['decade', 'year', 'month', 'day'].indexOf(level) <= ['decade', 'year', 'month', 'day'].indexOf(follow.goTo.level)
@@ -391,6 +397,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             onToggle={() => {
               // the reader's own choice: going back no longer returns to 简洁
               if (follow) setFollow({ ...follow, before: { ...follow.before, tempFull: false } })
+              setQuietScene(false)
               if (tianshu) smoothUpdate('chart-view', toggleFullChart)
               else toggleFullChart()
             }}
@@ -403,6 +410,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
         {tianshu && !fullChart && (
           <BaziHero
             chart={chart}
+            cast={!quietScene}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
@@ -610,6 +618,15 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
               <TitleMark />
               {term('岁运盘')}
             </h3>
+            {/* in the head's right part, clear of the 岁运 panel laid over the left */}
+            {follow && (
+              <span className="follow-tag" role="status">
+                <span>{t('跟着解读：{what}', { what: goToText(follow.goTo) })}</span>
+                <button type="button" className="ghost" onClick={goBack}>
+                  {t('回到原来的')}
+                </button>
+              </span>
+            )}
             <button
               type="button"
               className={`ghost toggle${withNatal ? ' on' : ''}`}
@@ -619,14 +636,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
               {t('合参{natal}', { natal: term('原局') })}
             </button>
           </div>
-          {follow && (
-            <p className="follow-tag" role="status">
-              <span>{t('跟着解读：{what}', { what: goToText(follow.goTo) })}</span>
-              <button type="button" className="ghost" onClick={goBack}>
-                {t('回到原来的')}
-              </button>
-            </p>
-          )}
+
           <p className="muted row-note">
             {shown.length > 0
               ? t('{picks}，合参命主原局', { picks: shown.map(([, , note]) => note).join(' · ') })
@@ -656,7 +666,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')} open={drawerOpen} onOpenChange={setDrawerOpen}>
         <BaziReadingCard chart={chart} />
-        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart, goTo, shown: follow?.goTo ?? null }} />
+        <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo, shown: follow?.goTo ?? null }} />
       </RightDrawer>
       {/* The drawer folded to show a time on the page beneath it: back to it, or to the picks before */}
       {bar && follow && (
