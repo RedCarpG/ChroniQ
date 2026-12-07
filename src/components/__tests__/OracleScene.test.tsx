@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const scene = {
   ready: Promise.resolve(),
   toss: vi.fn(() => Promise.resolve()),
+  flip: vi.fn(() => Promise.resolve()),
   settle: vi.fn(),
   showResult: vi.fn(),
   setLayout: vi.fn(),

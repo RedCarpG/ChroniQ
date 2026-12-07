@@ -1,11 +1,14 @@
 // The result panel beside the table (RFC-oracle-3d §3.1): the 本卦, then the 之卦 coming up after
 // it, the changing lines, the rule in plain words with 朱熹's own sentence, the words to read (the
 // main one marked) and, on request, the full text of both hexagrams. Plain HTML, so it reads aloud,
-// selects and follows the script; it scrolls inside itself when the words run long.
+// selects and follows the script; it scrolls inside itself when the words run long. At its foot: keep the
+// cast (not for one opened from 记录, which says when it was kept), 请 AI 解读 (opens the 解读 drawer) and
+// 再问一事 (起新的一卦 for one opened).
 import { useState } from 'react'
 import { KAOBIANZHAN_SOURCE, lineLabel, passageText, reading, yijingText, type Cast, type Hexagram } from '../../lib/oracle/yijing'
 import { useT, useTerm } from '../../settingsContext'
 import { useRuleSays, useScript } from './readingWords'
+import { shortDate } from './SavedCasts'
 
 function HexLines({ hex, changing }: { hex: Hexagram; changing: number[] }) {
   return (
@@ -40,7 +43,25 @@ function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing:
   )
 }
 
-export function OracleResult({ cast, question, onAgain }: { cast: Cast; question: string; onAgain: () => void }) {
+export function OracleResult({
+  cast,
+  question,
+  savedAt,
+  saved,
+  onSave,
+  onAi,
+  onAgain,
+}: {
+  cast: Cast
+  question: string
+  /** Opened from 记录: when it was kept */
+  savedAt?: number
+  saved?: boolean
+  /** Left out for a cast opened from 记录 */
+  onSave?: () => void
+  onAi?: () => void
+  onAgain: () => void
+}) {
   const t = useT()
   const term = useTerm()
   const script = useScript()
@@ -51,6 +72,7 @@ export function OracleResult({ cast, question, onAgain }: { cast: Cast; question
   const lang = script === 'hant' ? 'zh-Hant' : 'zh-Hans'
   return (
     <div className="o3-res">
+      {savedAt != null && <p className="o3-res-kept">{t('保存于 {date}', { date: shortDate(savedAt) })}</p>}
       {question && (
         <p className="o3-res-q">
           <span>{t('所问')}</span>
@@ -105,8 +127,18 @@ export function OracleResult({ cast, question, onAgain }: { cast: Cast; question
         <button type="button" className="o3-btn" aria-expanded={full} onClick={() => setFull(!full)}>
           {full ? t('收起全文') : t('看本卦、之卦全文')}
         </button>
+        {onSave && (
+          <button type="button" className="o3-btn" disabled={saved} onClick={onSave}>
+            {saved ? t('已保存') : t('保存这一卦')}
+          </button>
+        )}
+        {onAi && (
+          <button type="button" className="o3-btn o3-ai" onClick={onAi}>
+            {t('请 AI 解读')}
+          </button>
+        )}
         <button type="button" className="o3-btn" onClick={onAgain}>
-          {t('再问一事')}
+          {savedAt != null ? t('起新的一卦') : t('再问一事')}
         </button>
       </div>
       {full && (
