@@ -26,6 +26,7 @@ import { TermsProvider } from './AiTerms'
 import { PickCalendar, readInstead } from './AiStrips'
 import { useFoldLead } from './RightDrawer'
 import { ScrollRow } from './ScrollRow'
+import type { ChartGoTo } from '../lib/chartTime'
 
 /** A page that can be asked about a 方面 and a time */
 export interface AiAsk {
@@ -46,6 +47,11 @@ export interface AiAsk {
   pick?: (focus: AskFocus) => PickAsk | null
   /** A line under the 择日 choice (今日 with 紫微 chosen: the days are picked by 八字 and 黄历) */
   pickNote?: string
+  /** The chart page shows a time the reading names (docs/rfc/RFC-ai-date-sync.md); left out, the
+   *  reading offers no 「左边看」 */
+  goTo?: (g: ChartGoTo) => void
+  /** The time the chart page shows now from the reading, if it follows one */
+  shown?: ChartGoTo | null
 }
 
 interface Props {
@@ -443,6 +449,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
           onRerun={(i) => void runSteps(st.ask, askedFirst, focusShown, i)}
           onNoted={stepped.updateRecord}
           onMonth={ready && !busy && asking?.steps ? (m) => switchTo(aspect, { kind: 'month', ...m }) : undefined}
+          follow={asking?.goTo ? { goTo: asking.goTo, shown: asking.shown ?? null } : undefined}
         />
       ) : (
         <>

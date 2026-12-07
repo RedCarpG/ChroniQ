@@ -237,4 +237,12 @@ export const AI: Record<string, string> = {
   本月: 'This month',
   已经过去: 'Already over',
   '一 二 三 四 五 六 日': 'M T W T F S S',
+  // Showing a time of the reading on the chart page beside (docs/rfc/RFC-ai-date-sync.md)
+  '左边看 {what} ←': 'Show {what} on the chart ←',
+  '左边看这一层 ←': 'Show this layer on the chart ←',
+  '左边看这个月 ←': 'Show this month on the chart ←',
+  '回到盘上看 {what}': 'See {what} on the chart',
+  回到盘上看这一层: 'See this layer on the chart',
+  回到盘上看这个月: 'See this month on the chart',
+  左边正在看: 'On the chart now',
 }

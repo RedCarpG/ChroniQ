@@ -173,4 +173,8 @@ export const BAZI: Record<string, string> = {
   // The birth form folded to one line on a phone
   '{y}年{m}月{d}日': '{y}-{m}-{d}',
   修改: 'Edit',
+  // Following the 解读: the tag by the 岁运盘 and the bar at the foot of a narrow screen
+  '跟着解读：{what}': 'Following the reading: {what}',
+  回到原来的: 'Back to before',
+  回到解读: 'Back to the reading',
 }
