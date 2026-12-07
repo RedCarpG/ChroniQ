@@ -1,6 +1,6 @@
 # RFC：AI 解读里提到的日子，左边的命理页跟着看
 
-[← 返回首页](../../README.md) · 前一份：[AI 解读分步推演](RFC-ai-steps.md) · 评测：[AI 解读评测](../ai-evals.md)
+[← 返回首页](../../README.md) · 前一份：[AI 解读分步推演](RFC-ai-steps.md) · 评测：[AI 解读评测](../ai-evals.md) · 后一份：[追问、抽屉宽度和多轮呈现](RFC-ai-followup.md)
 
 | 项 | 内容 |
 |---|---|
