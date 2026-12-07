@@ -3254,6 +3254,21 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
 }
 .ai-term-pop b { font-family: var(--font-title); font-size: 15px; color: var(--accent); }
+/* No room under the word: the box opens above it */
+.ai-term-pop.up { top: auto; bottom: calc(100% + 6px); }
+/* A time on the round's list (src/ai/dates.ts): a solid hairline and a small arrow, not the terms' dotted line */
+.ai-date {
+  display: inline; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 0; cursor: pointer;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.ai-date-mark { margin-left: 1px; font-size: 0.78em; color: var(--accent); vertical-align: 0.12em; }
+.ai-date:hover, .ai-date.on { color: var(--accent); border-bottom-width: 2px; }
+.ai-date-pop { width: 248px; }
+/* the title face's old-style figures would sink 「12月13日」 */
+.ai-date-pop b { font-variant-numeric: lining-nums; }
+.ai-date-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ai-date-act:empty { display: none; }
+.ai-date-act .ai-chart-link { justify-self: start; }
 .ai-settings { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .ai-settings .seg { justify-self: start; }
 .ai-settings .seg button { flex: none; padding: 0 14px; white-space: nowrap; }

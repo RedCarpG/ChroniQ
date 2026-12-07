@@ -23,6 +23,7 @@ import { MATTER_NAMES, MAX_RANGE_DAYS, rangeDays, type Matter, type RangeWhen } 
 import { retryNote, type VerifyResult } from '../lib/reading/verify'
 import { CheckDetails, CheckProblems } from './AiSteps'
 import { TermsProvider } from './AiTerms'
+import { datesOfRound } from '../ai/dates'
 import { PickCalendar, readInstead } from './AiStrips'
 import { useFoldLead } from './RightDrawer'
 import { ScrollRow } from './ScrollRow'
@@ -423,6 +424,16 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     [asking?.pick, prompt, aspect, when],
   )
 
+  // The times this conversation's answers may link (docs/rfc/RFC-ai-date-sync.md step 3): the round's
+  // layers and 流月, or its 择日 days; only where a tag can do something (the chart beside, the calendar)
+  const roundSteps = st?.ask.steps
+  const roundPick = pickShown?.result
+  const dates = useMemo(
+    () => (asking?.goTo && roundSteps ? datesOfRound({ steps: roundSteps }) : asking?.openDay && roundPick ? datesOfRound({ pick: roundPick }) : null),
+    [asking?.goTo, asking?.openDay, roundSteps, roundPick],
+  )
+  const dateFollow = useMemo(() => (asking?.goTo ? { goTo: asking.goTo, shown: asking.shown ?? null } : undefined), [asking?.goTo, asking?.shown])
+
   // The conversation as exchanges, each a question and its answer: the latest open, the older folded
   // to their question, 方面 and time, and a line of the answer
   const focusLabel = focusShown
@@ -482,7 +493,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
     setOpened((o) => ({ n: exchanges.length, set: { ...(o.n === exchanges.length ? o.set : {}), [i]: !isOpen(i) } }))
 
   return (
-    <TermsProvider dayMaster={dayMaster}>
+    <TermsProvider dayMaster={dayMaster} dates={dates} follow={dateFollow} openDay={asking?.openDay}>
       <section className="card ai-card" id={id}>
         <div className="ai-head">
           <h3>
