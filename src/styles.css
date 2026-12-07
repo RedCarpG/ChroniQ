@@ -36,6 +36,8 @@
   --shadow: 0 1px 2px rgb(40 40 70 / 0.05), 0 6px 20px rgb(40 40 70 / 0.06);
   /* The gold hairline along the top of a card */
   --edge: rgb(180 138 76 / 0.55);
+  /* What the 解读 brought onto the chart (a 岁运 it shows): a vermilion underline, 天书's --ts-vermilion where it has one */
+  --follow-mark: #b8402c;
   /* The starry background (starfield.ts): by day a pale star chart, by night the night sky */
   --sf-bg: radial-gradient(ellipse 55% 45% at 88% 8%, rgb(214 189 138 / 0.3), transparent 70%),
     radial-gradient(ellipse 50% 45% at 6% 96%, rgb(140 160 210 / 0.22), transparent 70%),
@@ -90,6 +92,7 @@
     --ly-hourly: #a8c95a;
     --shadow: 0 10px 30px rgb(0 0 0 / 0.28);
     --edge: rgb(216 191 140 / 0.5);
+    --follow-mark: #e0503a;
     --sf-bg: radial-gradient(ellipse 55% 45% at 88% 8%, rgb(64 86 170 / 0.3), transparent 70%),
       radial-gradient(ellipse 50% 45% at 6% 96%, rgb(110 70 150 / 0.2), transparent 70%),
       linear-gradient(180deg, #0c1226, #090c18 60%, #0b0d1a);
@@ -140,6 +143,7 @@
   --ly-hourly: #a8c95a;
   --shadow: 0 10px 30px rgb(0 0 0 / 0.28);
   --edge: rgb(216 191 140 / 0.5);
+  --follow-mark: #e0503a;
   --sf-bg: radial-gradient(ellipse 55% 45% at 88% 8%, rgb(64 86 170 / 0.3), transparent 70%),
     radial-gradient(ellipse 50% 45% at 6% 96%, rgb(110 70 150 / 0.2), transparent 70%),
     linear-gradient(180deg, #0c1226, #090c18 60%, #0b0d1a);
@@ -3367,20 +3371,20 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
    岁运盘 with 「回到原来的」, a vermilion underline on the 岁运 brought there, and on a narrow screen a bar at the foot ---------- */
 .ai-chart-link { margin-left: 0; min-height: 32px; height: auto; padding: 2px 10px; font-size: 12.5px; line-height: 1.4; color: var(--accent); white-space: nowrap; }
 .ai-chart-link.shown { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-.ai-rail-shown { margin-left: 4px; color: var(--ts-vermilion, var(--accent)); }
+.ai-rail-shown { margin-left: 4px; color: var(--ts-vermilion, var(--follow-mark)); }
 .ai-conclusion-go { display: flex; margin-top: -4px; }
 .ai-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.fortune.followed { box-shadow: inset 0 -2px 0 var(--ts-vermilion, var(--accent)); }
+.fortune.followed { box-shadow: inset 0 -2px 0 var(--ts-vermilion, var(--follow-mark)); }
 .follow-tag { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; margin: 0 10px 0 auto; font-size: 13px; color: var(--text); }
 .follow-tag + .ghost { margin-left: 0; }
-.follow-tag > span { padding-bottom: 1px; border-bottom: 1px solid color-mix(in srgb, var(--ts-vermilion, var(--accent)) 70%, transparent); }
+.follow-tag > span { padding-bottom: 1px; border-bottom: 1px solid color-mix(in srgb, var(--ts-vermilion, var(--follow-mark)) 70%, transparent); }
 .follow-tag .ghost { margin-left: 0; height: 32px; padding: 0 10px; font-size: 12.5px; }
 .follow-bar {
   position: fixed; left: 50%; bottom: calc(var(--foot-nav-h, 0px) + 12px); z-index: 28; display: flex; align-items: center; gap: 6px;
   max-width: calc(100vw / var(--ui-zoom) - 24px); padding: 4px 6px 4px 14px; font-size: 13px; white-space: nowrap; transform: translateX(-50%);
   color: var(--text); background: var(--surface); border: 1px solid var(--edge, var(--border)); border-radius: 999px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.3);
 }
-.follow-bar-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 2px; font-family: var(--font-title); font-size: 14px; border-bottom: 1px solid var(--ts-vermilion, var(--accent)); }
+.follow-bar-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 2px; font-family: var(--font-title); font-size: 14px; border-bottom: 1px solid var(--ts-vermilion, var(--follow-mark)); }
 .follow-bar .ghost { flex: none; margin-left: 0; height: 32px; padding: 0 10px; font-size: 12.5px; border-radius: 999px; }
 @media print { .follow-bar, .follow-tag .ghost, .ai-chart-link { display: none; } }
 
