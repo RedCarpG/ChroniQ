@@ -3214,7 +3214,10 @@ html.night-red body::after { z-index: 2147483647; background: #ff2a14; mix-blend
 .ai-actions .ghost { margin-left: 0; }
 .ai-actions .primary { padding: 8px 16px; }
 .ai-link { font-size: 13px; }
-.ai-follow { display: flex; gap: 8px; align-items: flex-end; }
+.ai-follow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+/* 「会重新推演：…」 under the box, on a line of its own, with 「只当追问」 (RFC-ai-followup §1.2) */
+.ai-follow .ai-follow-note { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -2px 0 0; }
+.ai-follow .ai-follow-chat { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .ai-follow textarea {
   flex: 1; min-width: 0; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); color: inherit; font: inherit;

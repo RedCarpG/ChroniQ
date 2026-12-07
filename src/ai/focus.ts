@@ -96,63 +96,82 @@ const weekday = (now: Date, wd: number, weeks: number | null) => {
 /**
  * The time a question asks about, counted from `now`; undefined if it names none. `thisYear` is the
  * year 今年 means on the page (the 干支 year from 立春 for 八字, the lunar year for 紫微), the
- * calendar year if not given.
+ * calendar year if not given. `monthYear`: the year a month named alone falls in (a follow-up in a
+ * round about 2027: 「3 月呢」 is 2027's March, RFC-ai-followup §1.2); left out, the nearest such month.
  */
-export function whenOf(text: string, now: Date, thisYear = now.getFullYear()): AiWhen | undefined {
-  const s = text.replace(/\s+/g, ' ')
+export function whenOf(text: string, now: Date, thisYear = now.getFullYear(), monthYear?: number): AiWhen | undefined {
+  return findWhen(text.replace(/\s+/g, ' '), now, thisYear, monthYear)?.when
+}
+
+/** Every time a question names, each once, in the order found (「2028 和 2027 比」: two) */
+export function whensOf(text: string, now: Date, thisYear = now.getFullYear(), monthYear?: number): AiWhen[] {
+  let s = text.replace(/\s+/g, ' ')
+  const out: AiWhen[] = []
+  for (let n = 0; n < 6; n++) {
+    const f = findWhen(s, now, thisYear, monthYear)
+    if (!f) break
+    if (!out.some((w) => sameWhen(w, f.when))) out.push(f.when)
+    // the words read are blanked out, so the next search finds the next time
+    const len = Math.max(f.len, 1)
+    s = s.slice(0, f.at) + '　'.repeat(len) + s.slice(f.at + len)
+  }
+  return out
+}
+
+/** The first time named in `s` (its spaces folded), and where its words stand */
+function findWhen(s: string, now: Date, thisYear: number, monthYear?: number): { when: AiWhen; at: number; len: number } | undefined {
   let m: RegExpExecArray | null
+  const at = (when: AiWhen, x: RegExpExecArray) => ({ when, at: x.index, len: x[0].length })
   // A full date: 2026-12-09, 2026/12/9, 2026年12月9日
   if ((m = /(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*[日号]?/.exec(s)) && valid(+m[1], +m[2], +m[3]))
-    return { kind: 'day', year: +m[1], month: +m[2], day: +m[3] }
+    return at({ kind: 'day', year: +m[1], month: +m[2], day: +m[3] }, m)
   // A month of a year: 2027年3月, 2027-03
   if ((m = /(\d{4})\s*[-/年]\s*(\d{1,2})\s*月?(?![\d日号])/.exec(s)) && +m[2] >= 1 && +m[2] <= 12)
-    return { kind: 'month', year: +m[1], month: +m[2] }
+    return at({ kind: 'month', year: +m[1], month: +m[2] }, m)
   // Relative days
   const rel: [RegExp, number][] = [[/大后天/, 3], [/后天/, 2], [/明天|明日|tomorrow/i, 1], [/今天|今日|today/i, 0], [/昨天|yesterday/i, -1]]
-  for (const [re, n] of rel) if (re.test(s)) return dayOf(plusDays(now, n))
+  for (const [re, n] of rel) if ((m = re.exec(s))) return at(dayOf(plusDays(now, n)), m)
   // 下周三, 这周五, 下下周一, 周六, 星期天, next Wednesday
   if ((m = /(下下|下|这|本|上)?(?:个)?(?:周|星期|礼拜)([一二三四五六日天])/.exec(s))) {
     const weeks = m[1] === '下下' ? 2 : m[1] === '下' ? 1 : m[1] === '上' ? -1 : m[1] ? 0 : null
-    return dayOf(weekday(now, WEEKDAY[m[2]], weeks))
+    return at(dayOf(weekday(now, WEEKDAY[m[2]], weeks)), m)
   }
   if ((m = /\b(next|this)?\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.exec(s))) {
     const wd = EN_WEEKDAYS.indexOf(m[2].toLowerCase()) + 1
-    return dayOf(weekday(now, wd, m[1]?.toLowerCase() === 'next' ? 1 : m[1] ? 0 : null))
+    return at(dayOf(weekday(now, wd, m[1]?.toLowerCase() === 'next' ? 1 : m[1] ? 0 : null)), m)
   }
   // A month and day: 12月9日, 十二月九号, 12/9, Dec 9, 9 December
   if ((m = new RegExp(`${N}\\s*月\\s*${N}\\s*[日号]`).exec(s))) {
     const [mo, d] = [num(m[1]), num(m[2])]
     const y = nearestYear(now, mo, d)
-    if (valid(y, mo, d)) return { kind: 'day', year: y, month: mo, day: d }
+    if (valid(y, mo, d)) return at({ kind: 'day', year: y, month: mo, day: d }, m)
   }
   if ((m = /\b(\d{1,2})\/(\d{1,2})\b/.exec(s))) {
     const [mo, d] = [+m[1], +m[2]]
     const y = nearestYear(now, mo, d)
-    if (valid(y, mo, d)) return { kind: 'day', year: y, month: mo, day: d }
+    if (valid(y, mo, d)) return at({ kind: 'day', year: y, month: mo, day: d }, m)
   }
   const en = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.exec(s)
   if (en) {
     const mo = EN_MONTHS.indexOf((en[1] ?? en[4]).toLowerCase()) + 1
     const d = +(en[2] ?? en[3])
     const y = nearestYear(now, mo, d)
-    if (valid(y, mo, d)) return { kind: 'day', year: y, month: mo, day: d }
+    if (valid(y, mo, d)) return at({ kind: 'day', year: y, month: mo, day: d }, en)
   }
   // Relative months
-  if (/下下(个)?月/.test(s)) return plusMonths(now, 2)
-  if (/下(个)?月|next month/i.test(s)) return plusMonths(now, 1)
-  if (/这(个)?月|本月|this month/i.test(s)) return plusMonths(now, 0)
-  if (/上(个)?月|last month/i.test(s)) return plusMonths(now, -1)
+  const relMonths: [RegExp, number][] = [[/下下(个)?月/, 2], [/下(个)?月|next month/i, 1], [/这(个)?月|本月|this month/i, 0], [/上(个)?月|last month/i, -1]]
+  for (const [re, n] of relMonths) if ((m = re.exec(s))) return at(plusMonths(now, n), m)
   // A month alone: 3月, 三月份 (not 3个月)
   if ((m = new RegExp(`(?<![\\d个])${N}\\s*月份?(?![\\d一二三四五六七八九十日号])`).exec(s))) {
     const mo = num(m[1])
-    if (mo >= 1 && mo <= 12) return { kind: 'month', year: nearestYear(now, mo, 28), month: mo }
+    if (mo >= 1 && mo <= 12) return at({ kind: 'month', year: monthYear ?? nearestYear(now, mo, 28), month: mo }, m)
   }
   // Years
   const years: [RegExp, number][] = [
     [/大后年/, 3], [/后年/, 2], [/明年|来年|next year/i, 1], [/今年|本年|this year/i, 0], [/去年|last year/i, -1], [/前年/, -2],
   ]
-  for (const [re, n] of years) if (re.test(s)) return { kind: 'year', year: thisYear + n }
-  if ((m = /(?<!\d)(19\d{2}|20\d{2}|21\d{2})(?!\d)\s*年?/.exec(s))) return { kind: 'year', year: +m[1] }
+  for (const [re, n] of years) if ((m = re.exec(s))) return at({ kind: 'year', year: thisYear + n }, m)
+  if ((m = /(?<!\d)(19\d{2}|20\d{2}|21\d{2})(?!\d)\s*年?/.exec(s))) return at({ kind: 'year', year: +m[1] }, m)
   return undefined
 }
 
@@ -242,6 +261,52 @@ export function pickRangeOf(text: string, now: Date): RangeWhen | undefined {
 export function readQuestion(text: string, now: Date, thisYear?: number, ranges = false): { aspect?: Exclude<Aspect, '整体'>; when?: AiWhen } {
   const range = ranges ? pickRangeOf(text, now) : undefined
   return { aspect: aspectOf(text), when: range ?? whenOf(text, now, thisYear) }
+}
+
+// ---- A follow-up question (docs/rfc/RFC-ai-followup.md §1) ----
+
+/** 命理 words that hold an aspect's word but ask about the chart, not that 方面 (偏财, 病符, 比肩 …) */
+const TERMS = /[正偏劫]财|[夺争分]财|财星|财库|财官|财[多旺弱]|官杀|病符|病死|死绝|比肩|比劫|夫妻宫|子女宫|官禄宫|财帛宫|疾厄宫/g
+/** A question that asks why or what something means: about the round read, not a new one */
+const EXPLAIN = /为什么|为何|怎么理解|什么意思|是什么|指什么|怎么看出|依据|根据什么|\bwhy\b|\bwhat does\b|\bmean\b/i
+/** A comparison: 「和 2027 比」「对比」「相比」 — no time is read for it (§1.2) */
+const COMPARE = /比较|对比|相比|比起|比一比|(和|跟|与).{0,12}比|哪[一个]?年更|哪年好|\bcompare|\bvs\.?\b|\bversus\b/i
+
+/** What a follow-up asks for: a new round of the steps for another 方面 or time, or a question in the chat */
+export type FollowRead = { kind: 'round'; focus: AiFocus } | { kind: 'chat'; offer?: AiWhen[] }
+
+/** The calendar year a time falls in, where a month alone named in a follow-up goes (none for 本命) */
+const yearOfWhen = (w: AiWhen): number | undefined =>
+  w.kind === 'year' || w.kind === 'month' || w.kind === 'day' ? w.year : w.kind === 'range' ? w.from.year : undefined
+
+/**
+ * A follow-up question read against the round it follows (RFC-ai-followup §1.1, §1.2): another time or
+ * another 方面 named, a new round of the steps for it (what is not named stays as the round had it);
+ * nothing new named, two times named, or a comparison, a question for the chat, offering the times
+ * named that differ from the round's. A month named alone falls in the round's year; relative times
+ * (下个月, 明年) count from today. `times`: 'day' (今日) takes only days from the question, and with
+ * `ranges` a stretch of days (择日) too. Explaining questions (为什么 …) change the 方面 only with a time.
+ */
+export function readFollow(
+  text: string,
+  round: AiFocus,
+  now: Date,
+  thisYear: number,
+  { times = 'chart', ranges = false }: { times?: 'chart' | 'day'; ranges?: boolean } = {},
+): FollowRead {
+  const s = text.replace(/\s+/g, ' ').trim()
+  if (!s) return { kind: 'chat' }
+  const plain = s.replace(TERMS, '　')
+  const fits = (w: AiWhen) => times === 'chart' || w.kind === 'day' || w.kind === 'range'
+  const range = ranges ? pickRangeOf(s, now) : undefined
+  const whens = (range ? [range] : whensOf(s, now, thisYear, yearOfWhen(round.when))).filter(fits)
+  const others = whens.filter((w) => !sameWhen(w, round.when))
+  if (whens.length > 1 || (COMPARE.test(plain) && others.length)) return { kind: 'chat', ...(others.length ? { offer: others } : {}) }
+  const when = others[0]
+  const named = aspectOf(plain)
+  const aspect = named && named !== round.aspect && (when || !EXPLAIN.test(plain)) ? named : undefined
+  if (!when && !aspect) return { kind: 'chat' }
+  return { kind: 'round', focus: { aspect: aspect ?? round.aspect, when: when ?? round.when } }
 }
 
 export { ASPECTS }

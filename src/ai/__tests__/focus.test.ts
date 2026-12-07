@@ -2,7 +2,7 @@
 // goes with the prompt being that year's, that month's or that day's, with the year counted from 立春
 // (八字) or 正月初一 (紫微).
 import { describe, expect, it } from 'vitest'
-import { aspectOf, readQuestion, whenOf } from '../focus'
+import { aspectOf, readFollow, readQuestion, whenOf, whensOf, type AiFocus } from '../focus'
 import { baziPrompt, baziYearOf, dayPrompt, lunarYearOf, ziweiPrompt } from '../prompts'
 import { buildBazi } from '../../lib/bazi'
 import { buildZiwei } from '../../lib/ziwei'
@@ -185,5 +185,64 @@ describe('the 方面 table', () => {
     expect(aspectTableText()).toContain('【学业】')
     expect(aspectTableText('感情')).not.toContain('【事业】')
     expect(aspectTableText('感情')).toContain(ASPECT_GUIDE.感情.ziwei[0])
+  })
+})
+
+describe('a follow-up question (docs/rfc/RFC-ai-followup.md §1.1)', () => {
+  const y2027: AiFocus = { aspect: '事业', when: { kind: 'year', year: 2027 } }
+  const read = (q: string, round = y2027) => readFollow(q, round, NOW, 2026)
+
+  it.each([
+    ['2028 年呢', { aspect: '事业', when: { kind: 'year', year: 2028 } }],
+    ['那感情呢', { aspect: '感情', when: { kind: 'year', year: 2027 } }],
+    ['3 月呢', { aspect: '事业', when: { kind: 'month', year: 2027, month: 3 } }],
+    ['三月份怎么样', { aspect: '事业', when: { kind: 'month', year: 2027, month: 3 } }],
+  ])('%s → a new round', (q, focus) => expect(read(q)).toEqual({ kind: 'round', focus }))
+
+  it.each(['为什么流年是偏阻力？', '哪个月最适合动？', '2027 年要注意什么', '2027年事业要注意什么？'])('%s → the chat', (q) =>
+    expect(read(q)).toEqual({ kind: 'chat' }),
+  )
+
+  it('two times, or a comparison: the chat, offering the time not read yet', () => {
+    expect(read('2028 和 2027 比怎么样')).toEqual({ kind: 'chat', offer: [{ kind: 'year', year: 2028 }] })
+    expect(read('和 2029 年比呢')).toEqual({ kind: 'chat', offer: [{ kind: 'year', year: 2029 }] })
+    expect(whensOf('2028 和 2027 比怎么样', NOW)).toEqual([{ kind: 'year', year: 2028 }, { kind: 'year', year: 2027 }])
+  })
+
+  it('a month alone falls in the round’s year, or for 本命 in the nearest such month', () => {
+    const y2029: AiFocus = { aspect: '财运', when: { kind: 'year', year: 2029 } }
+    expect(read('3 月呢', y2029)).toEqual({ kind: 'round', focus: { aspect: '财运', when: { kind: 'month', year: 2029, month: 3 } } })
+    expect(read('5月呢', { aspect: '财运', when: { kind: 'month', year: 2029, month: 3 } })).toEqual({
+      kind: 'round',
+      focus: { aspect: '财运', when: { kind: 'month', year: 2029, month: 5 } },
+    })
+    // 本命: the March after today (2026-12-05)
+    expect(read('3 月呢', { aspect: '整体', when: { kind: 'natal' } })).toEqual({
+      kind: 'round',
+      focus: { aspect: '整体', when: { kind: 'month', year: 2027, month: 3 } },
+    })
+    // relative times count from today, whatever the round
+    expect(read('下个月呢', y2029)).toEqual({ kind: 'round', focus: { aspect: '财运', when: { kind: 'month', year: 2027, month: 1 } } })
+  })
+
+  it('命理 words holding an aspect’s word, and questions asking why, start no round', () => {
+    expect(read('偏财透出是什么意思？')).toEqual({ kind: 'chat' })
+    expect(read('为什么感情这么差？')).toEqual({ kind: 'chat' })
+    expect(read('比肩多怎么办')).toEqual({ kind: 'chat' })
+    // a time named with it still does
+    expect(read('为什么2028年感情会好？')).toEqual({ kind: 'round', focus: { aspect: '感情', when: { kind: 'year', year: 2028 } } })
+  })
+
+  it('今日: a day, or a stretch of days to pick from', () => {
+    const today: AiFocus = { aspect: '整体', when: day(2026, 12, 5) as AiFocus['when'] }
+    const opts = { times: 'day' as const, ranges: true }
+    expect(readFollow('明天呢', today, NOW, 2026, opts)).toEqual({ kind: 'round', focus: { aspect: '整体', when: day(2026, 12, 6) } })
+    expect(readFollow('下周哪天签约', today, NOW, 2026, opts)).toEqual({
+      kind: 'round',
+      focus: { aspect: '事业', when: { kind: 'range', from: { year: 2026, month: 12, day: 7 }, to: { year: 2026, month: 12, day: 13 }, matter: '签约' } },
+    })
+    // a 'day' page takes no year or month from a follow-up
+    expect(readFollow('明年呢', today, NOW, 2026, opts)).toEqual({ kind: 'chat' })
+    expect(readFollow('今天适合做什么', today, NOW, 2026, opts)).toEqual({ kind: 'chat' })
   })
 })
