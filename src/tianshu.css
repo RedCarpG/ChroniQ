@@ -332,12 +332,23 @@
 .bz-pillars > div > small + b { margin-top: 6px; }
 .bz-links { display: grid; justify-items: center; gap: 4px; margin-top: 16px; font-family: var(--font-title); font-size: 13px; letter-spacing: 0.2em; color: var(--muted); text-align: center; }
 .bz-links span:first-child { color: var(--text); }
-@media (min-width: 900px) {
+@container main (min-width: 740px) {
   .bazi-scene { min-height: 700px; align-content: center; }
   .bz-verse { position: absolute; right: 3%; top: 4px; margin: 0; }
   .bz-margin { position: absolute; left: 3%; top: 4px; margin: 0; }
   .bz-pillars { position: absolute; left: 3%; bottom: 10px; margin: 0; }
   .bz-links { position: absolute; right: 3%; bottom: 14px; justify-items: end; margin: 0; max-width: 260px; text-align: right; }
+  /* In English the top corners run across, so each keeps to its side, set flush to the edge */
+  :root[lang='en'] .bz-verse { align-items: flex-end; max-width: 330px; text-align: right; text-wrap: balance; }
+  :root[lang='en'] .bz-margin { align-items: flex-start; max-width: 330px; text-align: left; text-wrap: balance; }
+  :root[lang='en'] .bz-margin .bazi-moment ul { justify-content: flex-start; }
+}
+/* A narrower column (a smaller window, or the 解读 drawer open beside it): in English the lines at the top
+   corners would reach the dial's ring, so they wrap shorter and the dial gives them room */
+@container main (min-width: 740px) and (max-width: 1039.98px) {
+  :root[lang='en'] :is(.bz-verse, .bz-margin) { max-width: 230px; }
+  :root[lang='en'] .bz-verse b { font-size: 24px; }
+  :root[lang='en'] .bazi-scene:not(.qz-scene, .ziwei-scene) .bazi-hero-dial { width: min(600px, 100% - 400px, var(--scene-h) - 100px); }
 }
 
 /* ---------- 时间轴 (TimelineScene): one life as a long scroll, in 八字's places ---------- */
@@ -386,7 +397,7 @@
 .tl-soon { display: grid; justify-items: center; gap: 4px; margin-top: 16px; font-size: 13px; letter-spacing: 0.2em; color: var(--muted); }
 .tl-soon span:first-child { color: var(--text); }
 .tl-ink { display: none; }
-@media (min-width: 900px) {
+@container main (min-width: 740px) {
   .tl-scene { min-height: 730px; align-content: start; }
   .tl-scroll-scene { margin-top: 300px; }
   .tl-soon { position: absolute; left: 3%; bottom: 14px; justify-items: start; margin: 0; }
@@ -396,8 +407,8 @@
     font-family: 'Ma Shan Zheng', serif; font-size: 240px; line-height: 1; color: #e8d6b0; opacity: 0.05; mix-blend-mode: screen;
   }
 }
-@media (min-width: 900px) { .bz-links.tl-meets { max-width: 380px; } }
-@media (min-width: 1100px) { .bz-note.tl-note { right: auto; left: calc(3% + 110px); top: 8px; bottom: auto; } }
+@container main (min-width: 740px) { .bz-links.tl-meets { max-width: 380px; } }
+@container main (min-width: 1060px) { .bz-note.tl-note { right: auto; left: calc(3% + 110px); top: 8px; bottom: auto; } }
 
 /* ---------- 七政四余 (QizhengView): the sky's round chart in gold light, in 八字's places ---------- */
 :root[data-style] #qizheng-chart.scene .qz-toolbar { justify-content: flex-end; }
@@ -632,7 +643,7 @@
 .st-aspects li.tone-major b { color: var(--accent); }
 .st-aspects li small { margin-left: 8px; font-size: 11px; color: var(--muted); }
 .st-aspects li:is(:hover, .on) { color: var(--accent); }
-@media (min-width: 900px) {
+@container main (min-width: 740px) {
   .star-scene { min-height: 700px; align-content: center; }
   /* on a narrower screen, the wheel smaller, leaving the corners their room */
   .star-scene .st-wheel { width: min(600px, 100% - 440px); }
@@ -646,7 +657,7 @@
    and the chart in it, come down with the window, so nothing is left below to scroll to. --scene-room
    is what the page sets around the scene: the toolbar over it, the card's padding (and 紫微's credit);
    the window is divided by --ui-zoom, the page being zoomed (styles.css: 显示大小). */
-@media (min-width: 900px) {
+@container main (min-width: 740px) {
   :is(.bazi-scene, .star-scene, .tl-scene) { --scene-h: clamp(460px, 100svh / var(--ui-zoom, 1) - var(--scene-room, 140px), var(--scene-max, 700px)); min-height: var(--scene-h); }
   .tl-scene { --scene-max: 730px; }
   /* 时间轴: the room over the scroll (the ink, the columns down each side) gives first; then the scroll
@@ -656,6 +667,19 @@
   .bazi-scene .bazi-hero-dial { width: min(600px, 100%, var(--scene-h) - 100px); }
   .qz-scene .bazi-hero-dial { width: min(620px, 100%, var(--scene-h) - 80px); }
   .star-scene .st-wheel { width: min(600px, 100% - 440px, var(--scene-h) - 100px); }
+}
+/* A narrower column (a smaller window, or the 解读 drawer open beside it): the dials leave the columns of
+   words down each side their room (about 150px), and 星盘's elements in the top right corner are narrower,
+   so they stay clear of the signs round the wheel */
+@container main (min-width: 740px) and (max-width: 1039.98px) {
+  .bazi-scene .bazi-hero-dial { width: min(600px, 100% - 300px, var(--scene-h) - 100px); }
+  .qz-scene .bazi-hero-dial { width: min(620px, 100% - 300px, var(--scene-h) - 80px); }
+  /* 七政's seven bodies, closer, so the row at the foot on the left ends short of 重看起盘 under the dial */
+  .qz-seven { gap: 10px; }
+  .qz-seven b { font-size: 30px; }
+  .st-elements { width: 200px; }
+  .st-elements .sa-el b { font-size: 24px; }
+  .st-elements .sa-el i { letter-spacing: 0.14em; }
 }
 /* The wheel, engraved in gold and lit */
 :root[data-style] .star-wheel { --plate: transparent; background: radial-gradient(circle closest-side, rgb(6 6 26 / 0.66) 92%, transparent 100%); border-radius: 50%; }
@@ -703,7 +727,7 @@
 }
 .td-day { display: flex; align-items: flex-start; gap: 34px; }
 .td-num { display: grid; justify-items: center; }
-.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 16vw, 200px); font-weight: 400; line-height: 0.92; color: var(--text); text-shadow: 0 0 40px rgb(235 227 207 / 0.25); }
+.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text); text-shadow: 0 0 40px rgb(235 227 207 / 0.25); }
 .td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; }
 .td-moon { display: grid; justify-items: center; gap: 8px; margin-top: 46px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .td-moon svg { width: 76px; height: 76px; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.25)); }
@@ -740,7 +764,7 @@
 :root[lang='en'] :is(.td-lunar, .td-margin, .td-yiji > div) { writing-mode: horizontal-tb; letter-spacing: 0.06em; }
 :root[lang='en'] .td-lunar { align-self: center; }
 :root[lang='en'] .td-yiji > div { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
-@media (min-width: 900px) {
+@container main (min-width: 740px) {
   .today-scene { min-height: 470px; align-content: start; }
   .td-margin { position: absolute; left: 3%; top: 12px; }
   .td-yiji { position: absolute; right: 3%; top: 12px; flex-direction: row-reverse; }
@@ -748,8 +772,24 @@
   .td-yiji > div { align-items: flex-start; }
   :root[lang='en'] .td-margin { width: 220px; }
   :root[lang='en'] .td-yiji { flex-direction: column; width: 230px; }
+  /* The day in the room the corners leave it (--td-l and --td-r: about how wide the 节气 column and the 宜忌
+     are at most), so the lunar date never runs into the 宜 */
+  .today-scene { --td-l: 100px; --td-r: 245px; }
+  :root[lang='en'] .today-scene { --td-l: 220px; --td-r: 230px; }
+  .td-day { max-width: calc(100% - 6% - var(--td-l) - var(--td-r) - 32px); }
 }
-@media (max-width: 899px) {
+/* A narrower column (a smaller window, or the 解读 drawer open beside it): the day drawn smaller, its date
+   line in two, and moved over to the middle of the room between the corners */
+@container main (min-width: 740px) and (max-width: 1039.98px) {
+  .td-day { gap: 14px; margin-right: calc(var(--td-r) - var(--td-l)); }
+  .td-moon svg { width: 60px; height: 60px; }
+  .td-num span { max-width: 160px; margin-top: 22px; white-space: normal; text-align: center; letter-spacing: 0.2em; line-height: 1.6; }
+  .td-yiji { gap: 18px; }
+  /* in English the lunar date runs across, so under the day rather than beside it */
+  :root[lang='en'] .td-day { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+  :root[lang='en'] .td-lunar { flex: 1 0 100%; align-items: center; gap: 2px; text-align: center; }
+}
+@container main (max-width: 739.98px) {
   .td-margin, .td-yiji { writing-mode: horizontal-tb; }
   .td-margin { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 14px; writing-mode: horizontal-tb; letter-spacing: 0.1em; }
   .td-yiji { flex-direction: column; gap: 8px; }
@@ -887,7 +927,7 @@
 /* and in the margin, a reader's note in brown ink: what 《滴天髓》 says of the 日主; smaller and fainter than
    the scene's own words, and only where there is room for it */
 .bz-note { display: none; }
-@media (min-width: 1100px) {
+@container main (min-width: 1060px) {
   .bz-note {
     display: flex; position: absolute; right: calc(3% + 6px); bottom: 92px; margin: 0; flex-direction: column; gap: 10px;
     writing-mode: vertical-rl; font-family: 'Ma Shan Zheng', serif; font-size: 17px; line-height: 1.35; letter-spacing: 0.14em;
@@ -905,7 +945,7 @@
    紫微 its 星斗, 北斗 and 南斗, with the line 斗数 begins with; 今日 the day's 候 of the 七十二候; 时间轴 (in
    its scene) 《论语》's line for the age; 星盘, engraved, the Emerald Tablet's line */
 .zw-dipper, .zw-motto, .td-hou, .st-motto { display: none; }
-@media (min-width: 1100px) {
+@container main (min-width: 1060px) {
   .zw-dipper { display: block; position: absolute; width: 150px; height: auto; overflow: visible; pointer-events: none; opacity: 0.6; }
   .zw-dipper polyline { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 0.8; }
   .zw-dipper circle { fill: #140e0a; stroke: var(--accent); stroke-width: 1; }
