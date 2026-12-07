@@ -1,0 +1,153 @@
+/* 问事 as a scene (oracle/OracleView, RFC-oracle-3d S1): the table drawn over the whole screen behind
+   the page (.o3-backdrop, in <body>, outside the zoom), and the page's words laid over it: the title
+   and question at the top left, the six lines on the left, 掷 at the foot, the result panel on the
+   right (a sheet at the bottom when the main column is narrow). Always night here. */
+
+/* The page takes the window's width: its panel lies along the right edge, over the table */
+.app:has(> main .o3) { max-width: none; overflow-x: clip; }
+/* no scrollbar's room kept along the right (the page fits the window; only the panel scrolls) */
+html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
+
+.o3-backdrop { position: fixed; inset: 0; z-index: 0; background: #070605; }
+.o3-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.o3-canvas:active { cursor: grabbing; }
+.o3-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 46%, transparent 45%, rgb(4 3 2 / 0.62) 100%); }
+
+.o3 {
+  --o3-ink: #ebe3cf; --o3-dim: rgb(235 227 207 / 0.66); --o3-faint: rgb(235 227 207 / 0.5); --o3-hair: rgb(235 227 207 / 0.14);
+  --o3-gold: #dcbc7c; --o3-goldl: rgb(220 188 124 / 0.42); --o3-red: #e8604a; --o3-panel: rgb(14 10 8 / 0.94);
+  --o3-xw: 'ZCOOL XiaoWei', 'Noto Serif SC', serif; --o3-serif: 'Noto Serif SC', 'Songti SC', serif;
+  position: relative; height: calc(100dvh / var(--ui-zoom) - 32px - var(--foot-nav-h, 0px)); min-height: 460px;
+  color: var(--o3-ink); font-family: var(--o3-serif); pointer-events: none;
+}
+.o3 :is(button, input, a, .o3-result) { pointer-events: auto; }
+.o3 :is(button, input):focus-visible { outline: 2px solid var(--o3-gold); outline-offset: 3px; }
+
+/* the title and the question */
+.o3-head { position: absolute; left: clamp(0px, 3vw, 40px); top: 14px; width: min(380px, calc(100% - 32px)); }
+.o3-title { margin: 0; font: 400 clamp(34px, 4vw, 46px) / 1.05 var(--o3-xw); letter-spacing: 0.24em; color: var(--o3-ink); text-shadow: 0 0 18px rgb(220 188 124 / 0.25); }
+.o3-sub { margin: 6px 0 14px; font-size: 13px; letter-spacing: 0.24em; color: var(--o3-dim); }
+.o3-ask { display: flex; border-bottom: 1px solid var(--o3-goldl); }
+.o3-ask:focus-within { border-color: var(--o3-gold); }
+.o3-ask input { flex: 1; min-width: 0; height: 40px; font: 16px / 1.4 var(--o3-xw); letter-spacing: 0.08em; color: var(--o3-ink); background: transparent; border: 0; padding: 0 2px; outline: none; }
+.o3-ask input:focus-visible { outline: none; }
+.o3-ask input::placeholder { color: rgb(235 227 207 / 0.45); }
+.o3-asked { margin: 0; font: 18px / 1.5 var(--o3-xw); letter-spacing: 0.12em; overflow-wrap: anywhere; }
+.o3-asked > span, .o3-res-q > span { margin-right: 0.8em; font-size: 13px; letter-spacing: 0.3em; color: var(--o3-gold); }
+.o3-caution { margin: 8px 0 0; font-size: 12px; line-height: 1.6; letter-spacing: 0.04em; color: var(--o3-faint); }
+
+/* the six lines, 初爻 at the bottom */
+.o3-rec {
+  position: absolute; left: clamp(0px, 3vw, 40px); top: 52%; translate: 0 -42%; width: 270px; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column-reverse; gap: 6px;
+}
+.o3-rec li { display: grid; grid-template-columns: 38px 64px 70px auto; align-items: center; gap: 10px; height: 34px; opacity: 0.3; transition: opacity 0.9s; }
+.o3-rec li.on { opacity: 1; }
+.o3-rec li.next { opacity: 0.6; }
+.o3-pos { font-size: 13px; letter-spacing: 0.06em; color: var(--o3-dim); white-space: nowrap; }
+.o3-line { display: flex; gap: 16%; width: 64px; height: 10px; }
+.o3-line > span { flex: 1; background: var(--o3-ink); }
+.o3-line:not(.yang):not(.yin) > span { flex: 1; height: 1px; margin-top: 4.5px; background: rgb(235 227 207 / 0.35); }
+.o3-rec li.chg .o3-line > span, .o3-line.chg > span { background: var(--o3-red); }
+.o3-val { font-size: 13px; color: var(--o3-dim); white-space: nowrap; letter-spacing: 0.06em; }
+.o3-val b { font-weight: 400; color: var(--o3-ink); }
+.o3-val i { margin-left: 6px; font-style: normal; color: var(--o3-red); }
+.o3-coins { display: flex; gap: 3px; }
+.o3-coins span { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--o3-goldl); font-size: 12px; line-height: 18px; text-align: center; color: var(--o3-gold); }
+.o3-coins span.b { color: var(--o3-faint); background: radial-gradient(circle, transparent 3px, rgb(220 188 124 / 0.18) 3.5px); }
+
+.o3-legend { position: absolute; left: clamp(0px, 3vw, 40px); bottom: 10px; margin: 0; font-size: 13px; line-height: 1.7; letter-spacing: 0.06em; color: var(--o3-dim); }
+.o3-legend b { font-weight: 400; color: var(--o3-red); }
+
+/* 掷, what it gave, and what comes next */
+.o3-act {
+  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: min(460px, calc(100% - 32px));
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+}
+.o3-say { margin: 0; min-height: 1.3em; font: 20px / 1.3 var(--o3-xw); letter-spacing: 0.16em; color: var(--o3-ink); }
+.o3-toss {
+  min-width: 148px; height: 56px; padding: 0 30px; font: 22px / 1 var(--o3-xw); letter-spacing: 0.36em; text-indent: 0.36em; color: var(--o3-ink);
+  background: rgb(16 11 8 / 0.55); border: 1px solid var(--o3-goldl); border-radius: 0; cursor: pointer;
+  box-shadow: inset 0 0 0 4px rgb(16 11 8 / 0.55), inset 0 0 0 5px rgb(220 188 124 / 0.16); transition: border-color 0.3s, background 0.3s, opacity 0.4s;
+}
+.o3-toss:hover:not(:disabled) { border-color: var(--o3-gold); background: rgb(40 28 18 / 0.6); }
+.o3-toss:disabled { opacity: 0.4; cursor: default; }
+.o3-hint { margin: 0; min-height: 1.5em; font-size: 14px; line-height: 1.5; letter-spacing: 0.14em; color: var(--o3-dim); }
+.o3-flat-note { margin: 0; font-size: 12px; color: var(--o3-faint); }
+.o3.done :is(.o3-act, .o3-legend) { opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0.6s; }
+
+/* the result panel: along the right, over a shade that fades in from the table */
+.o3-result {
+  position: absolute; right: -16px; top: -16px; bottom: -16px; width: min(480px, 46%); padding: 28px clamp(22px, 3vw, 40px) 32px;
+  background: linear-gradient(90deg, rgb(10 8 7 / 0), var(--o3-panel) 9%); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  opacity: 0; translate: 40px 0; pointer-events: none; transition: opacity 0.9s, translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.o3.done .o3-result { opacity: 1; translate: 0 0; pointer-events: auto; }
+.o3-res-q { margin: 0 0 18px; font: 15px / 1.6 var(--o3-xw); letter-spacing: 0.1em; color: var(--o3-dim); overflow-wrap: anywhere; }
+.o3-hexes { display: flex; align-items: flex-end; gap: clamp(14px, 3vw, 26px); margin-bottom: 14px; }
+.o3-hex { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.o3-hexlines { display: grid; gap: 6px; width: 96px; }
+.o3-hexlines .o3-line { position: relative; width: 82px; height: 9px; }
+.o3-hexlines .o3-line i { position: absolute; left: 90px; top: -5px; font-size: 12px; font-style: normal; color: var(--o3-red); }
+.o3-hexname { font: 400 54px / 1 var(--o3-xw); color: var(--o3-ink); text-shadow: 0 0 22px rgb(220 188 124 / 0.3); }
+.o3-hexfull { font-size: 13px; letter-spacing: 0.08em; color: var(--o3-dim); white-space: nowrap; }
+.o3-hextag { font-size: 13px; font-weight: 600; letter-spacing: 0.3em; color: var(--o3-gold); }
+.o3-arrow { align-self: center; padding-bottom: 40px; font-size: 22px; color: var(--o3-goldl); }
+.o3-changing { margin: 0 0 14px; font-size: 14px; color: var(--o3-dim); }
+.o3-rule { border-top: 1px solid var(--o3-hair); padding-top: 14px; }
+.o3-says { margin: 0 0 10px; font-size: 16px; line-height: 1.7; }
+.o3-grade { display: inline-block; min-width: 1.6em; padding: 0 3px; border: 1px solid var(--o3-goldl); font-size: 12px; text-align: center; color: var(--o3-gold); }
+.o3-rule blockquote { margin: 0; font-size: 14px; line-height: 1.7; color: var(--o3-dim); }
+.o3-rule cite { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: var(--o3-faint); }
+.o3-note { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--o3-faint); }
+.o3-res-h { margin: 20px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.3em; color: var(--o3-gold); }
+.o3-pass { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.o3-pass h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; letter-spacing: 0.12em; color: var(--o3-gold); }
+.o3-pass h4 em { margin-left: 8px; padding: 0 5px; font-size: 12px; font-style: normal; letter-spacing: 0; color: var(--o3-red); border: 1px solid rgb(232 96 74 / 0.6); }
+.o3-pass p { margin: 0; font-size: 19px; line-height: 1.7; letter-spacing: 0.06em; }
+.o3-pass li:not(.main) p { font-size: 17px; color: rgb(235 227 207 / 0.82); }
+.o3-res-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.o3-btn { height: 40px; padding: 0 18px; font: 15px var(--o3-xw); letter-spacing: 0.2em; color: var(--o3-ink); background: transparent; border: 1px solid var(--o3-goldl); cursor: pointer; }
+.o3-btn:hover { border-color: var(--o3-gold); }
+.o3-full { display: grid; gap: 18px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--o3-hair); }
+.o3-full dl { margin: 0; display: grid; gap: 4px; }
+.o3-full dl > div { display: grid; grid-template-columns: 3.2em 1fr; gap: 8px; }
+.o3-full dt { color: var(--o3-dim); }
+.o3-full dd { margin: 0; line-height: 1.7; }
+.o3-full .o3-full-title { font-size: 18px; color: var(--o3-gold); }
+.o3-full div.chg dd { color: var(--o3-red); }
+
+/* the 之卦, the rule and the words come after the 本卦 */
+@keyframes o3-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+.o3.done .o3-later { animation: o3-in 1.1s 1.4s both; }
+.o3.done .o3-later2 { animation: o3-in 1s 2.4s both; }
+.o3.done .o3-later3 { animation: o3-in 1s 3s both; }
+
+/* A narrow main column (a phone, or the 解读 drawer open on a smaller screen): the lines small at the top
+   right, the result a sheet over the lower part, the table moved up above it */
+@container main (width < 740px) {
+  .o3-head { left: 0; top: 6px; width: calc(100% - 150px); }
+  .o3-title { font-size: 32px; }
+  .o3-sub { margin: 4px 0 8px; font-size: 12px; letter-spacing: 0.2em; }
+  .o3-asked { font-size: 15px; }
+  .o3-rec { left: auto; right: 0; top: 10px; translate: none; width: auto; gap: 3px; }
+  .o3-rec li { grid-template-columns: 34px 44px auto; gap: 6px; height: 22px; }
+  .o3-rec .o3-line { width: 44px; height: 7px; }
+  .o3-pos, .o3-val { font-size: 12px; letter-spacing: 0; }
+  .o3-rec .o3-coins, .o3-legend { display: none; }
+  .o3-act { bottom: 8px; }
+  .o3.done .o3-rec { opacity: 0; transition: opacity 0.6s; }
+  .o3-result {
+    left: -16px; right: -16px; top: auto; bottom: -16px; width: auto; height: 64%; padding: 22px 20px 28px;
+    background: linear-gradient(180deg, rgb(10 8 7 / 0.2), var(--o3-panel) 46px); border-top: 1px solid var(--o3-hair); translate: 0 40px;
+  }
+  .o3-hexlines { width: 80px; }
+  .o3-hexlines .o3-line { width: 68px; }
+  .o3-hexlines .o3-line i { left: 74px; }
+  .o3-hexname { font-size: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o3 *, .o3-result { transition-duration: 0.3s !important; translate: none !important; }
+  .o3.done .o3-later, .o3.done .o3-later2, .o3.done .o3-later3 { animation: none; }
+}
