@@ -21,6 +21,10 @@
 //   npm run ai-eval -- pick-score --out <dir>        check each answer-<n>.md (P14 and the rest of the 择日
 //                                                      check) and whether the runs recommend the same days;
 //                                                      prints and writes pick-scores.md
+//   npm run ai-eval -- dates --out <dir>             the date links of the AI 解读 (RFC ai-date-sync step 3): run
+//                                                      src/ai/dates.ts on every answer-<n>.md of a web or 择日
+//                                                      case against that case's list, count wrong links and
+//                                                      coverage; prints and writes dates.md
 //
 // <dir>/<case>/ holds input.md (what the model was given: the web prompt, or for a skill case the
 // chart script's output), meta.json (question, aspect, uncovered, runs), answer-<n>.md, judge-<n>.json.
@@ -31,6 +35,7 @@ import { join } from 'node:path'
 import { CHECKS, checkAnswer, checkConsistency, weighted, type CaseMeta, type CheckResult } from './ai-eval-checks'
 import { PICK_CASES, RUBRIC, SYSTEM, WEB_CASES, firstMessage, focusOf, pickOf, stepsOf } from './ai-eval-cases'
 import { datesIn } from '../src/lib/pickDays'
+import { datesOfRound, findDates, type DateEntry, type DateHit, type DateList } from '../src/ai/dates'
 import { conclusionLead, conclusionRequest, favorSets, layerRequest, leadOf, noteOf } from '../src/lib/reading/requests'
 import { readingRules } from '../src/lib/reading/rules'
 import { retryNote, verifyLayer } from '../src/lib/reading/verify'
@@ -328,6 +333,100 @@ function pickScore() {
   console.log(text)
 }
 
+/**
+ * A link is wrong when the words it covers say another time than its target: another 干支 or layer
+ * word, another year, another day. Read again here on their own, apart from dates.ts's rules.
+ */
+function wrongLink(text: string, h: DateHit): string | null {
+  const w = text.slice(h.start, h.end)
+  const e = h.entry
+  const gz = /[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/.exec(w)?.[0]
+  if (gz && gz !== e.ganzhi) return `干支 ${gz} ≠ ${e.ganzhi}`
+  const word = /大运|运|大限|流年|年|流月|月|流日|日/.exec(w.replace(/\d+\s*年|\d+\s*月|\d+\s*[日号]|农历/g, (x) => (gz ? '' : x)))?.[0]
+  const level = word && ({ 大运: 'decade', 运: 'decade', 大限: 'decade', 流年: 'year', 年: 'year', 流月: 'month', 月: 'month', 流日: 'day', 日: 'day' } as Record<string, string>)[word]
+  if (gz && level && level !== e.level) return `层 ${word} ≠ ${e.level}`
+  const y = /(\d{4})\s*年/.exec(w)
+  if (y && e.level === 'year' && +y[1] !== e.year) return `年 ${y[1]} ≠ ${e.year}`
+  const md = /(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/.exec(w)
+  if (md && (!e.first || e.first.month !== +md[1] || e.first.day !== +md[2])) return `日 ${md[1]}-${md[2]} ≠ ${e.first?.month}-${e.first?.day}`
+  return null
+}
+
+/**
+ * What a reader would take for a time on the list, found more broadly than dates.ts links: each 干支 on
+ * the list wherever it stands (if only one time on the list has it), its year number, its days (a
+ * month's first day too), a 紫微 流月 by its 农历 number, the month asked about.
+ */
+function mentions(text: string, list: DateList): { start: number; end: number; what: string }[] {
+  const out: { start: number; end: number; what: string }[] = []
+  const all = (re: RegExp, what: string) => {
+    for (const m of text.matchAll(re)) out.push({ start: m.index!, end: m.index! + m[0].length, what })
+  }
+  const byGz = new Map<string, DateEntry[]>()
+  for (const e of list.entries) if (e.ganzhi) byGz.set(e.ganzhi, [...(byGz.get(e.ganzhi) ?? []), e])
+  // a 干支 with a word of its level next to it (「丁未年」「大运己亥」), whatever else on the list has it
+  const words: Record<string, string> = { decade: '大运|运|大限', year: '流年|年', month: '流月|月', day: '流日|日' }
+  for (const e of list.entries)
+    if (e.ganzhi) all(new RegExp(`(?:${words[e.level].replace(/\|[年月日运]$/, '')})\\s*${e.ganzhi}|${e.ganzhi}\\s*(?:${words[e.level]})`, 'g'), `${e.layer}${e.ganzhi}`)
+  // a 干支 alone, where only one time on the list has it
+  for (const [gz, es] of byGz) if (new Set(es.map((e) => e.key)).size === 1 && es[0].level !== 'day') all(new RegExp(`${gz}(?![子丑寅卯辰巳午未申酉戌亥])`, 'g'), `${es[0].layer}${gz}`)
+  for (const e of list.entries) {
+    // a year number not in a range, and not the year of a month that is not on the list (「2027 年 5 月」)
+    if (e.level === 'year' && e.year) all(new RegExp(`(?<![\\d–\\-])${e.year}(?![\\d–\\-])(?!\\s*年\\s*\\d{1,2}\\s*月)`, 'g'), `年${e.year}`)
+    if (e.first && (e.level === 'day' || e.level === 'month')) all(new RegExp(`(?<!\\d)${e.first.month}\\s*月\\s*${e.first.day}\\s*[日号]`, 'g'), `${e.layer}${e.first.month}-${e.first.day}`)
+    if (e.lunarMonth) all(new RegExp(`农历\\s*(?:${e.year}\\s*年\\s*)?${e.lunarMonth}\\s*月`, 'g'), `农历${e.lunarMonth}月`)
+    if (e.asked) all(new RegExp(`${e.asked.year}\\s*年\\s*${e.asked.month}\\s*月`, 'g'), `问的${e.asked.year}-${e.asked.month}`)
+  }
+  // overlapping ones are one mention
+  out.sort((a, b) => a.start - b.start || b.end - a.end)
+  return out.filter((m, i) => !out.slice(0, i).some((x) => x.start <= m.start && m.end <= x.end) && !out.slice(0, i).some((x) => m.start < x.end && x.start < m.end))
+}
+
+/** The date links on every answer: wrong ones (must be none) and how many of the mentions are linked */
+function dates() {
+  const rows: string[] = []
+  const misses: string[] = []
+  let wrong = 0
+  let found = 0
+  let covered = 0
+  for (const id of readdirSync(out!).sort()) {
+    const dir = join(out!, id)
+    const web = WEB_CASES.find((c) => c.id === id)
+    const pc = PICK_CASES.find((c) => c.id === id)
+    if (!existsSync(dir) || (!web && !pc)) continue
+    const list = web ? datesOfRound({ steps: stepsOf(web) }) : datesOfRound({ pick: pickOf(pc!).ask.result })
+    for (const f of answersOf(dir)) {
+      // the layers' headings (「## ③ 流年 丙午（2026）」) are the program's, drawn apart from the answer
+      const text = read(join(dir, f)).replace(/^## [①②③④⑤].*$/gm, '')
+      const hits = findDates(text, list)
+      const bad = hits.map((h) => wrongLink(text, h)).filter(Boolean)
+      const ms = mentions(text, list)
+      const linked = ms.filter((m) => hits.some((h) => h.start < m.end && m.start < h.end))
+      // a link with no mention under it is counted too (it should not be there)
+      const loose = hits.filter((h) => !ms.some((m) => h.start < m.end && m.start < h.end))
+      wrong += bad.length + loose.length
+      found += ms.length
+      covered += linked.length
+      for (const m of ms) if (!linked.includes(m)) misses.push(`${id}/${f}: 「${text.slice(Math.max(0, m.start - 6), m.end + 6).replace(/\s+/g, ' ')}」（${m.what}）`)
+      const words = hits.map((h) => text.slice(h.start, h.end)).join('、')
+      rows.push(`| ${id} | ${f} | ${hits.length} | ${bad.length + loose.length}${[...bad, ...loose.map((h) => `多出 ${text.slice(h.start, h.end)}`)].map((x) => `：${x}`).join('')} | ${linked.length}/${ms.length} | ${words || '–'} |`)
+    }
+  }
+  const pct = found ? Math.round((covered / found) * 100) : 0
+  const text = [
+    '| 用例 | 回答 | 链上的 | 错链 | 覆盖 | 链上的字 |',
+    '|---|---|---|---|---|---|',
+    ...rows,
+    '',
+    `错链：${wrong}；覆盖：${covered}/${found}（${pct}%）`,
+    '',
+    '没链上的：',
+    ...misses.map((m) => `- ${m}`),
+  ].join('\n')
+  writeFileSync(join(out!, 'dates.md'), text + '\n')
+  console.log(text)
+}
+
 if (cmd === 'render') render()
 else if (cmd === 'conclude') conclude()
 else if (cmd === 'assemble') assemble()
@@ -335,6 +434,7 @@ else if (cmd === 'call') await call()
 else if (cmd === 'score') score()
 else if (cmd === 'pick-render') pickRender()
 else if (cmd === 'pick-score') pickScore()
+else if (cmd === 'dates') dates()
 else {
   console.error(`不认识的命令：${cmd}`)
   process.exit(2)

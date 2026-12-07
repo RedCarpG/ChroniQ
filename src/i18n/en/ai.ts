@@ -246,4 +246,7 @@ export const AI: Record<string, string> = {
   回到盘上看这个月: 'See this month on the chart',
   左边正在看: 'On the chart now',
   '在日历里看这天 →': 'See this day in the calendar →',
+  // A time in the answer that is on the round's list (RFC ai-date-sync step 3)
+  点开看这段时间: 'tap for this time',
+  择日: 'Picked day',
 }
