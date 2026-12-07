@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
@@ -63,7 +63,8 @@ const TimelinePage = lazy(() => loadTimeline().then((m) => ({ default: m.Timelin
 const loadMoon = () => import('./components/MoonPage')
 const MoonPage = lazy(() => loadMoon().then((m) => ({ default: m.MoonPage })))
 // 问事, with the text of the 周易
-const loadOracle = () => import('./components/OracleView')
+// The preview build has 问事 as a scene (RFC-oracle-3d, until S5); the release, the 2D page
+const loadOracle = (): Promise<{ OracleView: () => ReactNode }> => (__ORACLE_3D__ ? import('./components/oracle/OracleView') : import('./components/OracleView'))
 const OracleView = lazy(() => loadOracle().then((m) => ({ default: m.OracleView })))
 const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { oracle: loadOracle, today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
 const loadedTabs = new Set<Tab>()
@@ -258,7 +259,8 @@ export function App() {
     soundWas.current = settings.sound
   }, [settings.sound])
   // 天象, 观月 and 太阳系 are drawn over the whole screen, their controls laid over it (Immersive)
-  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar'
+  // (and 问事 as a scene, in the preview build)
+  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || (__ORACLE_3D__ && tab === 'oracle')
   // The decorative stars (starfield.ts) step aside on those pages, which draw a sky of their own,
   // and on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
   const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show')

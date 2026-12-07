@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | 2026-12-07 用户定了：第 12 节 A–N 全按默认。按第 10 节 S1→S5 依次做，S2 等 Y5 和抽屉宽度合进 DEV |
+| 状态 | 2026-12-07 用户定了：第 12 节 A–N 全按默认。按第 10 节 S1→S5 依次做。**S1 已做完**（`feature/oracle-3d-stage`，只在预览版），下一步 S2（等抽屉宽度合进 DEV） |
 | 日期 | 2026-12-07 |
 | 范围 | 「占 · 问事」页整页换成 3D 场景：夜里的案几、三枚铜钱，打开就是这一幕；起卦、本卦之卦、考变占、要读的经文、「解读」抽屉、保存记录都在这一幕上完成 |
 | 不改动 | 起卦和读卦引擎（`src/lib/oracle/yijing.ts`）、经文数据（`yijingText.ts`）、AI 提示词（`src/ai/yijingPrompt.ts`、`yijingReport.ts`）、记录的存储格式（`yijingLog.ts` 的 `chroniq.yijingLog.v1`）、别的页面 |
@@ -24,9 +24,9 @@
 
 ### 1.1 画 3D 用什么
 
-| 方案 | 体积（gzip，估计，第 1 步实测写回） | 好处 | 坏处 |
+| 方案 | 体积（gzip；A 是第 1 步实测） | 好处 | 坏处 |
 |---|---|---|---|
-| **A. three.js，命令式**（推荐） | 约 130–160 KB（只引用到的类，`WebGLRenderer` 会带上大部分着色器） | 原型就是 three.js，几乎直接搬；场景只有一个、对象十来个，用不着声明式；React 只管外面的 HTML 层 | 要自己写 `dispose`、尺寸变化、暂停；React 和场景之间用一个小接口通信 |
+| **A. three.js，命令式**（推荐，已用） | **实测（S1，three r187）：three 141.7 KB**（563 KB 未压缩），场景代码 5.4 KB；估计原是 130–160 KB | 原型就是 three.js，几乎直接搬；场景只有一个、对象十来个，用不着声明式；React 只管外面的 HTML 层 | 要自己写 `dispose`、尺寸变化、暂停；React 和场景之间用一个小接口通信 |
 | B. react-three-fiber（+ 不用 drei） | A 再加约 40–50 KB（fiber + react-reconciler） | 场景写成 JSX，状态和 React 一体 | 多一层抽象和版本耦合（r3f 要跟 React 19 的大版本）；对一个十来个物体、动画全是自己算的场景，好处不大；drei 很容易把体积带上去 |
 | C. 自己写 WebGL（像 `MoonGlobe.tsx`） | 最小，约 15–30 KB | 不加依赖 | 阴影、PBR 材质、雾、粒子全要手写，工作量是 A 的好几倍，后面加蓍草、梅花还要再写 |
 
@@ -45,6 +45,7 @@
 ### 1.3 拆包和离线
 
 - 3D 代码只在问事页加载：`OracleView` 本身已经是懒加载（`App.tsx` 的 `loadOracle`）；场景模块再单独 `import()`，three.js 单独成一个 chunk。日历首屏的依赖链里不能出现 three（RFC-oracle-lab 的 O-10，第 1 步加一个构建检查：入口 chunk 和它静态引用的 chunk 里不含 three 的代码）。
+  - **S1 实测：** `vite.config.ts` 用 `manualChunks` 把 three 放进自己的 `three-*.js`（gzip 141.7 KB），场景是 `tableScene-*.js`（5.4 KB），问事页 `OracleView-*.js`（19.5 KB，经文数据在里面，和 2D 页的 20.2 KB 差不多）。检查在 `scripts/__tests__/pwa-build.test.ts` 的第二条：按预览版构建，入口和它静态引用的 chunk 里没有 three，three 只在 `three` 那一个 chunk 里，场景引用它，两者都在 `sw.js` 的预缓存清单里；同一文件第一条加了一句：正式版构建里根本没有 three。
 - 进不进离线预缓存（`scripts/pwa.ts`）：
 
 | 方案 | 说明 |
@@ -146,11 +147,11 @@
 | 项 | 目标 |
 |---|---|
 | 帧率 | 桌面（中档独显 / 近几年核显）高档 60 fps；中档安卓（2022 年左右的骁龙 7 系一类）中档 ≥30 fps，抛的那一秒不掉到 24 以下 |
-| 首次打开问事要下的 | 场景代码 + three ≤ 200 KB（gzip）；静止画面图另算；经文数据照旧（已在问事 chunk 里）。第 1 步实测后写回这里 |
+| 首次打开问事要下的 | 场景代码 + three ≤ 200 KB（gzip）；静止画面图另算；经文数据照旧（已在问事 chunk 里）。**S1 实测 147.1 KB**（three 141.7 + 场景 5.4），问事页本身 19.5 KB |
 | 打开到能掷 | 中档手机 ≤ 1.5 秒（代码已缓存时）；加载时显示「点灯中」（原型的说法） |
 | 闲着时 | 没在动的时候（只剩烛火和烟）降到 30 fps；页面隐藏、被抽屉盖住、滚出视口时停止绘制 |
 | 随尺寸重排 | 用 `ResizeObserver` 看场景容器，不只看窗口：转屏、改窗口、开关抽屉都**随时**重排（原型只在加载时按横竖判断一次）。烛台、香炉、镜头位置都写成宽高比的连续函数，不是两套固定布局 |
-| 显示大小 | `.app` 上有 CSS `zoom`（`--ui-zoom`），画布在里面时尺寸和指针坐标会被放大一次。画布按 `clientWidth × devicePixelRatio` 设大小，拖动时把指针坐标除以 zoom；或者像抽屉一样把画布放到 `.app` 外面。第 1 步定一种并写测试 |
+| 显示大小 | `.app` 上有 CSS `zoom`（`--ui-zoom`），画布在里面时尺寸和指针坐标会被放大一次。画布按 `clientWidth × devicePixelRatio` 设大小，拖动时把指针坐标除以 zoom；或者像抽屉一样把画布放到 `.app` 外面。**S1 定了后一种：** 画布在 `createPortal` 到 `<body>` 的 `.o3-backdrop` 里（和观月的背景一样），不受 zoom，尺寸就是它自己的 `clientWidth/Height × devicePixelRatio`（`ResizeObserver` 看画布），拖动坐标原样用。组件测试查画布不在 `.app` 里；1536×730（zoom 1.15）截图里画布 1536 宽、拖动和让位都对 |
 
 ## 8. 英文、繁體、分享，以及 Y5 / Y6
 
@@ -195,6 +196,24 @@ src/lib/oracle/
 - 构建检查：入口 chunk 不含 three；实测 three 和场景 chunk 的 gzip 大小，写回第 1、7 节。
 - **测试：** `tossPlan`：三枚钱的 8 种字背组合 × 几百个种子，落面和定的一致、落点和路线两两不相交、总时长在范围内、同种子结果相同；`OracleView` 组件测试里把场景模块换成假的，测掷六次出结果、WebGL 失败也能起卦。
 - **截图：** 四个尺寸 × 开场 / 掷了三爻 / 出结果，加 reduced-motion 的结果；用 `?seed=` 固定。正式版构建里问事仍是 2D 页（打开看一眼）。
+
+**S1 做了（2026-12-07，`feature/oracle-3d-stage`）：**
+
+- 依赖 `three` 0.187（`@types/three` 在 devDependencies）。开关 `__ORACLE_3D__`（`vite.config.ts` 的 `define`，`src/globals.d.ts` 声明）：预览版为 true，`App.tsx` 的 `loadOracle` 选新页，并把问事算进全屏页（`immersive`：顶栏折起、背后的星点让开）；正式版为 false，构建里没有新页和 three。
+- `src/lib/oracle/tossPlan.ts`：纯函数，`planToss(backs, seed, from)` 给三枚钱各一条路线（收拢到手边 → 抛物线翻转 → 落毡弹两下 → 余震），`coinPose(plan, i, t)` 取某一刻的位置和朝向（自带几行四元数，不依赖 three）。先试 24 组错开的落点和时序，逐 1/240 秒检查任两枚中心距离 ≥ 2.1（两枚钱外接球不相交）；都不行时三枚一起原地抛起、翻转、落回原处（彼此距离不变，一定不碰）。`planSettle` 直接摆好（reduced-motion 用）。
+- `src/components/oracle/scene/`：`tableScene.ts`（`createTableScene`，从原型搬来：案几、毡、烛台、香炉和烟、雾和远处光点、三枚钱、镜头呼吸和拖动、让位）、`coin.ts`（钱的几何和三种材质）、`textures.ts`（程序生成的贴图，钱文用已打包的思源宋体 600 画）。接口照第 9 节，只少了 `setQuality`（S4）；事件只有每次 `toss` 的 Promise 和 `onLost`。页面隐藏时停画，reduced-motion 时只在有变化时画一帧、烛火和烟静止。
+- 新页 `src/components/oracle/OracleView.tsx` + `OracleResult.tsx` + `oracle3d.css`：左上标题、问题、「仅供参考」一句；左侧六爻记录（初爻在下，老阴老阳朱红标出，三枚字背）；下方「掷」和每掷念一句（`aria-live`）；六掷后结果面板（本卦 → 之卦、变爻、规则和朱熹原文、A/B、要读的经文、全文展开、「再问一事」）。`?seed=N` 固定字背和路线。没有 WebGL 或上下文丢了：深色底 + 同样的 HTML 层，下面一句「这台设备画不了三维画面，照样可以起卦」。
+- 两页共用的「规则一句话」「经文用简繁」挪到 `src/components/oracle/readingWords.ts`，2D 页改成从那里引用（逻辑不变）。英文词典补了新页的词（`src/i18n/en/oracle.ts`）。
+- 测试：`tossPlan.test.ts`（8 种字背 × 300 个种子：落面对、两两不相交、总时长 1.8–3.2 秒、同种子同结果；连掷六次从上一次的落点接着不相交；挤在一起时退回原地抛也不相交；路线连续；直接摆好也分得开）；`OracleScene.test.tsx`（场景换成假的：掷六次出结果、每掷的路线种子不同、WebGL 失败和上下文丢失都照样起卦、画布不在 `.app` 里、`?seed=` 两次结果相同、「再问一事」复位、离开页面时 `dispose`）；两个构建检查见第 1.3 节。
+- 截图（dev-assets `chroniq/oracle-3d/s1/`）：1440×900、1440×780、1536×730、390×844 各「开场 / 掷了三爻 / 出结果 / 减少动态的结果」，加一张空中、没有 WebGL 的两张，和正式版仍是 2D 页的一张。
+
+**和本 RFC 不一样的地方：**
+
+- three r155 以后灯光按物理单位、十六进制颜色按 sRGB 换算，原型（r128）的样子会暗很多。场景里关了 three 的颜色管理（`ColorManagement.enabled = false`，three 只有这个场景用），点光源衰减改成 0.75、亮度按原型的落点重新配，看起来和原型一致。
+- 手机（主栏 <740px）的结果是下面 64% 高、自己滚动的一张面板，上面露出案几（照原型），不是第 3.1 节说的「整页往下滚」：整页滚时固定在背后的画布不会跟着走，反而更怪。S2 做抽屉时可以再看。
+- 宽屏让位时案几往左挪的是面板宽度的约 1/3（不是正好挪到剩下空间的正中），镜头同时拉远一点：左边还有六爻记录，挪太多铜钱会压到记录上。
+- 落地的声音没有搬（第 6 节归 S3，跟网站的「音效」设置）；`quality.ts` 和画质分档归 S4。竖排「问事」、天书 / 经典两种 HTML 层归 S3，现在只有一种（暖色夜，站酷小薇 + 思源宋体）。
+- 这一页去掉了根元素固定留出的滚动条位置（`scrollbar-gutter`），不然右边会露出一条底色。
 
 ### S2 `feature/oracle-3d-flow`：起卦方式、「解读」、记录（等 Y5 和抽屉宽度合进 `DEV` 后开工）
 
