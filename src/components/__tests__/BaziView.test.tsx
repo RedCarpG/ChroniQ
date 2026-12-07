@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import './dom'
-import { fireEvent, render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_AI, saveAi } from '../../ai/settings'
 import { DEFAULT_SCHOOLS } from '../../lib/schools'
 import { BaziView } from '../BaziView'
 
@@ -100,5 +101,125 @@ describe('BaziView 岁运 picks', () => {
     fireEvent.click(row.picked(year)!)
     // Only the 大运 is left, e.g. 甲申運，合参命主原局 (運: proper nouns default to 繁體)
     expect(note()).toMatch(/^\p{Script=Han}{2}運，合参命主原局$/u)
+  })
+})
+
+describe('BaziView following the 解读 (docs/rfc/RFC-ai-date-sync.md)', () => {
+  const sse = (...texts: string[]) =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const t of texts) c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`))
+          c.close()
+        },
+      }),
+    )
+  /** A model that copies the opening it is told to and ends each layer with a 小结 */
+  const model = () =>
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string)
+      const user = body.messages[body.messages.length - 1].content as string
+      const lead = /第一句照抄「([^」]+?)。?」/.exec(user)?.[1] ?? ''
+      const which = /只写「([^」]+)」/.exec(user)?.[1] ?? '结论'
+      return sse(`${lead}。`, `这里写${which}。\n小结：${which}写完。`)
+    })
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** The 岁运 as set up by hand, then a reading of 2027 written */
+  async function read() {
+    saveAi({ ...DEFAULT_AI, provider: 'openai', openai: { baseUrl: 'https://api.example.com/v1', apiKey: 'k', model: 'test-model' } })
+    vi.stubGlobal('fetch', model())
+    const view = setUp()
+    // by hand first: the first 大运, its 流日 left out
+    fireEvent.click(view.row.chips(view.decade)[0])
+    fireEvent.click(view.row.picked(view.day)!)
+    const before = { columns: view.columns(), note: view.note(), picked: view.rows.map((r) => view.row.picked(r)?.textContent ?? null) }
+    fireEvent.change(screen.getByLabelText('想问的问题'), { target: { value: '2027年事业怎么样？' } })
+    fireEvent.click(screen.getByText('提问'))
+    await waitFor(() => expect(document.querySelector('.ai-conclusion')?.textContent).toContain('这里写结论'))
+    const link = () => document.querySelector<HTMLButtonElement>('.ai-conclusion button.ai-chart-link')
+    return { ...view, before, link }
+  }
+  const tag = () => document.querySelector('.follow-tag')
+  const fullStored = () => localStorage.getItem('chroniq-chart-full')
+  const switchFull = () => document.querySelector('.natal-view button[aria-pressed="true"]')?.textContent
+
+  it('shows the time asked about from 简洁 in 详细 for now, leaving out the finer levels, and goes back', async () => {
+    const v = await read()
+    expect(switchFull()).toBe('简洁')
+    const stored = JSON.stringify({ ...localStorage })
+    expect(v.link()?.textContent).toBe('左边看 2027丁未年 ←')
+    fireEvent.click(v.link()!)
+    // the 大运 then and the 流年, 流月 and 流日 left out (as the reading read it)
+    expect(v.columns()).toEqual(['流年', '大運'])
+    expect(v.note()).toContain('2027丁未年')
+    expect(v.row.picked(v.year)?.classList.contains('followed')).toBe(true)
+    expect(v.row.picked(v.decade)?.classList.contains('followed')).toBe(true)
+    expect(v.row.picked(v.month)).toBeNull()
+    expect(tag()?.textContent).toContain('跟着解读：2027丁未年')
+    // 详细 for now: the switch says so, nothing is written to storage
+    expect(switchFull()).toBe('详细')
+    expect(fullStored()).toBeNull()
+    expect(JSON.stringify({ ...localStorage })).toBe(stored)
+    // the drawer says the chart shows it, and marks the layer on the rail
+    expect(document.querySelector('.ai-conclusion .ai-chart-link')?.textContent).toContain('左边正在看')
+    expect(document.querySelectorAll('.ai-rail-shown')).toHaveLength(1)
+
+    // 回到原来的: the picks from before (流日 out), 简洁 again, the tag gone
+    fireEvent.click(screen.getByText('回到原来的', { selector: '.follow-tag button' }))
+    expect(v.columns()).toEqual(v.before.columns)
+    expect(v.note()).toBe(v.before.note)
+    expect(v.rows.map((r) => v.row.picked(r)?.textContent ?? null)).toEqual(v.before.picked)
+    expect(tag()).toBeNull()
+    expect(switchFull()).toBe('简洁')
+    expect(JSON.stringify({ ...localStorage })).toBe(stored)
+  })
+
+  it('goes back to the first picks however often it followed, and stops once a 岁运 is picked by hand', async () => {
+    const v = await read()
+    fireEvent.click(v.link()!)
+    // a layer of the rail: the 大运 alone
+    fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.ai-rail-step')[1])
+    fireEvent.click(document.querySelector<HTMLButtonElement>('.ai-layer button.ai-chart-link')!)
+    expect(v.columns()).toEqual(['大運'])
+    fireEvent.click(screen.getByText('回到原来的', { selector: '.follow-tag button' }))
+    expect(v.columns()).toEqual(v.before.columns)
+    expect(v.rows.map((r) => v.row.picked(r)?.textContent ?? null)).toEqual(v.before.picked)
+
+    // followed, then a 流月 picked by hand: the reader's own pick stays, nothing to go back to
+    fireEvent.click(v.link()!)
+    expect(tag()).not.toBeNull()
+    fireEvent.click(v.row.chips(v.month)[3])
+    expect(tag()).toBeNull()
+    expect(v.columns()).toEqual(['流月', '流年', '大運'])
+    expect(document.querySelectorAll('.fortune.followed')).toHaveLength(0)
+    // the switch pressed by hand is the reader's choice, kept as usual
+    expect(switchFull()).toBe('详细')
+    fireEvent.click(screen.getByText('简洁', { selector: '.natal-view button' }))
+    expect(switchFull()).toBe('简洁')
+    expect(fullStored()).toBeNull()
+    fireEvent.click(screen.getByText('详细', { selector: '.natal-view button' }))
+    expect(fullStored()).toBe('on')
+  })
+
+  it('on a narrow screen folds the drawer and leaves a bar to get back to the reading', async () => {
+    const wide = window.matchMedia
+    window.matchMedia = ((q: string) => ({ ...wide(q), matches: /prefers-reduced-motion: reduce/.test(q) })) as typeof window.matchMedia
+    try {
+      const v = await read()
+      fireEvent.click(document.querySelector('.right-drawer-handle')!)
+      expect(document.querySelector('.right-drawer.open')).not.toBeNull()
+      expect(v.link()?.textContent).toBe('回到盘上看 2027丁未年')
+      fireEvent.click(v.link()!)
+      expect(document.querySelector('.right-drawer.open')).toBeNull()
+      expect(document.querySelector('.follow-bar')?.textContent).toContain('2027丁未年')
+      fireEvent.click(screen.getByText(/回到解读/))
+      expect(document.querySelector('.right-drawer.open')).not.toBeNull()
+      expect(document.querySelector('.follow-bar')).toBeNull()
+      // the tag by the 岁运盘 stays
+      expect(tag()).not.toBeNull()
+    } finally {
+      window.matchMedia = wide
+    }
   })
 })

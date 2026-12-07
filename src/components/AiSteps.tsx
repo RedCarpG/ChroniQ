@@ -13,8 +13,11 @@ import { layerSources, splitLayer } from '../lib/reading/split'
 import type { VerifyResult } from '../lib/reading/verify'
 import type { Verdict } from '../lib/steps'
 import { stepsText, type Steps } from '../lib/stepsText'
-import { useSettings, useT } from '../settingsContext'
+import { useSettings, useT, useTerm } from '../settingsContext'
+import { goToOfLayer, goToOfWhen, sameGoTo, type ChartGoTo } from '../lib/chartTime'
 import { AiText } from './AiText'
+import { drawerCovers, useDrawer } from './RightDrawer'
+import { monthDayText } from './BirthForm'
 import { Termed } from './AiTerms'
 import { MonthStrip } from './AiStrips'
 import { RecordNote } from './AiLibrary'
@@ -224,8 +227,11 @@ export function LayerRail({
   onPick,
   panel,
   marks,
+  shownAt = -1,
 }: {
   steps: Steps
+  /** The layer the chart page is showing now (followed from here), marked ◂ */
+  shownAt?: number
   /** The layer opened under the rail */
   open?: number | null
   onPick?: (i: number) => void
@@ -246,6 +252,11 @@ export function LayerRail({
               {mark && (
                 <span className={`ai-rail-mark ${mark}`} title={mark === 'writing' ? t('正在写') : mark === 'error' ? t('这一层没写成') : t('未通过核对')}>
                   {mark === 'writing' ? '…' : '!'}
+                </span>
+              )}
+              {shownAt === i && (
+                <span className="ai-rail-shown" title={t('左边正在看')} aria-label={t('左边正在看')}>
+                  ◂
                 </span>
               )}
             </span>
@@ -273,6 +284,70 @@ export function LayerRail({
         )
       })}
     </nav>
+  )
+}
+
+/** A time the 解读 can show on the chart, in the page's language: 「甲申运」「2027丁未年」「癸卯月」「3月10日」 */
+export function useGoToText() {
+  const t = useT()
+  const term = useTerm()
+  const { language } = useSettings()
+  return (g: ChartGoTo) => {
+    const gz = term(g.ganzhi ?? '')
+    switch (g.level) {
+      case 'decade':
+        return `${gz}${term('运')}`
+      case 'year':
+        return t('{year}{ganzhi}年', { year: g.at.year, ganzhi: gz })
+      case 'month':
+        return t('{ganzhi}月', { ganzhi: gz })
+      default:
+        return monthDayText(language, g.at.month, g.at.day)
+    }
+  }
+}
+
+/** The chart page's side of a reading (AiAsk.goTo, .shown): how it shows a time, and what it shows now */
+export interface ChartFollow {
+  goTo: (g: ChartGoTo) => void
+  shown: ChartGoTo | null
+}
+
+/**
+ * 「左边看 … ←」: shows a time on the chart page (docs/rfc/RFC-ai-date-sync.md §3.2). Where the drawer
+ * lies over the page it folds first and reads 「回到盘上看 …」; the time the page shows now is said, not
+ * offered again. `what` names it in place of the time: this layer, this month.
+ */
+export function ChartLink({ target, follow, what }: { target: ChartGoTo | null; follow?: ChartFollow; what?: 'layer' | 'month' }) {
+  const t = useT()
+  const text = useGoToText()
+  const drawer = useDrawer()
+  if (!target || !follow) return null
+  if (sameGoTo(target, follow.shown)) return <span className="ai-chart-link shown">◂ {t('左边正在看')}</span>
+  const covers = drawerCovers()
+  const label =
+    what === 'layer'
+      ? covers
+        ? t('回到盘上看这一层')
+        : t('左边看这一层 ←')
+      : what === 'month'
+        ? covers
+          ? t('回到盘上看这个月')
+          : t('左边看这个月 ←')
+        : covers
+          ? t('回到盘上看 {what}', { what: text(target) })
+          : t('左边看 {what} ←', { what: text(target) })
+  return (
+    <button
+      type="button"
+      className="ghost ai-chart-link"
+      onClick={() => {
+        if (covers) drawer?.setOpen(false)
+        follow.goTo(target)
+      }}
+    >
+      {label}
+    </button>
   )
 }
 
@@ -304,8 +379,11 @@ export function SteppedView({
   onNoted,
   model,
   onMonth,
+  follow,
 }: {
   state: SteppedState
+  /** The chart page beside: a time shown on it from here; left out, no such buttons */
+  follow?: ChartFollow
   /** A 流月 of the strip read on its own (the steps run again for that month); left out, no button */
   onMonth?: (m: { year: number; month: number }) => void
   /** The model writing now: a reused layer written by another is named */
@@ -350,7 +428,14 @@ export function SteppedView({
   return (
     <div className="ai-steps">
       <div className="ai-steps-head" ref={head}>
-        <LayerRail steps={s} open={open} onPick={pick} panel={panelId} marks={state.layers.map(railMark)} />
+        <LayerRail
+          steps={s}
+          open={open}
+          onPick={pick}
+          panel={panelId}
+          marks={state.layers.map(railMark)}
+          shownAt={follow ? s.layers.findIndex((l) => sameGoTo(goToOfLayer(l), follow.shown)) : -1}
+        />
       </div>
       <div ref={layerBox} id={panelId} className="ai-layer-box">
         {open !== null && (
@@ -365,6 +450,7 @@ export function SteppedView({
             onRerun={onRerun}
             onNoted={onNoted}
             onClose={() => setOpen(null)}
+            follow={follow}
           />
         )}
       </div>
@@ -373,6 +459,7 @@ export function SteppedView({
           <div className="ai-conclusion-head">
             <span className="ai-conclusion-title">{t('结论')}</span>
             <Tone verdict={s.verdict} near={s.near} />
+            {!folded && <ChartLink target={goToOfWhen(s.when)} follow={follow} />}
             {folded ? (
               <span className="ai-conclusion-line">{lineText}</span>
             ) : (
@@ -399,7 +486,7 @@ export function SteppedView({
           )}
         </section>
       )}
-      {s.system === 'bazi' && s.months && s.when.kind === 'year' && <MonthStrip year={s.when.year} months={s.months} onMonth={onMonth} />}
+      {s.system === 'bazi' && s.months && s.when.kind === 'year' && <MonthStrip year={s.when.year} months={s.months} onMonth={onMonth} follow={follow} />}
       {full && (
         <details className="ai-basis-text">
           <summary>{t('整份程序依据')}</summary>
@@ -425,7 +512,9 @@ function LayerCard({
   onRerun,
   onNoted,
   onClose,
+  follow,
 }: {
+  follow?: ChartFollow
   s: Steps
   i: number
   view: LayerView
@@ -456,6 +545,7 @@ function LayerCard({
         )}
         {v.aboveRerun && <span className="ai-layer-note muted">{t('上一层已重推')}</span>}
         <span className="ai-layer-tools">
+          <ChartLink target={goToOfLayer(l)} follow={follow} what="layer" />
           {(v.status === 'done' || v.status === 'error') && !busy && (
             <button type="button" className="ghost ai-rerun" title={t('重推这一层')} aria-label={t('重推这一层')} onClick={() => onRerun(i)}>
               ↻
