@@ -2,6 +2,10 @@
 import './dom'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { startHantDom } from '../../hantDom'
+import { loadHant } from '../../lib/hant'
+import { DEFAULT_SETTINGS } from '../../lib/settings'
+import { SettingsContext } from '../../settingsContext'
 import { exportCasts } from '../../lib/oracle/yijingBackup'
 import { LOG_KEY, loadLog, type SavedCast } from '../../lib/oracle/yijingLog'
 import { OracleView as OracleView2D } from '../OracleView'
@@ -84,3 +88,25 @@ describe.each([
     expect(container.querySelector('.oracle-import-plan')).toBeNull()
   })
 })
+
+describe('问事 in 繁體, on the 2D page', () => {
+  it('turns 为主 with the rest of the page, keeping the words of the text as the script has them', async () => {
+    await loadHant()
+    // 九二 and 六四 change: both lines are read, the upper one first
+    localStorage.setItem(LOG_KEY, JSON.stringify([{ ...cast(1), values: [7, 9, 8, 6, 7, 8] }]))
+    const stop = startHantDom()
+    try {
+      const { container } = render(
+        <SettingsContext.Provider value={{ ...DEFAULT_SETTINGS, language: 'zh-Hant' }}>
+          <OracleView2D />
+        </SettingsContext.Provider>,
+      )
+      fireEvent.click(container.querySelector<HTMLButtonElement>('.oracle-saved-open')!)
+      await waitFor(() => expect(container.querySelector('.oracle-passages em')!.textContent).toBe('爲主'))
+      for (const q of container.querySelectorAll('.oracle-passages q')) expect(q.hasAttribute('data-no-hant')).toBe(true)
+    } finally {
+      stop()
+    }
+  })
+})
+

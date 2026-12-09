@@ -20,7 +20,7 @@ import { yijingPrompt } from '../../ai/yijingPrompt'
 import { castFromValues, tossCoins, tossYarrow, type LineValue, type Random } from '../../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../../lib/oracle/yijingLog'
 import { seeded } from '../../lib/oracle/tossPlan'
-import { useT } from '../../settingsContext'
+import { useSettings, useT } from '../../settingsContext'
 import { AiAnalysis } from '../AiAnalysis'
 import { RightDrawer, useDrawerWidth } from '../RightDrawer'
 import { METHODS } from './methods'
@@ -100,6 +100,8 @@ type SceneState = 'loading' | 'ready' | 'flat'
 
 export function OracleView() {
   const t = useT()
+  // the record's coin marks are one letter in English (heads, tails do not fit a coin)
+  const english = useSettings().language === 'en'
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState(false)
   const [method, setMethod] = useState<CastMethod>('coins')
@@ -457,10 +459,10 @@ export function OracleView() {
               {l?.stalks ? (
                 <span className="o3-stalks">{l.stalks}</span>
               ) : (
-                <span className="o3-coins">
+                <span className="o3-coins" role={l?.backs ? 'img' : undefined} aria-label={l?.backs ? facesSaid(l.backs) : undefined}>
                   {l?.backs?.map((b, k) => (
-                    <span key={k} className={b ? 'b' : ''}>
-                      {b ? t('背') : t('字')}
+                    <span key={k} className={b ? 'b' : ''} aria-hidden="true">
+                      {english ? (b ? 'T' : 'H') : b ? t('背') : t('字')}
                     </span>
                   ))}
                 </span>

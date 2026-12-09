@@ -191,7 +191,7 @@ describe('问事 as a scene: 记录', () => {
       expect(recordValues(container)).toEqual(c.values)
       const result = container.querySelector<HTMLElement>('.o3-result')!
       expect(result.querySelector('.o3-hexfull')!.textContent).toContain(`第 ${castFromValues(c.values).ben.number} 卦`)
-      expect(result.querySelector('.o3-res-kept')!.textContent).toMatch(/^保存于 /)
+      expect(result.querySelector('.o3-res-kept')!.textContent).toMatch(/^保存于 \d{4}-\d{2}-\d{2}$/)
       expect(result.textContent).toContain(c.question)
       expect(within(result).queryByText('保存这一卦')).toBeNull()
       expect(within(result).getByText('起新的一卦')).toBeTruthy()

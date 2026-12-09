@@ -13,7 +13,12 @@ const FILE_ERRORS: Record<CastsFileError, string> = {
   newer: '这个文件来自更新版本的星曆，请先刷新页面再导入。',
 }
 
-export const shortDate = (at: number) => new Date(at).toLocaleDateString()
+/** The day a cast was made, 2026-12-07, in local time: the same in every language and browser (the
+ *  browser's own date order is 12/7/2026 in an English browser, whatever the page's language) */
+export const shortDate = (at: number) => {
+  const d = new Date(at)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 export function SavedList({
   log,
