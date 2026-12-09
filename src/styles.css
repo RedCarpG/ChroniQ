@@ -386,7 +386,18 @@ footer .about-badges { margin-left: 0; }
   .app.page-calendar .month-window { flex: 1; min-height: 0; }
   .app.page-calendar .month-window:not(.scrolling) .grid.days { height: 100%; grid-template-rows: repeat(6, minmax(0, 1fr)); }
   .app.page-calendar .grid.days .day { aspect-ratio: auto; min-height: 0; }
+  /* The rows are set here (and in px while scrolling), never by the cells, so each day can be
+     measured: on a short screen the cells are too low for a 天象 or 命盘 line under the 干支 */
+  .app.page-calendar .grid.days .day { container: day / size; }
   .app.page-calendar .detail { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}
+/* A day too low for its marks (a laptop screen, a wide window that is not tall): the 天象 line
+   shrinks to its ✦ in the bottom-left corner and the 命盘 line to the purple dot under the date;
+   the day's tooltip and panel keep the words */
+@container day (height < 72px) {
+  .day-marks { position: absolute; left: 5px; bottom: 2px; }
+  .day .sky-line { width: 1.1em; text-overflow: clip; }
+  .day .mine-line { display: none; }
 }
 
 .cal-head { position: relative; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -745,7 +756,7 @@ button.fortune:disabled:hover { background: var(--surface); }
 
 @media (max-width: 860px) {
   .calendar-layout { grid-template-columns: 1fr; }
-  .elements, .five-stars { grid-template-columns: repeat(3, 1fr); }
+  .elements { grid-template-columns: repeat(3, 1fr); }
   .kv.inline { grid-template-columns: repeat(2, auto 1fr); }
 }
 @media (max-width: 480px) {
@@ -781,7 +792,7 @@ button.fortune:disabled:hover { background: var(--surface); }
 .school-mark { vertical-align: 1px; margin-left: 3px; }
 .school-dot {
   display: inline-block; width: 14px; height: 14px; border-radius: 50%; text-align: center; cursor: help;
-  background: var(--earth); color: #fff; font-size: 10px; font-weight: 700; line-height: 14px;
+  background: var(--earth); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 14px;
 }
 .pillars .row-shensha td div { white-space: nowrap; }
 @media (max-width: 480px) {
@@ -1169,13 +1180,13 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 }
 .m-禄 { background: var(--good); }
 .m-权 { background: #8a4fbf; }
-.m-科 { background: var(--water); }
+.m-科 { background: var(--water); color: var(--on-accent); }
 .m-忌 { background: var(--bad); }
 .palace-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; font-size: 12px; }
 .palace-decadal { color: var(--muted); }
 .palace-name { font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
 .palace.soul .palace-name { color: var(--accent); }
-.body-tag { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--earth); color: #fff; }
+.body-tag { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--earth); color: var(--on-accent); }
 .palace-gz { color: var(--muted); }
 .palace-cs { position: absolute; top: 8px; right: 8px; font-size: 10px; color: var(--muted); }
 .ziwei-center {
@@ -1912,6 +1923,11 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 
 /* 五星 under the 五行 bars, one under each */
 .five-stars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 8px; }
+/* three to a row on a narrow window, as .elements: the rule beside .elements' (max-width: 860px) came
+   before this one and lost, leaving a phone five 37px cells with 「井宿 · 地平上 14°」 cut to two characters */
+@media (max-width: 860px) {
+  .five-stars { grid-template-columns: repeat(3, 1fr); }
+}
 .five-star {
   display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px;
   transition: background-color 0.2s, border-color 0.2s;
@@ -3606,11 +3622,11 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
 /* 简洁 / 详细 (ChartViewSwitch): the one choice that changes the whole chart, so it stands out from the
    other switches: a capsule edged in gold, the chosen half filled, each with a small sign of what it shows */
 .seg.chart-view {
-  height: auto; padding: 3px; gap: 2px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 999px;
+  height: auto; padding: 2px; gap: 2px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 72%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .seg.chart-view button {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 16px 0 13px; border-radius: 999px;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 16px 0 13px; border-radius: 999px;
   font-size: 14px; font-weight: 500; letter-spacing: 0.14em; color: var(--muted); transition: color 0.2s, background 0.25s, box-shadow 0.25s;
 }
 .seg.chart-view button + button::before, .seg.chart-view button::after { display: none; }

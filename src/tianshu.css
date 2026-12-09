@@ -179,7 +179,7 @@
 .drawer-birth .bazi-form .ghost { align-self: flex-start; }
 /* The birth by a chart's switches (BirthChip): small words, a tap opening the 命盘 drawer */
 .birth-chip {
-  display: inline-flex; align-items: baseline; gap: 10px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  display: inline-flex; align-items: baseline; gap: 10px; min-height: 32px; padding: 7px 0; box-sizing: border-box; border: 0; background: none; cursor: pointer;
   font-family: var(--font-title); font-size: 13px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap;
   font-variant-numeric: lining-nums;
 }
@@ -196,7 +196,7 @@
 :root[data-style] .natal-head .chart-meta { flex: 1 1 220px; }
 /* 流派设置 by the switches (SchoolsMenu): its panel opening under it */
 .schools-menu { position: relative; }
-.schools-menu > .ghost { height: auto; padding: 4px 2px; font-size: 13px; letter-spacing: 0.12em; white-space: nowrap; }
+.schools-menu > .ghost { height: auto; min-height: 32px; padding: 4px 2px; font-size: 13px; letter-spacing: 0.12em; white-space: nowrap; }
 .schools-menu { flex: none; }
 .schools-menu-panel { font-size: 13px; line-height: 1.7; }
 .schools-menu-panel select {
@@ -599,7 +599,9 @@
    name and the four elements at the top corners, the big three and the closest aspects at the foot */
 #star-natal.scene .overlay-bar { justify-content: flex-end; }
 .star-scene { position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; }
-.star-scene .st-wheel { width: min(600px, 100%); }
+/* On a phone the wheel stops short of the screen's edges: AC and the constellations' names on the left
+   are drawn just outside it */
+.star-scene .st-wheel { width: min(600px, 100% - 20px); }
 .star-scene .star-wheel { display: block; width: 100%; max-width: none; }
 /* The degrees are for reading the chart, in 详细 */
 .star-scene .star-wheel .planet-deg { display: none; }
