@@ -269,7 +269,9 @@ export function App() {
   }, [realSky])
   // 界面风格: the 天书 look draws the 命理 pages by night, over an atmosphere of its own (TianshuAtmosphere)
   const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
-  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme), [settings.uiStyle, tab, settings.theme])
+  // 问事 as the 3D table is always night, whatever the colour mode (RFC-oracle-3d §4, decision H)
+  const nightPage = __ORACLE_3D__ && tab === 'oracle'
+  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme, nightPage), [settings.uiStyle, tab, settings.theme, nightPage])
   // 天书's sections settle into place, gliding, when the page comes to rest near the top of one
   useSectionSnap(!!realm)
   // The top bar, folded up on the full-screen pages (each visit starts folded): the mouse at the top of the
