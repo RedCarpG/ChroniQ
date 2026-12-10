@@ -22,6 +22,41 @@ const TOPICS: { topic: Topic; title: string }[] = [
 
 const MOVE: Record<string, string> = { likely: '主动', unlikely: '不动', mixed: '动静未定' }
 
+/** The first candidates in one line: 动静, 何时, 何方, 何处 */
+export function Candidates({ c }: { c: Pick<OracleReport['candidates'], 'move' | 'hours' | 'directions'> & { places: { category: string }[] } }) {
+  const t = useT()
+  const term = useTerm()
+  if (!c.move && !c.hours.length && !c.directions.length && !c.places.length) return null
+  return (
+    <dl className="o3-mh-cands o3-later2" aria-label={t('首选候选')}>
+      {c.move && (
+        <div>
+          <dt>{t('动静')}</dt>
+          <dd>{t(MOVE[c.move])}</dd>
+        </div>
+      )}
+      {c.hours.length > 0 && (
+        <div>
+          <dt>{t('何时')}</dt>
+          <dd>{c.hours.map((h) => `${term(h.branch)} ${h.from}–${h.to}`).join(t('、'))}</dd>
+        </div>
+      )}
+      {c.directions.length > 0 && (
+        <div>
+          <dt>{t('何方')}</dt>
+          <dd>{c.directions.map((d) => t(d.dir)).join(t('、'))}</dd>
+        </div>
+      )}
+      {c.places.length > 0 && (
+        <div>
+          <dt>{t('何处')}</dt>
+          <dd>{c.places.map((p) => t(p.category)).join(t('、'))}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
 export function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -42,7 +77,7 @@ export function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean
         <div className="o3-mh-why">
           <p>{t(f.evidence.text, Object.fromEntries(Object.entries(f.evidence.params).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v])))}</p>
           {f.quote && <blockquote data-no-hant>「{f.quote}」</blockquote>}
-          <cite>{t('出处：{source}', { source: f.source })}</cite>
+          <cite>{t('出处：{source}', { source: t(f.source) })}</cite>
         </div>
       )}
     </li>
@@ -108,34 +143,7 @@ export function MeihuaResult({
         })}
       </p>
 
-      {report.questionType !== 'general' && (
-        <dl className="o3-mh-cands o3-later2" aria-label={t('首选候选')}>
-          {candidates.move && (
-            <div>
-              <dt>{t('动静')}</dt>
-              <dd>{t(MOVE[candidates.move])}</dd>
-            </div>
-          )}
-          {candidates.hours.length > 0 && (
-            <div>
-              <dt>{t('何时')}</dt>
-              <dd>{candidates.hours.map((h) => `${term(h.branch)} ${h.from}–${h.to}`).join(t('、'))}</dd>
-            </div>
-          )}
-          {candidates.directions.length > 0 && (
-            <div>
-              <dt>{t('何方')}</dt>
-              <dd>{candidates.directions.map((d) => t(d.dir)).join(t('、'))}</dd>
-            </div>
-          )}
-          {candidates.places.length > 0 && (
-            <div>
-              <dt>{t('何处')}</dt>
-              <dd>{candidates.places.map((p) => t(p.category)).join(t('、'))}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+      {report.questionType !== 'general' && <Candidates c={candidates} />}
 
       {TOPICS.map(({ topic, title }) => {
         const fs = report.findings.filter((f) => f.topic === topic)

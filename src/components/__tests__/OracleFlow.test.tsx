@@ -396,6 +396,41 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     const panel = container.querySelector('.o3-result')!
     expect(panel.querySelectorAll('.o3-lr-chain li')).toHaveLength(3)
     expect(panel.querySelectorAll('.o3-lr-lessons tr')).toHaveLength(3)
+    // 行人去向 (the default type): the candidates line and the timing rules
+    expect(panel.querySelector('.o3-mh-cands')!.textContent).toContain('何时')
+    expect(panel.textContent).toContain('LR-YQ-01')
+    scene.props.mockReturnValue({ kind: 'coins' } as never)
+  })
+
+  it('六壬 记入占验: locked as 六壬, opened again from the records with the 式盘 settled', async () => {
+    localStorage.removeItem('chroniq.oracleLog.v1')
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '六壬')
+    scene.props.mockReturnValue({ kind: 'shipan', turn: vi.fn(() => Promise.resolve()) } as never)
+    fireEvent.change(container.querySelector('.o3-mh-in input[type="datetime-local"]')!, { target: { value: '2025-01-01T01:00' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector<HTMLElement>('.o3-result')!
+    fireEvent.click(within(panel).getByText('记入占验'))
+    fireEvent.change(panel.querySelector('.o3-mh-lock input')!, { target: { value: '午后回来' } })
+    await act(async () => {
+      fireEvent.click(within(panel).getByText('锁定'))
+    })
+    await waitFor(() => expect(within(panel).getByText('已记入占验')).toBeTruthy())
+    const saved = JSON.parse(localStorage.getItem('chroniq.oracleLog.v1')!)
+    expect(saved.entries[0].locked).toMatchObject({ system: 'liuren', guess: '午后回来', input: { method: 'time', at: { year: 2025, month: 1, day: 1, hour: 1 } } })
+    const settle = vi.fn()
+    scene.props.mockReturnValue({ kind: 'shipan', settle } as never)
+    fireEvent.click(container.querySelector('.o3-records-btn')!)
+    const records = container.querySelector<HTMLElement>('#o3-records')!
+    expect(records.querySelector('.oracle-saved-open strong')!.textContent).toMatch(/六壬 · 自任 → 申寅巳/)
+    fireEvent.click(records.querySelector('.oracle-saved-open')!)
+    await isDone(container)
+    expect(settle).toHaveBeenCalled()
+    expect(within(panel).queryByText('记入占验')).toBeNull()
+    expect(panel.textContent).toContain('记于')
+    localStorage.removeItem('chroniq.oracleLog.v1')
     scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 

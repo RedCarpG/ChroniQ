@@ -1,11 +1,14 @@
-// 占验记录 in the 问事 table's 记录 panel (RFC-oracle-lab §4.6): the 梅花 casts locked before the
+// 占验记录 in the 问事 table's 记录 panel (RFC-oracle-lab §4.6): the 梅花, 小六壬 and 六壬 casts locked before the
 // event, each with its date, 本卦 → 变卦, question and the digest's first 8 characters (marked when the
 // locked part no longer matches), filled in afterwards with what happened; the counts against chance and
 // against the asker's own guesses at the top; export and import at the foot.
 import { useEffect, useRef, useState } from 'react'
 import { castMeihua } from '../../lib/oracle/meihua'
 import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
-import { castXiaoliuren } from '../../lib/oracle/xiaoliuren'
+import { castXiaoliuren, type XiaoliurenInput } from '../../lib/oracle/xiaoliuren'
+import { castLiuren, type LiurenSchoolSettings } from '../../lib/oracle/liuren'
+import type { LiurenInput } from '../../lib/oracle/liurenReport'
+import type { CastTimeSchools } from '../../lib/oracle/castTime'
 import { PLACE_CATEGORIES, type PlaceCategory } from '../../lib/oracle/meihuaRules'
 import {
   DIRECTIONS,
@@ -18,6 +21,7 @@ import {
   type Direction,
   type ItemStats,
   type LogEntry,
+  type LogSystem,
   type OracleLog,
   type OracleLogFileError,
   type OracleLogImportPlan,
@@ -32,10 +36,16 @@ const FILE_ERRORS: Record<OracleLogFileError, string> = {
   newer: '这个文件来自更新版本的星曆，请先刷新页面再导入。',
 }
 
-/** What the entry came to: 本卦 → 变卦 for 梅花, the palace for 小六壬 (worked out again) */
+const SYSTEM_NAMES: Record<LogSystem, string> = { meihua: '梅花', xiaoliuren: '小六壬', liuren: '六壬' }
+
+/** What the entry came to: 本卦 → 变卦 for 梅花, the palace for 小六壬, 课名 and 初传 for 六壬 (worked out again) */
 function entryNames(e: LogEntry): string[] | null {
   try {
-    if (e.locked.system === 'xiaoliuren') return [castXiaoliuren(e.locked.input, e.locked.schools).palace]
+    if (e.locked.system === 'xiaoliuren') return [castXiaoliuren(e.locked.input as XiaoliurenInput, e.locked.schools as CastTimeSchools).palace]
+    if (e.locked.system === 'liuren') {
+      const c = castLiuren((e.locked.input as LiurenInput).at, e.locked.schools as LiurenSchoolSettings)
+      return [c.lessonName, c.transmissions.map((s) => s.branch).join('')]
+    }
     const c = castMeihua(e.locked.input, e.locked.schools as MeihuaSchoolSettings)
     return [c.ben.name, c.bian.name]
   } catch {
@@ -170,6 +180,8 @@ export function OracleLogList({
     }
   }, [log])
   const st = statsOf(log)
+  // counted apart by 占法 (Q4), in the order they first appear
+  const systems = [...new Set(log.entries.filter((e) => e.outcome).map((e) => e.locked.system))]
 
   const download = () => {
     const now = new Date()
@@ -213,13 +225,23 @@ export function OracleLogList({
       </p>
       {st.filledIn > 0 && (
         <div className="oracle-stats" aria-label={t('命中统计')}>
-          <ul>
-            <StatLine label="时辰" s={st.hour} enough={st.enough} />
-            <StatLine label="方位" s={st.direction} enough={st.enough} />
-            <StatLine label="场所" s={st.place} enough={st.enough} />
-            <StatLine label="动静" s={st.move} enough={st.enough} />
-            {st.guess.judged > 0 && <li>{t('事前猜测：猜对 {right} / {judged}', st.guess)}</li>}
-          </ul>
+          {systems.map((sys) => {
+            const ss = statsOf(log, sys)
+            return (
+              <ul key={sys}>
+                {systems.length > 1 && <li className="oracle-stats-h">{t('{system}（{n} 条）', { system: term(SYSTEM_NAMES[sys]), n: ss.filledIn })}</li>}
+                <StatLine label="时辰" s={ss.hour} enough={ss.enough} />
+                <StatLine label="方位" s={ss.direction} enough={ss.enough} />
+                <StatLine label="场所" s={ss.place} enough={ss.enough} />
+                <StatLine label="动静" s={ss.move} enough={ss.enough} />
+              </ul>
+            )
+          })}
+          {st.guess.judged > 0 && (
+            <ul>
+              <li>{t('事前猜测：猜对 {right} / {judged}', st.guess)}</li>
+            </ul>
+          )}
           <p className="muted">
             {t('已回填 {n} 条', { n: st.filledIn })}
             {st.deleted > 0 && `，${t('已删除 {n} 条', { n: st.deleted })}`}
@@ -238,7 +260,9 @@ export function OracleLogList({
                     {shortDate(e.locked.at)} · {e.digest.slice(0, 8)}
                     {broken.has(e.id) && <em className="oracle-broken"> {t('记录被改动')}</em>}
                   </span>
-                  <strong>{names ? names.map((n) => term(n)).join(' → ') : '—'}</strong>
+                  <strong>
+                    {term(SYSTEM_NAMES[e.locked.system])} · {names ? names.map((n) => term(n)).join(' → ') : '—'}
+                  </strong>
                   <span className="muted">{e.locked.question || t('（没写问题）')}</span>
                   <span className="muted">{e.outcome ? t('已回填') : t('待回填')}</span>
                 </button>

@@ -1,4 +1,4 @@
-// 占验记录 (RFC-oracle-lab §4.6): 梅花 casts (later 小六壬 and 六壬 too) locked before the event,
+// 占验记录 (RFC-oracle-lab §4.6): 梅花, 小六壬 and 六壬 casts locked before the event,
 // with the asker's own guess, then filled in afterwards with what happened, and counted against chance.
 // In this browser only (localStorage), under its own key; the 周易 records (chroniq.yijingLog.v1) are
 // apart and unchanged.
@@ -15,12 +15,14 @@ import type { CastTimeSchools } from './castTime'
 import type { XiaoliurenInput } from './xiaoliuren'
 import type { XiaoliurenReport } from './xiaoliurenRules'
 import { BRANCHES, type Branch } from './trigrams'
+import type { LiurenSchoolSettings } from './liuren'
+import type { LiurenInput, LiurenReport } from './liurenReport'
 
 export const ORACLE_LOG_KEY = 'chroniq.oracleLog.v1'
 export const ORACLE_LOG_LIMIT = 500
 
-export type LogSystem = 'meihua' | 'xiaoliuren'
-const SYSTEMS: LogSystem[] = ['meihua', 'xiaoliuren']
+export type LogSystem = 'meihua' | 'xiaoliuren' | 'liuren'
+const SYSTEMS: LogSystem[] = ['meihua', 'xiaoliuren', 'liuren']
 export const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] as const
 export type Direction = (typeof DIRECTIONS)[number]
 
@@ -32,13 +34,13 @@ export interface Locked {
   questionType: QuestionType
   /** The asker's own guess before casting (the common-sense baseline) */
   guess: string
-  input: MeihuaInput | XiaoliurenInput
-  /** 梅花's settings; 小六壬 keeps only the time ones */
-  schools: MeihuaSchoolSettings | CastTimeSchools
+  input: MeihuaInput | XiaoliurenInput | LiurenInput
+  /** 梅花's settings; 小六壬 keeps only the time ones; 六壬 its own */
+  schools: MeihuaSchoolSettings | CastTimeSchools | LiurenSchoolSettings
   posture?: Posture
   engine: string
   rulesVersion: string
-  candidates: OracleReport['candidates'] | XiaoliurenReport['candidates']
+  candidates: OracleReport['candidates'] | XiaoliurenReport['candidates'] | LiurenReport['candidates']
 }
 
 export interface Outcome {
@@ -194,6 +196,22 @@ export function lockOfXiaoliuren(report: XiaoliurenReport, question: string, gue
   }
 }
 
+/** What to lock for a 六壬 課 */
+export function lockOfLiuren(report: LiurenReport, question: string, guess: string, at = Date.now()): Locked {
+  return {
+    system: 'liuren',
+    at,
+    question: question.trim(),
+    questionType: report.questionType,
+    guess: guess.trim(),
+    input: report.input,
+    schools: report.chart.schools,
+    engine: report.chart.engine,
+    rulesVersion: report.rulesVersion,
+    candidates: report.candidates,
+  }
+}
+
 export async function addEntry(locked: Locked, storage: Storage = localStorage): Promise<{ log: OracleLog; entry: LogEntry }> {
   const entry: LogEntry = { id: newId(), locked, digest: await digestOf(locked) }
   const log = loadOracleLog(storage)
@@ -273,12 +291,13 @@ export interface LogStats {
 
 export const ENOUGH = 30
 
-export function statsOf(log: OracleLog): LogStats {
+/** The counts, over one 占法's entries when `system` is given (Q4: counted apart) */
+export function statsOf(log: OracleLog, system?: LogSystem): LogStats {
   const item = (): ItemStats => ({ filled: 0, hits: 0, chance: 0 })
   const s: LogStats = { entries: log.entries.length, filledIn: 0, deleted: log.deleted, hour: item(), direction: item(), place: item(), move: item(), guess: { judged: 0, right: 0 }, enough: false }
   const places = PLACE_CATEGORIES.length - 1 // 其他 is not a candidate
   for (const e of log.entries) {
-    if (!e.outcome) continue
+    if (!e.outcome || (system && e.locked.system !== system)) continue
     s.filledIn++
     const h = hitsOf(e)
     const c = e.locked.candidates
