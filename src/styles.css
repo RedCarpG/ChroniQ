@@ -3006,8 +3006,8 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
     background: linear-gradient(90deg, transparent, var(--edge) 30%, var(--edge) 70%, transparent) top / 100% 1px no-repeat, color-mix(in srgb, var(--bg) 94%, transparent);
     backdrop-filter: blur(8px);
   }
-  .page-nav.at-foot .page-nav-group-btn { height: 40px; padding: 0 6px; font-size: 15px; letter-spacing: 0.04em; }
-  .page-nav.at-foot .page-nav-group-btn::after { left: 6px; right: 6px; }
+  .page-nav.at-foot .page-nav-group-btn { height: 40px; padding: 0 9px; font-size: 15px; letter-spacing: 0.04em; }
+  .page-nav.at-foot .page-nav-group-btn::after { left: 9px; right: 9px; }
   .page-nav.at-foot .page-nav-item { height: 40px; padding: 0 5px; font-size: 12px; letter-spacing: 0; }
   footer { bottom: var(--foot-nav-h); }
   .footer-tab { bottom: var(--foot-nav-h); }
@@ -3615,6 +3615,18 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
   /* 今晚观星: lighter, thinner bars on a phone, where the strip runs across the whole width */
   .sky-night-strip { height: 34px; gap: 3px; }
   .sky-night-bar { height: calc(4px + 18px * var(--score)); opacity: 0.8; }
+}
+/* Touch screens: the 解读 tab on the right edge and the section links down the left answer a tap 32px
+   across, their look unchanged (DESIGN.md L3; as the 太阳系 dots do). The extra room lies over the page's
+   margin, where nothing else is tapped. The 命盘 tab and the bar's fold mark stay as they are: grown, they
+   would lie over the calendar's days and the birth chip. */
+@media (pointer: coarse) {
+  .right-drawer-handle { position: relative; }
+  .right-drawer-handle::before { content: ''; position: absolute; top: -4px; bottom: -4px; left: -4px; right: 0; }
+  .section-nav button::before { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: -11px; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .right-drawer-handle::before { left: -16px; }
 }
 /* Touch screens: text boxes at 16px, below which iPhones zoom the whole page in on tapping one */
 @media (pointer: coarse) and (max-width: 860px) {

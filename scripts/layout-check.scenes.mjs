@@ -68,5 +68,8 @@ export default {
     'small:.star-wheel text', 'small:.st-light i', 'small:.sa-el i', 'small:.st-motto',
     // Each page's motto, faint by design: decoration, never content, only on a wide screen (L2)
     'low:.bz-note', 'low:.zw-motto', 'low:.td-hou', 'low:.st-motto',
+    // On a touch screen these answer a tap 32px across through ::before, their look unchanged (L3); the checker
+    // measures the box a mouse sees
+    'target:.right-drawer-handle', 'target:.section-nav button',
   ],
 }
