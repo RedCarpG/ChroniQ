@@ -43,7 +43,7 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-chip:hover, .o3-chip[aria-expanded='true'] { border-color: var(--o3-gold); background: rgb(40 28 18 / 0.6); }
 .o3-count { min-width: 1.4em; padding: 1px 4px; font: 12px / 1.2 var(--o3-serif); letter-spacing: 0; text-align: center; color: #1a120c; background: var(--o3-gold); }
 .o3-way { position: relative; margin-bottom: 12px; }
-.o3-method-btn > span { font-size: 12px; letter-spacing: 0.2em; color: var(--o3-gold); }
+.o3-method-btn > span, .o3-system-btn > span { font-size: 12px; letter-spacing: 0.2em; color: var(--o3-gold); }
 /* the four ways, over the scene (RFC-oracle-3d §2) */
 .o3-methods {
   position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); width: min(360px, calc(100vw - 32px)); padding: 8px;
@@ -98,7 +98,8 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 
 /* 掷, what it gave, and what comes next */
 .o3-act {
-  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: min(460px, calc(100% - 32px));
+  /* centred by margins, not translate: the reduced-motion rule below turns every translate off */
+  position: absolute; left: 0; right: 0; margin: 0 auto; bottom: 14px; width: min(460px, calc(100% - 32px));
   display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
 }
 .o3-say { margin: 0; min-height: 1.3em; font: 20px / 1.3 var(--o3-xw); letter-spacing: 0.16em; color: var(--o3-ink); }
@@ -221,6 +222,74 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 
 /* The 解读 drawer open at half width beside the page (≥1360px, styles.css): the scene takes only what it
    leaves, and is laid out again there; full width or on a narrower window it covers the scene, which stops */
+/* 占法 and 起卦方式 side by side */
+.o3-systems-way, .o3-systems-way + .o3-way { display: inline-block; vertical-align: top; }
+.o3-systems-way { margin-right: 8px; }
+.o3 select { pointer-events: auto; }
+
+/* 梅花: the question's kind, the time (and the numbers), how the asker was, then 起卦 */
+.o3-mh-in { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.o3-mh-types { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.o3-mh-types button {
+  height: 32px; padding: 0 12px; font: 14px / 1 var(--o3-xw); letter-spacing: 0.12em; color: var(--o3-dim); background: rgb(16 11 8 / 0.55);
+  border: 1px solid var(--o3-hair); border-radius: 0; cursor: pointer;
+}
+.o3-mh-types button.on { color: var(--o3-ink); border-color: var(--o3-gold); background: rgb(220 188 124 / 0.12); }
+.o3-mh-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.o3-mh-row :is(input, select) {
+  height: 36px; padding: 0 8px; font: 14px var(--o3-serif); color: var(--o3-ink); color-scheme: dark;
+  background: rgb(16 11 8 / 0.6); border: 1px solid var(--o3-goldl); border-radius: 0;
+}
+.o3-mh-row .o3-mh-nums { width: 8em; letter-spacing: 0.12em; text-align: center; }
+.o3-mh-row input::placeholder { color: rgb(235 227 207 / 0.4); }
+/* the result: three hexagrams, the candidates, the findings */
+.o3-mh-hexes { gap: clamp(10px, 2vw, 20px); }
+.o3-mh .o3-hexname { font-size: 40px; }
+.o3-mh .o3-hexlines { width: 74px; }
+.o3-mh .o3-hexlines .o3-line { width: 62px; }
+.o3-mh .o3-hexlines .o3-line i { left: 66px; }
+.o3-mh .o3-hexfull { font-size: 12px; }
+.o3-mh .o3-hextag { font-size: 12px; letter-spacing: 0.16em; }
+.o3-mh-cands { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 6px; padding: 12px 14px; border: 1px solid var(--o3-goldl); background: rgb(220 188 124 / 0.06); }
+.o3-mh-cands > div { display: contents; }
+.o3-mh-cands dt { font-size: 13px; letter-spacing: 0.24em; color: var(--o3-gold); }
+.o3-mh-cands dd { margin: 0; font-size: 15px; line-height: 1.5; }
+.o3-mh-topic ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.o3-mh-f .o3-says { margin: 0; font-size: 15px; line-height: 1.65; }
+.o3-mh-f.conflict .o3-says { color: #f0b49a; }
+.o3-mh-id {
+  min-height: 24px; margin: 0 4px 0 2px; padding: 0 5px; font: 12px var(--o3-serif); letter-spacing: 0.02em; color: var(--o3-dim);
+  background: transparent; border: 1px dashed var(--o3-goldl); cursor: pointer;
+}
+.o3-mh-id[aria-expanded='true'] { color: var(--o3-ink); border-style: solid; }
+.o3-mh-kind { margin-left: 4px; font-size: 12px; color: var(--o3-red); }
+.o3-mh-why { margin: 4px 0 2px; padding-left: 10px; border-left: 2px solid var(--o3-hair); font-size: 13px; line-height: 1.6; color: var(--o3-dim); }
+.o3-mh-why p, .o3-mh-why blockquote { margin: 0 0 3px; }
+.o3-mh-why cite { font-style: normal; font-size: 12px; color: var(--o3-faint); }
+.o3-mh-conflicts li { font-size: 14px; line-height: 1.6; color: #f0b49a; }
+.o3-mh-calc p { margin: 0; font-size: 14px; line-height: 1.7; }
+.o3-mh-calc h4 { margin: 8px 0 0; font-size: 13px; letter-spacing: 0.2em; color: var(--o3-gold); }
+.o3-mh-calc ul { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; color: var(--o3-dim); }
+.oracle-findings { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+
+/* 记录: two tabs, 保存的卦 (周易) and 占验记录 (梅花) */
+.o3-tabs { display: flex; gap: 6px; margin: 0 40px 14px 0; }
+.o3-tabs button { height: 32px; padding: 0 12px; font: 14px var(--o3-xw); letter-spacing: 0.14em; color: var(--o3-dim); background: transparent; border: 1px solid var(--o3-hair); cursor: pointer; }
+.o3-tabs button.on { color: var(--o3-ink); border-color: var(--o3-gold); background: rgb(220 188 124 / 0.1); }
+.oracle-log li { grid-template-columns: 1fr auto; }
+.oracle-log .oracle-fill, .oracle-log .oracle-outcome { grid-column: 1 / -1; justify-self: start; }
+.oracle-outcome { display: grid; gap: 8px; width: 100%; }
+.oracle-outcome label { display: grid; grid-template-columns: 7em 1fr; align-items: center; gap: 8px; font-size: 13px; color: var(--o3-dim); }
+.oracle-outcome :is(select, input) { height: 32px; padding: 0 6px; color: var(--o3-ink); color-scheme: dark; background: rgb(16 11 8 / 0.6); border: 1px solid var(--o3-goldl); border-radius: 0; }
+.oracle-stats { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--o3-goldl); }
+.oracle-stats ul { margin: 0 !important; gap: 4px !important; }
+.oracle-stats li { display: block !important; padding: 0 !important; border: 0 !important; font-size: 14px; }
+.oracle-broken { font-style: normal; color: var(--o3-red); }
+.o3-mh-lock { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--o3-goldl); }
+.o3-mh-lock input { height: 36px; padding: 0 8px; font: 15px var(--o3-xw); color: var(--o3-ink); background: rgb(16 11 8 / 0.6); border: 1px solid var(--o3-goldl); border-radius: 0; }
+.o3-mh-lock .o3-btn { justify-self: start; }
+.o3 select { font-family: var(--o3-serif); }
+
 @media (min-width: 1360px) {
   :root.right-open:not(.right-full) .o3-backdrop { right: calc(var(--right-w) * var(--ui-zoom)); }
 }
@@ -262,6 +331,9 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3-enter input { width: 9em; }
   .o3-records { width: calc(100% + 32px); }
   .o3-result { padding-right: 20px; }
+  .o3.mh .o3-head, :root[lang='en'] .o3.mh .o3-head { width: 100%; }
+  .o3-mh .o3-hexname { font-size: 34px; }
+  .o3-mh-types button { padding: 0 9px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

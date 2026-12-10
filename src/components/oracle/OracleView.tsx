@@ -16,18 +16,25 @@
 import '@fontsource/zcool-xiaowei/400.css'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { meihuaPrompt } from '../../ai/meihuaPrompt'
 import { yijingPrompt } from '../../ai/yijingPrompt'
+import { castMeihua, type MeihuaInput } from '../../lib/oracle/meihua'
+import { meihuaReport, type OracleReport, type Posture, type QuestionType } from '../../lib/oracle/meihuaRules'
+import { loadMeihuaSchools } from '../../lib/oracle/meihuaSchools'
+import { addEntry, loadOracleLog, lockOf, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
 import { castFromValues, tossCoins, tossYarrow, type LineValue, type Random } from '../../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../../lib/oracle/yijingLog'
 import { seeded } from '../../lib/oracle/tossPlan'
 import { useSettings, useT } from '../../settingsContext'
 import { AiAnalysis } from '../AiAnalysis'
 import { RightDrawer, useDrawerWidth } from '../RightDrawer'
-import { METHODS } from './methods'
+import { loadSystem, MEIHUA_METHODS, METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
+import { MeihuaReadingCard, MeihuaResult } from './MeihuaResult'
+import { OracleLogList } from './OracleLog'
 import { OracleResult } from './OracleResult'
 import { ReadingCard } from './ReadingCard'
 import { SavedList } from './SavedCasts'
-import type { Backs, TableScene } from './scene/tableScene'
+import type { Backs, RodProps, TableScene } from './scene/tableScene'
 import './oracle3d.css'
 
 interface Line {
@@ -98,6 +105,13 @@ function useLayer(open: boolean, close: () => void, layer: RefObject<HTMLElement
 
 type SceneState = 'loading' | 'ready' | 'flat'
 
+const pad = (n: number) => String(n).padStart(2, '0')
+/** Now, as a datetime-local value in the browser's own zone */
+function nowLocal(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function OracleView() {
   const t = useT()
   // the record's coin marks are one letter in English (heads, tails do not fit a coin)
@@ -120,11 +134,31 @@ export function OracleView() {
   const [switching, setSwitching] = useState<CastMethod | null>(null)
   const [recordsOpen, setRecordsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  /** 占法: 周易 or 梅花 (RFC-oracle-lab §3.1), remembered */
+  const [system, setSystem] = useState<OracleSystem>(loadSystem)
+  const [systemsOpen, setSystemsOpen] = useState(false)
+  /** A 占法 picked while lines are cast: asked about first */
+  const [switchingSystem, setSwitchingSystem] = useState<OracleSystem | null>(null)
+  const [mhWay, setMhWay] = useState<MeihuaWay>('time')
+  const [qType, setQType] = useState<QuestionType>('traveler')
+  const [posture, setPosture] = useState<Posture | ''>('')
+  const [mhWhen, setMhWhen] = useState(nowLocal)
+  const [mhNumbers, setMhNumbers] = useState('')
+  const [report, setReport] = useState<OracleReport | null>(null)
+  const [oracleLog, setOracleLog] = useState<OracleLog>(() => loadOracleLog())
+  /** The 梅花 cast just locked into 占验记录, or one opened from it */
+  const [loggedId, setLoggedId] = useState<string | null>(null)
+  const [openedLog, setOpenedLog] = useState<LogEntry | null>(null)
+  const [recordsTab, setRecordsTab] = useState<'saved' | 'log'>(() => (loadSystem() === 'meihua' ? 'log' : 'saved'))
+  const mh = system === 'meihua'
   const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   const wide = useWideWindow()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<TableScene | null>(null)
+  const sceneMod = useRef<typeof import('./scene/tableScene') | null>(null)
+  const systemsRef = useRef<HTMLDivElement>(null)
+  const systemsButton = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const methodsRef = useRef<HTMLDivElement>(null)
   const methodsButton = useRef<HTMLButtonElement>(null)
@@ -145,10 +179,11 @@ export function OracleView() {
   useEffect(() => {
     let gone = false
     import('./scene/tableScene')
-      .then(({ createTableScene }) => {
+      .then((mod) => {
         if (gone || !canvasRef.current) return
+        sceneMod.current = mod
         try {
-          const scene = createTableScene(canvasRef.current, { reducedMotion: reduce, onLost: () => setState('flat') })
+          const scene = mod.createTableScene(canvasRef.current, { reducedMotion: reduce, onLost: () => setState('flat') })
           sceneRef.current = scene
           void scene.ready.then(() => !gone && setState((s) => (s === 'loading' ? 'ready' : s)))
         } catch {
@@ -197,6 +232,21 @@ export function OracleView() {
     }
   }, [state])
   useEffect(() => sceneRef.current?.showResult(done), [done, state])
+  // the props on the felt follow the 占法: the coins for 周易, rods and bars for 梅花
+  useEffect(() => {
+    const scene = sceneRef.current
+    const mod = sceneMod.current
+    if (!scene || !mod) return
+    const want = system === 'meihua' ? 'rods' : 'coins'
+    if (scene.props().kind === want) return
+    scene.setProps(want === 'rods' ? mod.rodProps() : mod.coinProps())
+    // a 梅花 record opened from 周易: its rods laid at once
+    const props = scene.props()
+    if (want === 'rods' && report && done && props.kind === 'rods') {
+      const c = report.cast
+      ;(props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
+    }
+  }, [system, state, report, done])
 
   // the 解读 drawer over the whole page (full width, or any width on a narrower window): nothing to draw
   const covered = drawerOpen && (drawerWidth === 'full' || !wide)
@@ -212,6 +262,11 @@ export function OracleView() {
     setSwitching(null)
   }
   useLayer(methodsOpen, closeMethods, methodsRef, methodsButton)
+  const closeSystems = () => {
+    setSystemsOpen(false)
+    setSwitchingSystem(null)
+  }
+  useLayer(systemsOpen, closeSystems, systemsRef, systemsButton)
   useLayer(recordsOpen, () => setRecordsOpen(false), recordsRef, recordsButton)
   useEffect(() => {
     if (recordsOpen) recordsRef.current?.querySelector<HTMLElement>('button')?.focus()
@@ -288,12 +343,103 @@ export function OracleView() {
     setBusy(false)
     setSavedId(null)
     setOpened(null)
+    setReport(null)
+    setLoggedId(null)
+    setOpenedLog(null)
     sceneRef.current?.reset()
   }
   const again = () => {
     clear()
     setAsked(false)
     setQuestion('')
+    setMhWhen(nowLocal())
+  }
+  const pickSystem = (s: OracleSystem) => {
+    if (s === system) return closeSystems()
+    if (!mh && lines.length > 0 && !done && !opened && !switchingSystem) return setSwitchingSystem(s)
+    setSystem(s)
+    saveSystem(s)
+    setRecordsTab(s === 'meihua' ? 'log' : 'saved')
+    clear()
+    setMhWhen(nowLocal())
+    closeSystems()
+  }
+  const pickMhWay = (w: MeihuaWay) => {
+    if (w !== mhWay) {
+      setMhWay(w)
+      clear()
+    }
+    closeMethods()
+  }
+
+  // 梅花: worked out first, then the rods and bars laid on the felt
+  const castMh = async () => {
+    if (busy || done || state === 'loading') return
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(mhWhen)
+    const n0 = nowLocal()
+    const at = (m ?? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(n0))!
+    const clock = { year: +at[1], month: +at[2], day: +at[3], hour: +at[4], minute: +at[5] }
+    const input: MeihuaInput = mhWay === 'numbers' ? { method: 'numbers', at: clock, numbers: (mhNumbers.match(/\d+/g) ?? []).map(Number) } : { method: 'time', at: clock }
+    let r: OracleReport
+    try {
+      r = meihuaReport(castMeihua(input, loadMeihuaSchools()), qType, posture || undefined)
+    } catch {
+      setSaid(t('报一到三个正整数'))
+      return
+    }
+    setBusy(true)
+    setAsked(true)
+    setSaid('')
+    setReport(r)
+    const scene = sceneRef.current
+    const props = scene?.props()
+    const rods = props?.kind === 'rods' ? (props as RodProps) : null
+    const c = r.cast
+    if (rods) await rods.lay({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
+    setSaid(t('得{ben}，第 {n} 爻动，变{bian}', { ben: c.ben.fullName, n: c.moving, bian: c.bian.fullName }))
+    timer.current = window.setTimeout(() => {
+      setDone(true)
+      setBusy(false)
+    }, reduce || !rods ? 300 : 900)
+  }
+  /** 记入占验: lock the cast shown with the asker's guess */
+  const lockReport = async (guess: string) => {
+    if (!report || loggedId || openedLog) return
+    try {
+      const { log: next, entry } = await addEntry(lockOf(report, question, guess))
+      setOracleLog(next)
+      setLoggedId(entry.id)
+    } catch {
+      setSaid(t('没能存进浏览器，可能是存储已满或被禁用了。'))
+    }
+  }
+  /** One opened from 占验记录: worked out again from what was locked, laid out without the rods' play */
+  const openLog = (e: LogEntry) => {
+    let r: OracleReport
+    try {
+      r = meihuaReport(castMeihua(e.locked.input, e.locked.schools), e.locked.questionType, e.locked.posture)
+    } catch {
+      return
+    }
+    clearTimeout(timer.current)
+    if (!mh) {
+      setSystem('meihua')
+      saveSystem('meihua')
+    }
+    setLines([])
+    setOpened(null)
+    setReport(r)
+    setOpenedLog(e)
+    setLoggedId(e.id)
+    setQuestion(e.locked.question)
+    setSaid('')
+    setBusy(false)
+    setAsked(true)
+    setDone(true)
+    setRecordsOpen(false)
+    const props = sceneRef.current?.props()
+    const c = r.cast
+    if (props?.kind === 'rods') (props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
   }
   const pickMethod = (m: CastMethod) => {
     if (m === method && !opened) return closeMethods()
@@ -326,13 +472,20 @@ export function OracleView() {
   const cast = useMemo(() => (lines.length === 6 ? castFromValues(lines.map((l) => l.value)) : null), [lines])
   const shownQuestion = opened ? opened.question : question.trim()
   const shownMethod = opened ? opened.method : method
-  const aiPrompt = useMemo(() => (cast && done ? yijingPrompt(shownQuestion, cast, shownMethod) : null), [cast, done, shownQuestion, shownMethod])
+  const aiPrompt = useMemo(
+    () => (mh ? (report && done ? meihuaPrompt(question.trim(), report) : null) : cast && done ? yijingPrompt(shownQuestion, cast, shownMethod) : null),
+    [mh, report, question, cast, done, shownQuestion, shownMethod],
+  )
   const n = lines.length
   const current = METHODS.find((m) => m.method === method)!
 
   const hint =
     state === 'loading'
       ? t('点灯中')
+      : mh
+        ? mhWay === 'time'
+          ? t('默念所问，按此刻起卦（时间可改）')
+          : t('报一到三个正整数，空格隔开')
       : method === 'entered'
         ? t('从初爻到上爻，填 6、7、8、9')
         : n === 0
@@ -346,7 +499,7 @@ export function OracleView() {
             : ''
 
   return (
-    <div className={`o3${done ? ' done' : ''}${state === 'flat' ? ' flat' : ''}${recordsOpen ? ' records' : ''}`}>
+    <div className={`o3${mh ? ' mh' : ''}${done ? ' done' : ''}${state === 'flat' ? ' flat' : ''}${recordsOpen ? ' records' : ''}`}>
       {createPortal(
         <div ref={backdropRef} className="o3-backdrop" aria-hidden="true">
           <canvas ref={canvasRef} className="o3-canvas" />
@@ -366,10 +519,58 @@ export function OracleView() {
             onClick={() => setRecordsOpen(!recordsOpen)}
           >
             {t('记录')}
-            {log.length > 0 && <span className="o3-count">{log.length}</span>}
+            {(mh ? oracleLog.entries.length : log.length) > 0 && <span className="o3-count">{mh ? oracleLog.entries.length : log.length}</span>}
           </button>
         </div>
-        <p className="o3-sub">{t('三枚铜钱，六掷成卦')}</p>
+        <p className="o3-sub">{mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
+        <div className="o3-way o3-systems-way">
+          <button
+            ref={systemsButton}
+            type="button"
+            className="o3-chip o3-system-btn"
+            aria-haspopup="dialog"
+            aria-expanded={systemsOpen}
+            onClick={() => (systemsOpen ? closeSystems() : setSystemsOpen(true))}
+          >
+            {/* 占 and 法 are the same in 繁體; kept from the page's OpenCC pass, which would write 佔法 */}
+            <span data-no-hant>{t('占法')}</span>
+            {t(SYSTEMS.find((x) => x.system === system)!.short)}
+          </button>
+          {systemsOpen && (
+            <div ref={systemsRef} className="o3-methods" role="dialog" aria-label={t('占法')}>
+              {switchingSystem ? (
+                <div className="o3-switch" role="alertdialog" aria-label={t('换一种占卜')}>
+                  <p>{t('换占卜方式会清掉已起的 {n} 爻。', { n })}</p>
+                  <div>
+                    <button type="button" className="o3-btn" autoFocus onClick={() => pickSystem(switchingSystem)}>
+                      {t('换成{way}', { way: t(SYSTEMS.find((x) => x.system === switchingSystem)!.short) })}
+                    </button>
+                    <button type="button" className="o3-btn" onClick={() => setSwitchingSystem(null)}>
+                      {t('不换')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div role="radiogroup" aria-label={t('占法')}>
+                  {SYSTEMS.map((x) => (
+                    <button
+                      key={x.system}
+                      type="button"
+                      role="radio"
+                      aria-checked={system === x.system}
+                      className={system === x.system ? 'on' : ''}
+                      autoFocus={system === x.system}
+                      onClick={() => pickSystem(x.system)}
+                    >
+                      <b>{t(x.short)}</b>
+                      <span>{t(x.note)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <div className="o3-way">
           <button
             ref={methodsButton}
@@ -380,7 +581,7 @@ export function OracleView() {
             onClick={() => (methodsOpen ? closeMethods() : setMethodsOpen(true))}
           >
             <span>{t('起卦方式')}</span>
-            {t(current.short)}
+            {t(mh ? MEIHUA_METHODS.find((m) => m.method === mhWay)!.short : current.short)}
           </button>
           {methodsOpen && (
             <div ref={methodsRef} className="o3-methods" role="dialog" aria-label={t('起卦方式')}>
@@ -395,6 +596,23 @@ export function OracleView() {
                       {t('不换')}
                     </button>
                   </div>
+                </div>
+              ) : mh ? (
+                <div role="radiogroup" aria-label={t('起卦方式')}>
+                  {MEIHUA_METHODS.map((m) => (
+                    <button
+                      key={m.method}
+                      type="button"
+                      role="radio"
+                      aria-checked={mhWay === m.method}
+                      className={mhWay === m.method ? 'on' : ''}
+                      autoFocus={mhWay === m.method}
+                      onClick={() => pickMhWay(m.method)}
+                    >
+                      <b>{t(m.short)}</b>
+                      <span>{t(m.note)}</span>
+                    </button>
+                  ))}
                 </div>
               ) : (
                 <div role="radiogroup" aria-label={t('起卦方式')}>
@@ -428,7 +646,8 @@ export function OracleView() {
             autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault()
-              if (method === 'coins') void toss()
+              if (mh) void castMh()
+              else if (method === 'coins') void toss()
               else if (method === 'yarrow') yarrow()
             }}
           >
@@ -438,58 +657,96 @@ export function OracleView() {
         <p className="o3-caution">{t('仅供参考，不要用它推测或打听别人的行踪。')}</p>
       </header>
 
-      <ol className="o3-rec" aria-label={t('六爻记录，初爻在下')}>
-        {POSITIONS.map((pos, i) => {
-          const l = lines[i]
-          return (
-            <li key={pos} className={l ? `on${moving(l.value) ? ' chg' : ''}` : i === n ? 'next' : ''}>
-              <span className="o3-pos">{t(pos)}</span>
-              <span className={`o3-line${l ? (l.value % 2 ? ' yang' : ' yin') : ''}`} aria-hidden="true">
-                <span />
-                {l && l.value % 2 === 0 && <span />}
-              </span>
-              <span className="o3-val">
-                {l && (
-                  <>
-                    <b>{t(VALUE_NAME[l.value])}</b>
-                    {moving(l.value) && <i>{l.value === 9 ? '○' : '×'}</i>}
-                  </>
-                )}
-              </span>
-              {l?.stalks ? (
-                <span className="o3-stalks">{l.stalks}</span>
-              ) : (
-                <span className="o3-coins" role={l?.backs ? 'img' : undefined} aria-label={l?.backs ? facesSaid(l.backs) : undefined}>
-                  {l?.backs?.map((b, k) => (
-                    <span key={k} className={b ? 'b' : ''} aria-hidden="true">
-                      {english ? (b ? 'T' : 'H') : b ? t('背') : t('字')}
-                    </span>
-                  ))}
+      {!mh && (
+        <ol className="o3-rec" aria-label={t('六爻记录，初爻在下')}>
+          {POSITIONS.map((pos, i) => {
+            const l = lines[i]
+            return (
+              <li key={pos} className={l ? `on${moving(l.value) ? ' chg' : ''}` : i === n ? 'next' : ''}>
+                <span className="o3-pos">{t(pos)}</span>
+                <span className={`o3-line${l ? (l.value % 2 ? ' yang' : ' yin') : ''}`} aria-hidden="true">
+                  <span />
+                  {l && l.value % 2 === 0 && <span />}
                 </span>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+                <span className="o3-val">
+                  {l && (
+                    <>
+                      <b>{t(VALUE_NAME[l.value])}</b>
+                      {moving(l.value) && <i>{l.value === 9 ? '○' : '×'}</i>}
+                    </>
+                  )}
+                </span>
+                {l?.stalks ? (
+                  <span className="o3-stalks">{l.stalks}</span>
+                ) : (
+                  <span className="o3-coins" role={l?.backs ? 'img' : undefined} aria-label={l?.backs ? facesSaid(l.backs) : undefined}>
+                    {l?.backs?.map((b, k) => (
+                      <span key={k} className={b ? 'b' : ''} aria-hidden="true">
+                        {english ? (b ? 'T' : 'H') : b ? t('背') : t('字')}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      )}
 
-      <div className="o3-legend">
-        {n > 0 && n < 6 && !opened && (
-          <button type="button" className="o3-chip o3-restart" onClick={clear}>
-            {t('重来')}
-          </button>
-        )}
-        <p>
-          {t('字面计二，背面计三')}
-          <br />
-          {t('三背为老阳')} <b>○</b>　{t('三字为老阴')} <b>×</b>　{t('这两种会变')}
-        </p>
-      </div>
+      {!mh && (
+        <div className="o3-legend">
+          {n > 0 && n < 6 && !opened && (
+            <button type="button" className="o3-chip o3-restart" onClick={clear}>
+              {t('重来')}
+            </button>
+          )}
+          <p>
+            {t('字面计二，背面计三')}
+            <br />
+            {t('三背为老阳')} <b>○</b>　{t('三字为老阴')} <b>×</b>　{t('这两种会变')}
+          </p>
+        </div>
+      )}
 
       <div className="o3-act">
         <p className="o3-say" aria-live="polite">
           {said}
         </p>
-        {method === 'coinsByHand' ? (
+        {mh ? (
+          <form
+            className="o3-mh-in"
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void castMh()
+            }}
+          >
+            <div className="o3-mh-types" role="radiogroup" aria-label={t('问题类型')}>
+              {QUESTION_TYPES.map((q) => (
+                <button key={q.type} type="button" role="radio" aria-checked={qType === q.type} className={qType === q.type ? 'on' : ''} title={t(q.note)} onClick={() => setQType(q.type)}>
+                  {t(q.short)}
+                </button>
+              ))}
+            </div>
+            <div className="o3-mh-row">
+              <input type="datetime-local" value={mhWhen} aria-label={t('起卦时间')} onChange={(e) => setMhWhen(e.target.value)} />
+              {mhWay === 'numbers' && (
+                <input className="o3-mh-nums" value={mhNumbers} inputMode="numeric" maxLength={40} aria-label={t('报数')} placeholder={t('如 7 8')} onChange={(e) => setMhNumbers(e.target.value)} />
+              )}
+              <select value={posture} aria-label={t('起卦时你在')} onChange={(e) => setPosture(e.target.value as Posture | '')}>
+                <option value="">{t('起卦时你在…（可不选）')}</option>
+                {POSTURES.map((p) => (
+                  <option key={p.posture} value={p.posture}>
+                    {t(p.short)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="o3-toss" disabled={busy || state === 'loading' || done}>
+              {t('起卦')}
+            </button>
+          </form>
+        ) : method === 'coinsByHand' ? (
           <div className="o3-backs" role="group" aria-label={t('第 {n} 爻有几个背', { n: Math.min(6, n + 1) })}>
             <span>{t('几个背')}</span>
             {[0, 1, 2, 3].map((k) => (
@@ -521,8 +778,20 @@ export function OracleView() {
         {state === 'flat' && <p className="o3-flat-note">{t('这台设备画不了三维画面，照样可以起卦。')}</p>}
       </div>
 
-      <section ref={panelRef} className="o3-result" aria-label={t('卦象和经文')} aria-hidden={!done} inert={!done}>
-        {cast && (
+      <section ref={panelRef} className="o3-result" aria-label={mh ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
+        {mh ? (
+          report && (
+            <MeihuaResult
+              report={report}
+              question={question.trim()}
+              savedAt={openedLog?.locked.at}
+              logged={!!loggedId}
+              onLog={openedLog ? undefined : (g) => void lockReport(g)}
+              onAi={() => setDrawerOpen(true)}
+              onAgain={again}
+            />
+          )
+        ) : cast && (
           <OracleResult
             cast={cast}
             question={shownQuestion}
@@ -535,10 +804,31 @@ export function OracleView() {
         )}
       </section>
 
-      <aside ref={recordsRef} id="o3-records" className={`o3-records${recordsOpen ? ' open' : ''}`} aria-label={t('保存的卦')} inert={!recordsOpen}>
+      <aside ref={recordsRef} id="o3-records" className={`o3-records${recordsOpen ? ' open' : ''}`} aria-label={t('记录')} inert={!recordsOpen}>
         <button type="button" className="o3-records-close" aria-label={t('关闭')} title={t('关闭')} onClick={() => setRecordsOpen(false)}>
           ✕
         </button>
+        <div className="o3-tabs" role="tablist" aria-label={t('记录')}>
+          <button type="button" role="tab" aria-selected={recordsTab === 'saved'} className={recordsTab === 'saved' ? 'on' : ''} onClick={() => setRecordsTab('saved')}>
+            {t('保存的卦')}
+          </button>
+          <button type="button" role="tab" aria-selected={recordsTab === 'log'} className={recordsTab === 'log' ? 'on' : ''} onClick={() => setRecordsTab('log')}>
+            {t('占验记录')}
+          </button>
+        </div>
+        {recordsTab === 'log' ? (
+          <OracleLogList
+            log={oracleLog}
+            openedId={openedLog?.id ?? null}
+            onOpen={openLog}
+            onOutcome={(id, o) => setOracleLog(setOutcome(id, o))}
+            onRemove={(id) => {
+              setOracleLog(removeEntry(id))
+              if (openedLog?.id === id || loggedId === id) again()
+            }}
+            onImported={setOracleLog}
+          />
+        ) : (
         <SavedList
           log={log}
           openedId={opened?.id ?? null}
@@ -555,17 +845,20 @@ export function OracleView() {
             if (savedId && !next.some((c) => c.id === savedId)) setSavedId(null)
           }}
         />
+        )}
       </aside>
 
       <RightDrawer label={t('解读')} open={drawerOpen} onOpenChange={setDrawerOpen} width={drawerWidth} onWidthChange={setDrawerWidth}>
-        {cast && done ? (
+        {mh && report && done ? (
+          <MeihuaReadingCard report={report} />
+        ) : !mh && cast && done ? (
           <ReadingCard cast={cast} />
         ) : (
           <section className="card chart-reading">
             <p className="muted">{t('起好一卦后，这里会说明该读哪几句经文，也可以请 AI 解读。')}</p>
           </section>
         )}
-        <AiAnalysis id="oracle-ai" prompt={aiPrompt} />
+        <AiAnalysis id={mh ? 'oracle-meihua-ai' : 'oracle-ai'} prompt={aiPrompt} />
       </RightDrawer>
     </div>
   )

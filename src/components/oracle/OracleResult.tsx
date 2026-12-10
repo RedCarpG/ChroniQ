@@ -28,7 +28,7 @@ function HexLines({ hex, changing }: { hex: Hexagram; changing: number[] }) {
   )
 }
 
-function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
+export function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
   const t = useT()
   const term = useTerm()
   return (

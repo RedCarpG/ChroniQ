@@ -6,7 +6,7 @@ import { exportCasts } from '../../lib/oracle/yijingBackup'
 import { LOG_KEY, loadLog, type SavedCast } from '../../lib/oracle/yijingLog'
 
 // The saved casts' import, in the 3D table's 记录 panel (oracle/SavedCasts). Its scene is a fake here.
-const scene = { ready: Promise.resolve(), toss: vi.fn(), flip: vi.fn(), settle: vi.fn(), showResult: vi.fn(), setLayout: vi.fn(), reset: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() }
+const scene = { ready: Promise.resolve(), toss: vi.fn(), flip: vi.fn(), settle: vi.fn(), showResult: vi.fn(), setLayout: vi.fn(), reset: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn(), props: () => ({ kind: 'coins' }), setProps: vi.fn() }
 vi.mock('../oracle/scene/tableScene', () => ({ createTableScene: () => scene }))
 const { OracleView } = await import('../oracle/OracleView')
 

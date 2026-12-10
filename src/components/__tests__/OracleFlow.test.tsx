@@ -20,9 +20,16 @@ const scene = {
   pause: vi.fn(),
   resume: vi.fn(),
   dispose: vi.fn(),
+  // the props on the felt (RFC-oracle-lab §3.2): the coins unless 梅花 is picked
+  props: vi.fn(() => ({ kind: 'coins' })),
+  setProps: vi.fn(),
 }
 const createTableScene = vi.fn((..._args: unknown[]) => scene)
-vi.mock('../oracle/scene/tableScene', () => ({ createTableScene: (...args: unknown[]) => createTableScene(...args) }))
+vi.mock('../oracle/scene/tableScene', () => ({
+  createTableScene: (...args: unknown[]) => createTableScene(...args),
+  coinProps: () => ({ kind: 'coins' }),
+  rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
+}))
 
 const { OracleView, backsOf } = await import('../oracle/OracleView')
 
@@ -278,5 +285,91 @@ describe('问事 as a scene: 解读', () => {
     const { container } = render(<OracleView />)
     await ready(container)
     expect(drawer().textContent).toContain('起好一卦后')
+  })
+})
+
+describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
+  afterEach(() => localStorage.removeItem('chroniq.oracleSystem'))
+
+  async function pickSystem(container: HTMLElement, label: string) {
+    fireEvent.click(container.querySelector('.o3-system-btn')!)
+    fireEvent.click(within(container.querySelector<HTMLElement>('.o3-methods')!).getByText(label))
+  }
+
+  it('swaps the coins for the rods, casts by numbers, and shows the three hexagrams with numbered findings', async () => {
+    localStorage.setItem(LOG_KEY, '[]')
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '梅花')
+    expect(scene.setProps).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rods' }))
+    expect(localStorage.getItem('chroniq.oracleSystem')).toBe('meihua')
+    expect(container.querySelector('.o3-rec')).toBeNull()
+    await pickWay(container, '报数起卦')
+    scene.props.mockReturnValue({ kind: 'rods', lay: vi.fn(() => Promise.resolve()) } as never)
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '7 8 3' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector('.o3-result')!
+    expect(panel.textContent).toContain('剝') // hexagram names are terms, 繁體 by default
+    expect(panel.textContent).toContain('艮')
+    expect(panel.textContent).toMatch(/MH-TY-0\d/)
+    expect(panel.textContent).toContain('何方')
+    // nothing went into the 周易 records
+    expect(loadLog()).toEqual([])
+    scene.props.mockReturnValue({ kind: 'coins' } as never)
+  })
+
+  it('记入占验: the guess first, then locked into 占验记录, filled in afterwards and counted', async () => {
+    localStorage.removeItem('chroniq.oracleLog.v1')
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '梅花')
+    await pickWay(container, '报数起卦')
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '7 8 3' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector<HTMLElement>('.o3-result')!
+    fireEvent.click(within(panel).getByText('记入占验'))
+    const lock = within(panel).getByText('锁定') as HTMLButtonElement
+    expect(lock.disabled).toBe(true)
+    fireEvent.change(panel.querySelector('.o3-mh-lock input')!, { target: { value: '下午去公司' } })
+    await act(async () => {
+      fireEvent.click(lock)
+    })
+    await waitFor(() => expect(within(panel).getByText('已记入占验')).toBeTruthy())
+    const saved = JSON.parse(localStorage.getItem('chroniq.oracleLog.v1')!)
+    expect(saved.entries).toHaveLength(1)
+    expect(saved.entries[0].locked).toMatchObject({ guess: '下午去公司', system: 'meihua' })
+    expect(container.querySelector('.o3-records-btn .o3-count')!.textContent).toBe('1')
+
+    fireEvent.click(container.querySelector('.o3-records-btn')!)
+    const records = container.querySelector<HTMLElement>('#o3-records')!
+    expect(within(records).getByRole('tab', { name: '占验记录' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(within(records).getByText('回填结果'))
+    fireEvent.change(records.querySelector('.oracle-outcome input[type="time"]')!, { target: { value: '14:10' } })
+    await act(async () => {
+      fireEvent.click(within(records).getByText('保存结果'))
+    })
+    expect(records.querySelector('.oracle-stats')!.textContent).toContain('时辰：命中 1 / 1')
+    // opening it lays it out again, without a lock button
+    fireEvent.click(records.querySelector('.oracle-saved-open')!)
+    await isDone(container)
+    expect(within(panel).queryByText('记入占验')).toBeNull()
+    expect(panel.textContent).toContain('记于')
+    localStorage.removeItem('chroniq.oracleLog.v1')
+  })
+
+  it('says what is wrong with the numbers, and comes back as 周易', async () => {
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '梅花')
+    await pickWay(container, '报数起卦')
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '0' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    expect(container.querySelector('.o3-say')!.textContent).toBe('报一到三个正整数')
+    expect(container.querySelector('.o3')!.classList.contains('done')).toBe(false)
+    await pickSystem(container, '周易')
+    expect(localStorage.getItem('chroniq.oracleSystem')).toBe('yijing')
+    expect(container.querySelector('.o3-rec')).not.toBeNull()
   })
 })

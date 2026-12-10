@@ -21,9 +21,16 @@ const scene = {
   pause: vi.fn(),
   resume: vi.fn(),
   dispose: vi.fn(),
+  // the props on the felt (RFC-oracle-lab §3.2): the coins unless 梅花 is picked
+  props: vi.fn(() => ({ kind: 'coins' })),
+  setProps: vi.fn(),
 }
 const createTableScene = vi.fn((..._args: unknown[]) => scene)
-vi.mock('../oracle/scene/tableScene', () => ({ createTableScene: (...args: unknown[]) => createTableScene(...args) }))
+vi.mock('../oracle/scene/tableScene', () => ({
+  createTableScene: (...args: unknown[]) => createTableScene(...args),
+  coinProps: () => ({ kind: 'coins' }),
+  rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
+}))
 
 const { OracleView } = await import('../oracle/OracleView')
 

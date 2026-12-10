@@ -8,3 +8,50 @@ export const METHODS: { method: CastMethod; short: string; note: string }[] = [
   { method: 'yarrow', short: '揲蓍', note: '按「大衍之数五十」模拟分蓍、挂一、揲四、归奇，每爻三变。' },
   { method: 'entered', short: '输入六个数', note: '已用蓍草或别的方式起好卦：从初爻到上爻填 6、7、8、9。' },
 ]
+
+/** The ways of asking on the table (RFC-oracle-lab §3.1); each brings its own props and result */
+export type OracleSystem = 'yijing' | 'meihua'
+
+export const SYSTEMS: { system: OracleSystem; short: string; note: string }[] = [
+  { system: 'yijing', short: '周易', note: '三枚铜钱六掷成卦，按朱熹《易学启蒙》的规则读卦辞爻辞。' },
+  { system: 'meihua', short: '梅花', note: '梅花易数：按此刻或报数起卦，看本卦、互卦、变卦和体用，给出何时、何方、何处的候选。' },
+]
+
+const SYSTEM_KEY = 'chroniq.oracleSystem'
+
+export function loadSystem(): OracleSystem {
+  try {
+    const s = localStorage.getItem(SYSTEM_KEY)
+    return SYSTEMS.some((x) => x.system === s) ? (s as OracleSystem) : 'yijing'
+  } catch {
+    return 'yijing'
+  }
+}
+
+export function saveSystem(s: OracleSystem): void {
+  try {
+    localStorage.setItem(SYSTEM_KEY, s)
+  } catch {
+    // Storage unavailable: the choice lasts for this visit.
+  }
+}
+
+export type MeihuaWay = 'time' | 'numbers'
+
+export const MEIHUA_METHODS: { method: MeihuaWay; short: string; note: string }[] = [
+  { method: 'time', short: '按此刻起卦', note: '以起卦时刻的年支、农历月日和时辰起卦（可改时间）。' },
+  { method: 'numbers', short: '报数起卦', note: '报一到三个正整数：一个数为上卦、时辰为下卦；两个数分作上下卦；第三个数单独定动爻（本应用的约定）。' },
+]
+
+export const QUESTION_TYPES = [
+  { type: 'traveler', short: '行人去向', note: '某人动不动、何时、往何方、去何处' },
+  { type: 'travel', short: '出行', note: '自己出行顺不顺、怎么走' },
+  { type: 'general', short: '通用', note: '只看体用吉凶' },
+] as const
+
+export const POSTURES = [
+  { posture: 'walk', short: '走' },
+  { posture: 'stand', short: '站' },
+  { posture: 'sit', short: '坐' },
+  { posture: 'lie', short: '躺' },
+] as const

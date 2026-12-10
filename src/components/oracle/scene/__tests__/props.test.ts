@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { Scene } from 'three'
+import { describe, expect, it, vi } from 'vitest'
+import { huBits } from '../../../../lib/oracle/meihua'
+import { planRods } from '../../../../lib/oracle/rodPlan'
+import { coinProps } from '../coinProps'
+import type { StageContext } from '../props'
+import { rodProps } from '../rodProps'
+
+function stage(still: boolean): StageContext & { clock: { t: number } } {
+  const clock = { t: 0 }
+  return { scene: new Scene(), reducedMotion: still, still: () => still, now: () => clock.t, requestFrame: vi.fn(), fontReady: new Promise(() => {}), clock }
+}
+
+const input = { sums: [34, 43, 43] as [number, number, number], ben: 0b011101, hu: huBits(0b011101), bian: 0b011100, moving: 1 }
+
+describe('props on the stage (O-13)', () => {
+  it('rods: laid at once when still, taken off and freed on unmount', async () => {
+    const ctx = stage(true)
+    const rods = rodProps()
+    rods.mount(ctx)
+    await rods.lay(input)
+    const n = planRods(input).pieces.length
+    expect(ctx.scene.children).toHaveLength(n)
+    expect(ctx.scene.children.every((m) => m.visible)).toBe(true)
+    rods.unmount()
+    expect(ctx.scene.children).toHaveLength(0)
+  })
+
+  it('rods: played over the frame clock, cut() finishes at once', async () => {
+    const ctx = stage(false)
+    const rods = rodProps()
+    rods.mount(ctx)
+    const done = rods.lay(input)
+    expect(rods.tick(0)).toBe(true)
+    expect(ctx.scene.children.some((m) => !m.visible)).toBe(true)
+    ctx.clock.t = 100
+    rods.tick(100)
+    await done
+    expect(ctx.scene.children.every((m) => m.visible)).toBe(true)
+    expect(rods.tick(101)).toBe(false)
+    const again = rods.lay(input)
+    rods.cut()
+    await again
+    rods.reset()
+    expect(ctx.scene.children).toHaveLength(0)
+    rods.unmount()
+  })
+
+  it('coins: three on the felt, gone after unmount; a toss waited on ends when cut', async () => {
+    const ctx = stage(false)
+    const coins = coinProps()
+    coins.mount(ctx)
+    expect(ctx.scene.children).toHaveLength(3)
+    const toss = coins.toss([true, false, true], 7)
+    coins.cut()
+    await toss
+    coins.unmount()
+    expect(ctx.scene.children).toHaveLength(0)
+  })
+})

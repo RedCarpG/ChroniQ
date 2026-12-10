@@ -10,6 +10,7 @@ The code in `src/lib/` is MIT (see [LICENSE](LICENSE)). The files below are whol
 |---|---|---|
 | `xingguan.ts` | [d3-celestial](https://github.com/ofrohn/d3-celestial) 的 `constellations.lines.cn.json`、`constellations.cn.json`，源自 [Stellarium](https://github.com/Stellarium/stellarium/tree/master/skycultures/chinese) 的 chinese sky culture | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（相同方式共享 / share-alike） |
 | `oracle/yijingText.ts`（由 `scripts/gen-yijing.ts` 生成） | 《周易》卦辞、爻辞（含用九、用六），取自[维基文库「周易」](https://zh.wikisource.org/wiki/周易)各卦页面的「易經」一节；简体由 OpenCC（t → cn）转换，「乾」和几个罕用字保留原字。原书属公有领域 / the 周易 itself is in the public domain | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（维基文库的转录 / Wikisource's transcription） |
+| `oracle/trigrams.ts` 里的「時序」「地理」「屋舍」短句 | 《梅花易數》卷一「八卦萬物屬類」，取自[维基文库「梅花易數/卷一」](https://zh.wikisource.org/wiki/梅花易數/卷一)；只摘短句，保留原文繁體。原书属公有领域 / the book itself is in the public domain | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（维基文库的转录 / Wikisource's transcription） |
 | `messierData.ts` | 天体数据来自 [d3-celestial](https://github.com/ofrohn/d3-celestial) 的 `data/messier.json`（BSD-3-Clause，© 2015 Olaf Frohn）；位置角来自 [OpenNGC](https://github.com/mattiaverga/OpenNGC)（Mattia Verga） | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（因含 OpenNGC 数据 / because of the OpenNGC data） |
 
 ## MIT，但要保留原作者署名 / MIT, with the upstream notice kept
