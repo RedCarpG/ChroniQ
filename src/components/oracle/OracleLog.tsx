@@ -4,6 +4,8 @@
 // against the asker's own guesses at the top; export and import at the foot.
 import { useEffect, useRef, useState } from 'react'
 import { castMeihua } from '../../lib/oracle/meihua'
+import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
+import { castXiaoliuren } from '../../lib/oracle/xiaoliuren'
 import { PLACE_CATEGORIES, type PlaceCategory } from '../../lib/oracle/meihuaRules'
 import {
   DIRECTIONS,
@@ -26,13 +28,15 @@ import { shortDate } from './SavedCasts'
 
 const FILE_ERRORS: Record<OracleLogFileError, string> = {
   notJson: '读不了这个文件：不是 JSON。',
-  foreign: '这不是占验记录导出的文件。',
+  foreign: '这不是应验记录导出的文件。',
   newer: '这个文件来自更新版本的星曆，请先刷新页面再导入。',
 }
 
-function hexNames(e: LogEntry): [string, string] | null {
+/** What the entry came to: 本卦 → 变卦 for 梅花, the palace for 小六壬 (worked out again) */
+function entryNames(e: LogEntry): string[] | null {
   try {
-    const c = castMeihua(e.locked.input, e.locked.schools)
+    if (e.locked.system === 'xiaoliuren') return [castXiaoliuren(e.locked.input, e.locked.schools).palace]
+    const c = castMeihua(e.locked.input, e.locked.schools as MeihuaSchoolSettings)
     return [c.ben.name, c.bian.name]
   } catch {
     return null
@@ -201,11 +205,11 @@ export function OracleLogList({
 
   return (
     <section className="card oracle-saved oracle-log">
-      <h3 className="section-title">{t('占验记录')}</h3>
+      <h3 className="section-title">{t('应验记录')}</h3>
       <p className="muted">
         {log.entries.length > 0
           ? t('起卦前锁定的推断，事后回填实际情况，看它比随机和你自己的猜测准不准。只存在这个浏览器里。')
-          : t('还没有占验记录。梅花起卦后点「记入占验」，先写下自己的猜测再锁定。')}
+          : t('还没有应验记录。起卦后点「记下待验」，先写下自己的猜测再锁定。')}
       </p>
       {st.filledIn > 0 && (
         <div className="oracle-stats" aria-label={t('命中统计')}>
@@ -226,7 +230,7 @@ export function OracleLogList({
       {log.entries.length > 0 && (
         <ul>
           {[...log.entries].reverse().map((e) => {
-            const names = hexNames(e)
+            const names = entryNames(e)
             return (
               <li key={e.id} className={e.id === openedId ? 'on' : ''}>
                 <button type="button" className="ghost oracle-saved-open" onClick={() => onOpen(e)}>
@@ -234,7 +238,7 @@ export function OracleLogList({
                     {shortDate(e.locked.at)} · {e.digest.slice(0, 8)}
                     {broken.has(e.id) && <em className="oracle-broken"> {t('记录被改动')}</em>}
                   </span>
-                  <strong>{names ? `${term(names[0])} → ${term(names[1])}` : '—'}</strong>
+                  <strong>{names ? names.map((n) => term(n)).join(' → ') : '—'}</strong>
                   <span className="muted">{e.locked.question || t('（没写问题）')}</span>
                   <span className="muted">{e.outcome ? t('已回填') : t('待回填')}</span>
                 </button>

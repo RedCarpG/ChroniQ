@@ -29,6 +29,7 @@ vi.mock('../oracle/scene/tableScene', () => ({
   createTableScene: (...args: unknown[]) => createTableScene(...args),
   coinProps: () => ({ kind: 'coins' }),
   rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
+  palmProps: () => ({ kind: 'palm', count: () => Promise.resolve() }),
 }))
 
 const { OracleView, backsOf } = await import('../oracle/OracleView')
@@ -319,7 +320,7 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 
-  it('记入占验: the guess first, then locked into 占验记录, filled in afterwards and counted', async () => {
+  it('记下待验: the guess first, then locked into 占验记录, filled in afterwards and counted', async () => {
     localStorage.removeItem('chroniq.oracleLog.v1')
     const { container } = render(<OracleView />)
     await ready(container)
@@ -329,14 +330,14 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
     await isDone(container)
     const panel = container.querySelector<HTMLElement>('.o3-result')!
-    fireEvent.click(within(panel).getByText('记入占验'))
+    fireEvent.click(within(panel).getByText('记下待验'))
     const lock = within(panel).getByText('锁定') as HTMLButtonElement
     expect(lock.disabled).toBe(true)
     fireEvent.change(panel.querySelector('.o3-mh-lock input')!, { target: { value: '下午去公司' } })
     await act(async () => {
       fireEvent.click(lock)
     })
-    await waitFor(() => expect(within(panel).getByText('已记入占验')).toBeTruthy())
+    await waitFor(() => expect(within(panel).getByText('已记下待验')).toBeTruthy())
     const saved = JSON.parse(localStorage.getItem('chroniq.oracleLog.v1')!)
     expect(saved.entries).toHaveLength(1)
     expect(saved.entries[0].locked).toMatchObject({ guess: '下午去公司', system: 'meihua' })
@@ -344,7 +345,7 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
 
     fireEvent.click(container.querySelector('.o3-records-btn')!)
     const records = container.querySelector<HTMLElement>('#o3-records')!
-    expect(within(records).getByRole('tab', { name: '占验记录' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(records).getByRole('tab', { name: '应验记录' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.click(within(records).getByText('回填结果'))
     fireEvent.change(records.querySelector('.oracle-outcome input[type="time"]')!, { target: { value: '14:10' } })
     await act(async () => {
@@ -354,9 +355,29 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     // opening it lays it out again, without a lock button
     fireEvent.click(records.querySelector('.oracle-saved-open')!)
     await isDone(container)
-    expect(within(panel).queryByText('记入占验')).toBeNull()
+    expect(within(panel).queryByText('记下待验')).toBeNull()
     expect(panel.textContent).toContain('记于')
     localStorage.removeItem('chroniq.oracleLog.v1')
+  })
+
+  it('小六壬: the board instead of the coins, three numbers counted, the palace and its findings', async () => {
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '小六壬')
+    expect(scene.setProps).toHaveBeenCalledWith(expect.objectContaining({ kind: 'palm' }))
+    expect(container.querySelector('.o3-rec')).toBeNull()
+    expect(container.querySelector('.o3-mh-in select')).toBeNull()
+    await pickWay(container, '报三个数')
+    scene.props.mockReturnValue({ kind: 'palm', count: vi.fn(() => Promise.resolve()) } as never)
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '3 5 7' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector('.o3-result')!
+    // 3 → 速喜, +4 → 大安, +6 → 大安
+    expect(panel.querySelector('.o3-xl-palace')!.textContent).toContain('大安')
+    expect(panel.textContent).toContain('XL-SH-01')
+    expect(panel.textContent).toContain('XL-XR-01')
+    scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 
   it('says what is wrong with the numbers, and comes back as 周易', async () => {

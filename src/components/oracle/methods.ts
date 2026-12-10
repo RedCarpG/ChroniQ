@@ -10,11 +10,12 @@ export const METHODS: { method: CastMethod; short: string; note: string }[] = [
 ]
 
 /** The ways of asking on the table (RFC-oracle-lab §3.1); each brings its own props and result */
-export type OracleSystem = 'yijing' | 'meihua'
+export type OracleSystem = 'yijing' | 'meihua' | 'xiaoliuren'
 
 export const SYSTEMS: { system: OracleSystem; short: string; note: string }[] = [
   { system: 'yijing', short: '周易', note: '三枚铜钱六掷成卦，按朱熹《易学启蒙》的规则读卦辞爻辞。' },
   { system: 'meihua', short: '梅花', note: '梅花易数：按此刻或报数起卦，看本卦、互卦、变卦和体用，给出何时、何方、何处的候选。' },
+  { system: 'xiaoliuren', short: '小六壬', note: '掌上六宫：从大安起数月、日、时，看落在哪一宫。规则极简，结果粗略。' },
 ]
 
 const SYSTEM_KEY = 'chroniq.oracleSystem'
@@ -55,3 +56,8 @@ export const POSTURES = [
   { posture: 'sit', short: '坐' },
   { posture: 'lie', short: '躺' },
 ] as const
+
+export const XL_METHODS: { method: MeihuaWay; short: string; note: string }[] = [
+  { method: 'time', short: '按此刻起课', note: '以起课时刻的农历月、日和时辰数（可改时间）。' },
+  { method: 'numbers', short: '报三个数', note: '报三个正整数，代替月、日、时去数（民间做法）。' },
+]

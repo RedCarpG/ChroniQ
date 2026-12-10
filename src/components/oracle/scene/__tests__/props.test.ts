@@ -5,6 +5,7 @@ import { huBits } from '../../../../lib/oracle/meihua'
 import { planRods } from '../../../../lib/oracle/rodPlan'
 import { coinProps } from '../coinProps'
 import type { StageContext } from '../props'
+import { palmProps } from '../palmProps'
 import { rodProps } from '../rodProps'
 
 function stage(still: boolean): StageContext & { clock: { t: number } } {
@@ -56,6 +57,23 @@ describe('props on the stage (O-13)', () => {
     coins.cut()
     await toss
     coins.unmount()
+    expect(ctx.scene.children).toHaveLength(0)
+  })
+
+  it('palm: the counter hops to the palace reached, which lights; freed on unmount', async () => {
+    const ctx = stage(false)
+    const palm = palmProps(['大安', '留连', '速喜', '赤口', '小吉', '空亡'])
+    palm.mount(ctx)
+    const n = ctx.scene.children.length
+    expect(n).toBe(1)
+    const done = palm.count([3, 5, 7])
+    expect(palm.tick(0)).toBe(true)
+    ctx.clock.t = 100
+    palm.tick(100)
+    await done
+    palm.settle([1, 1, 1])
+    palm.reset()
+    palm.unmount()
     expect(ctx.scene.children).toHaveLength(0)
   })
 })
