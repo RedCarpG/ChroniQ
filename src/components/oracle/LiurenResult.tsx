@@ -1,6 +1,6 @@
 // The 大六壬 result panel (RFC-daliuren §1, R2), in the same shell as the others: the 課名 and 三傳
 // (遁干, 六親, 天將, 旬空), the 四課, then on 看全盤 the 天地盤 with its 天將, how the 月將 and 貴人
-// came, and the settings. Then (R3) the first candidates for 动静, 何时, 何方, the 《畢法賦》 findings
+// came, and the settings. Then (R3) the 《畢法賦》 lines in the 賦's order (folded to three on a phone), the first candidates for 动静, 何时, 何方, the 《畢法賦》 findings
 // and the others by topic, the conflicts, and 记入占验.
 import { useState } from 'react'
 import { BRANCHES } from '../../lib/oracle/liuren'
@@ -37,6 +37,8 @@ export function LiurenResult({
   const term = useTerm()
   const [full, setFull] = useState(false)
   const [logging, setLogging] = useState(false)
+  /** On a phone the 賦 lines fold to the first three */
+  const [allBifa, setAllBifa] = useState(false)
   const [guess, setGuess] = useState('')
   const c = report.chart
   const bifa = report.findings.filter((f) => f.ruleId.startsWith('LR-BF-'))
@@ -114,11 +116,18 @@ export function LiurenResult({
       <section className="o3-mh-topic o3-later3">
         <h3 className="o3-res-h">{t('毕法')}</h3>
         {bifa.length ? (
-          <ul>
-            {bifa.map((f) => (
-              <FindingItem key={f.ruleId} f={f} conflicted={false} />
-            ))}
-          </ul>
+          <>
+            <ul className={`o3-lr-bifa${bifa.length > 3 && !allBifa ? ' folded' : ''}`}>
+              {bifa.map((f) => (
+                <FindingItem key={f.ruleId} f={f} conflicted={inConflict.has(f.ruleId)} />
+              ))}
+            </ul>
+            {bifa.length > 3 && (
+              <button type="button" className="o3-lr-more" aria-expanded={allBifa} onClick={() => setAllBifa(!allBifa)}>
+                {allBifa ? t('收起') : t('还有 {n} 条', { n: bifa.length - 3 })}
+              </button>
+            )}
+          </>
         ) : (
           <p className="o3-note">{t('这一课没有程序能直接判定的毕法条目。')}</p>
         )}

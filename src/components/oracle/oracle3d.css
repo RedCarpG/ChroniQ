@@ -372,3 +372,11 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3 *, .o3-result { transition-duration: 0.3s !important; translate: none !important; }
   .o3.done .o3-later, .o3.done .o3-later2, .o3.done .o3-later3 { animation: none; }
 }
+
+/* 六壬: the 賦 lines fold to three where the result is a sheet over the table (as above); the button
+   only shows there */
+.o3-lr-more { display: none; margin: 4px 0 0; padding: 4px 0; border: 0; background: none; color: var(--o3-gold); font: inherit; font-size: 13px; letter-spacing: 0.06em; cursor: pointer; }
+@container main (width < 1000px) {
+  .o3-lr-bifa.folded > li:nth-child(n + 4) { display: none; }
+  .o3-lr-more { display: inline-block; }
+}

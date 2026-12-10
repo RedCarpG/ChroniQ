@@ -22,7 +22,7 @@ export function liurenText(question: string, r: LiurenReport, at: string): strin
   out.splice(1, 0, `问题类型：${TYPES[r.questionType]}`)
   const fs = r.findings.filter((f) => f.ruleId.startsWith('LR-BF-'))
   out.push('', fs.length ? '《毕法赋》可由盘面判定的条目（编号、可信度）：' : '《毕法赋》可由盘面判定的条目：无')
-  for (const f of fs) out.push(`  [${f.ruleId}] ${f.says}（${f.grade}）原句：${f.quote}；出处：${f.source}`)
+  for (const f of fs) out.push(`  [${f.ruleId}] ${f.says}（${f.grade}）原句：${f.quote}；出处：${f.source}${f.bang ? `；流派分歧：${f.bang}` : ''}`)
   const rest = r.findings.filter((f) => !f.ruleId.startsWith('LR-BF-'))
   if (rest.length) {
     out.push('', '动静、何时、何方的规则断语（编号、类别、可信度）：')

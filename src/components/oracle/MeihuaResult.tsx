@@ -72,6 +72,11 @@ export function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean
           {f.grade}
         </span>
         {f.kind !== '原文' && <span className="o3-mh-kind">{t(f.kind)}</span>}
+        {f.bang && (
+          <span className="o3-lr-bang" title={t(f.bang)}>
+            !
+          </span>
+        )}
       </p>
       {open && (
         <div className="o3-mh-why">

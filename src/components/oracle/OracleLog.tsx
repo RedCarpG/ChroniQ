@@ -247,6 +247,7 @@ export function OracleLogList({
             {st.deleted > 0 && `，${t('已删除 {n} 条', { n: st.deleted })}`}
             {!st.enough && `。${t('不到 {n} 条只看次数，不算比例。', { n: 30 })}`}
           </p>
+          <p className="muted">{t('借用的方位、时辰也计入统计，正好检验借用的规则灵不灵。')}</p>
         </div>
       )}
       {log.entries.length > 0 && (

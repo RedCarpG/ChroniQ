@@ -33,6 +33,8 @@ export interface Finding {
   source: string
   /** The source's own words, short */
   quote?: string
+  /** Where a school setting could change it: shown as a「!」with this note */
+  bang?: string
 }
 
 export type PlaceCategory =
