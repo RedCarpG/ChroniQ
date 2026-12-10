@@ -23,9 +23,11 @@ describe('independent sky layers', () => {
     const { result, rerender } = renderHook((p) => useSkyBackdrop(utc, 39.9, p.longitude, p.below, p.zoom, p.smooth, p.dragging), { initialProps: initial })
     await waitFor(() => expect(result.current.deepSky).not.toBeNull())
     const first = result.current.deepSky!
+    const nebulae = result.current.nebulae
     vi.mocked(directionsAt).mockClear()
     rerender({ ...initial, zoom: 2.1 })
     expect(directionsAt).toHaveBeenCalledTimes(1)
+    expect(result.current.nebulae).toBe(nebulae)
     expect(result.current.deepSky!.faint).toBe(first.faint)
     expect(result.current.deepSky!.field).toBe(first.field)
     expect(result.current.deepSky!.cloud!.cells).toBeNull()
@@ -35,7 +37,8 @@ describe('independent sky layers', () => {
     rerender({ ...initial, zoom: 2.2, below: true })
     expect(directionsAt).not.toHaveBeenCalled()
     rerender({ ...initial, zoom: 2.2, below: true, longitude: 121.47 })
-    expect(directionsAt).toHaveBeenCalledTimes(3)
+    // The star cloud, the faint stars, the field stars and the nebulae: each once for the new place
+    expect(directionsAt).toHaveBeenCalledTimes(4)
   })
 
   it('omits the deep field during a drag without recalculating the remaining layers', async () => {

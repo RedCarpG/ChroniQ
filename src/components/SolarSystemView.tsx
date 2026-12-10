@@ -8,7 +8,9 @@ import { useSettings, useT } from '../settingsContext'
 import { DateParts } from './BirthForm'
 import { TitleMark } from './Logo'
 import { BODY_COLOUR } from './bodyColours'
-import { paintSpace } from './spaceBackdrop'
+import { paintSpace, spaceProjection } from './spaceBackdrop'
+import { MAP_LOOK, milkyWayMap } from './milkyWayMap'
+import { Group, SMALL_BODY_COUNT, SMALL_BODY_GROUP, smallBodiesAt } from './smallBodies'
 import { Immersive, useNarrow, WhenButton, type Frame } from './Immersive'
 
 const C = 200
@@ -43,7 +45,8 @@ const signDeg = (lon: number) => [SIGNS[Math.floor((((lon % 360) + 360) % 360) /
  */
 export const REACH_MIN = 0.5
 export const REACH_MAX = 50
-const REACH_START = 1.75
+// Out to the asteroid belt: the inner planets, the belt and its gaps at a glance (Jupiter one step out)
+const REACH_START = 3.5
 const powerFor = (reach: number) => 1 - 0.5 * Math.max(0, Math.min(1, Math.log(reach / 2) / Math.log(40 / 2)))
 /** The map's radius for a distance from the Sun (AU) */
 export const radiusAt = (au: number, reach: number) => R * Math.pow(au / reach, powerFor(reach))
@@ -168,6 +171,24 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
     // xy follows the zoom and the tilt
     [paths, reach, sq],
   )
+  // The asteroid belt, Jupiter's Trojans and the Kuiper belt: points moving with the date (Trojans
+  // with Jupiter), drawn as two paths of dots (the near ones and the far), those inside the map
+  const jupiterLon = planets.find((p) => p.key === 'jupiter')!.lon
+  const small = useMemo(() => smallBodiesAt(time, jupiterLon), [time, jupiterLon])
+  const smallDots = useMemo(() => {
+    let near = ''
+    let far = ''
+    for (let b = 0; b < SMALL_BODY_COUNT; b++) {
+      const [x, y, z] = [small[b * 3], small[b * 3 + 1], small[b * 3 + 2]]
+      if (Math.hypot(x, y) > reach) continue
+      const [px, py] = xy(x, y, z)
+      const dot = `M${px.toFixed(1)} ${py.toFixed(1)}h.01`
+      if (SMALL_BODY_GROUP[b] === Group.Kuiper) far += dot
+      else near += dot
+    }
+    return { near, far }
+    // xy follows the zoom and the tilt
+  }, [small, reach, sq])
   /** Where an off-map planet's direction meets the rim */
   const rim = (p: PlanetPosition): [number, number] => {
     const a = Math.atan2(p.y, p.x)
@@ -337,6 +358,15 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               <stop offset="0.5" stopColor="#ffdca6" stopOpacity="0.06" />
               <stop offset="1" stopColor="#ffdca6" stopOpacity="0" />
             </radialGradient>
+            {/* The zodiacal light: the dust between the planets lit by the Sun, thickest near it and
+                in the ecliptic's plane (seen tilted, a flattened lens of light) */}
+            <radialGradient id="orrery-dust">
+              <stop offset="0" stopColor="#fff2d8" stopOpacity="0.2" />
+              <stop offset="0.06" stopColor="#f8e8cc" stopOpacity="0.11" />
+              <stop offset="0.2" stopColor="#e9dcc6" stopOpacity="0.045" />
+              <stop offset="0.5" stopColor="#d8d0c2" stopOpacity="0.015" />
+              <stop offset="1" stopColor="#d8d0c2" stopOpacity="0" />
+            </radialGradient>
             <radialGradient id="orrery-space">
               <stop offset="0" stopColor="#04060b" stopOpacity="0.8" />
               <stop offset="0.82" stopColor="#04060b" stopOpacity="0.55" />
@@ -354,6 +384,7 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
             ))}
           </defs>
           <ellipse className="orrery-bg" cx={C} cy={C} rx={R_Z2 + 14} ry={(R_Z2 + 14) * sq} fill="url(#orrery-space)" />
+          <ellipse className="orrery-dust" cx={C} cy={C} rx={R} ry={R * sq} fill="url(#orrery-dust)" />
           {/* The zodiac: where each planet stands among the stars, seen from Earth, is marked on it */}
           <g className="orrery-zodiac">
             {SIGNS.map((name, i) => {
@@ -409,6 +440,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               pathLength={1}
             />
           ))}
+          {smallDots.far && <path className="orrery-small far" d={smallDots.far} />}
+          {smallDots.near && <path className="orrery-small" d={smallDots.near} />}
           <circle cx={C} cy={C} r={sunR * 4.9} fill="url(#orrery-sun-glow)" />
           <circle className="orrery-sun" cx={C} cy={C} r={sunR} fill="url(#orrery-sun-core)" />
           {/* Trails behind the planets, fading */}
@@ -725,7 +758,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
         </tbody>
       </table>
       <p className="muted row-note">
-        {t('距离以天文单位（AU，日地平均距离约 1.5 亿千米）计；光行时是行星的光到达地球所需的时间。「逆行」是从地球看行星在星座间倒退， 其实是地球在内圈超过外行星（或内行星从地球与太阳之间经过）造成的视觉效果：悬停行星可看地球到它的视线。行星位置由 astronomy-engine 计算。')}
+        {t('距离以天文单位（AU，日地平均距离约 1.5 亿千米）计；光行时是行星的光到达地球所需的时间。「逆行」是从地球看行星在星座间倒退， 其实是地球在内圈超过外行星（或内行星从地球与太阳之间经过）造成的视觉效果：悬停行星可看地球到它的视线。行星位置由 astronomy-engine 计算。')}{' '}
+        {t('银河图：NASA 戈达德航天中心科学可视化工作室（Deep Star Maps 2020；Gaia DR2：ESA/Gaia/DPAC）。')}
       </p>
     </>
   )
@@ -758,7 +792,8 @@ function SpaceStars() {
       canvas.height = Math.round(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      paintSpace(ctx, w, h, dpr)
+      // The real Milky Way once its map has loaded (painted again then); the drawn one till then
+      paintSpace(ctx, w, h, dpr, milkyWayMap(w, h, dpr, spaceProjection(w, h), { ...MAP_LOOK, strength: 0.85 }, draw))
     }
     draw()
     window.addEventListener('resize', draw)

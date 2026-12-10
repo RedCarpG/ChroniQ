@@ -24,6 +24,7 @@ import {
   bodyFaces,
   gridAt,
   STAR_NAMES,
+  horizonMatrix,
   trackOf,
   tracksAt,
   type SkyBody,
@@ -1177,7 +1178,12 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
       dsoNamed.add(d.m.n)
     }
   }
-  const { milkyWay, deepSky } = useSkyBackdrop(flatUtc, place.latitude, place.longitude, below, view.z, smooth, dragging || moving)
+  // The turn from J2000 to the horizon here and now, for the Milky Way's map; and once the map has
+  // loaded, a paint with it
+  const skyTurn = useMemo(() => horizonMatrix(flatUtc, place.latitude, place.longitude), [flatUtc, place.latitude, place.longitude])
+  const [mapLoaded, setMapLoaded] = useState(false)
+  const [mapReady] = useState(() => () => setMapLoaded(true))
+  const { milkyWay, deepSky, nebulae } = useSkyBackdrop(flatUtc, place.latitude, place.longitude, below, view.z, smooth, dragging || moving)
   // Figure outlines: their path data once per sky; the layer again only when the choice changes.
   // Keyed by the figure (and which part of it: Serpens comes in two with the same id), not by its
   // place in the list, which shifts as figures rise and set: a remount would draw the chosen one in again
@@ -1555,6 +1561,9 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
       below,
       band: milkyWay,
       cloud: deepSky?.cloud ?? null,
+      nebulae,
+      horizon: skyTurn,
+      mapReady,
       stars: plainStars,
       faint: deepSky?.faint ?? null,
       field: deepSky?.field ?? null,
@@ -1579,7 +1588,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   // centre, scale and fit follow frame and view; canvasLight follows light and the Moon
   useLayoutEffect(
     () => paint.current(),
-    [milkyWay, deepSky, plainStars, frame, view, below, light, moonLight, dragging, moving, smooth, bortle, cloudNow?.time, cover],
+    [milkyWay, deepSky, nebulae, skyTurn, mapLoaded, plainStars, frame, view, below, light, moonLight, dragging, moving, smooth, bortle, cloudNow?.time, cover],
   )
   // The canvas fills the screen: drawn again when the screen's size changes (a phone's address bar
   // folding away), which need not move the sky's window
@@ -2117,6 +2126,9 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
       {withSlots(t('来源：星表 {d3}（{xhip}）', { d3: '{d3}', xhip: '{xhip}' }), {
         d3: D3,
         xhip: sourceLink('https://cdsarc.cds.unistra.fr/viz-bin/cat/V/137D', t('XHIP 依巴谷星表')),
+      })}
+      {withSlots(t('；银河图 {nasa}（Gaia DR2：ESA/Gaia/DPAC）', { nasa: '{nasa}' }), {
+        nasa: sourceLink('https://svs.gsfc.nasa.gov/4851', t('NASA 戈达德航天中心科学可视化工作室')),
       })}
       {figures === 'west' && withSlots(t('；星座连线 {d3}', { d3: '{d3}' }), { d3: D3 })}
       {showDso && withSlots(t('；梅西耶天体 {d3}', { d3: '{d3}' }), { d3: D3 })}

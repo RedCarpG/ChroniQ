@@ -47,13 +47,21 @@ function starSprite(colour: number, px: number) {
   return el
 }
 
-/** Paint the backdrop on a canvas the size of the window (css pixels w × h, at dpr) */
-export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number) {
+/** How the backdrop lays the sky out, for the Milky Way's map (milkyWayMap) */
+export const spaceProjection = (w: number, h: number) => ({ kind: 'galactic' as const, cx: w / 2, cy: h / 2, scale: Math.max(w, h) / ACROSS, centreL: CENTRE_L, tilt: TILT })
+
+/**
+ * Paint the backdrop on a canvas the size of the window (css pixels w × h, at dpr). With `map` (the
+ * real Milky Way from NASA's map, laid out as spaceProjection) it stands for the drawn band, its
+ * lanes and its dust of faint stars; the catalogue's stars go over either.
+ */
+export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, map: HTMLCanvasElement | null = null) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
   ctx.fillStyle = '#03050a'
   ctx.fillRect(0, 0, w, h)
+  if (map) ctx.drawImage(map, 0, 0, w, h)
 
   // Galactic (l, b) → the window: l grows to the left (as the sky is seen from inside), b upwards
   const scale = Math.max(w, h) / ACROSS
@@ -75,7 +83,7 @@ export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, 
     0.5 + 0.5 * (0.45 * Math.sin(l * 0.105 + phase[0]) + 0.3 * Math.sin(l * 0.29 + b * 0.35 + phase[1]) + 0.25 * Math.sin(l * 0.71 - b * 0.8 + phase[2]))
   const soft = softSprite(64)
   ctx.globalCompositeOperation = 'lighter'
-  const patches = 5200
+  const patches = map ? 0 : 5200
   for (let i = 0; i < patches; i++) {
     const l = (CENTRE_L - reach + rand() * 2 * reach + 360) % 360
     const b = gaussian(rand) * bandSpread(l) * 0.9
@@ -90,7 +98,7 @@ export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, 
     ctx.drawImage(tinted(soft, warm), x - r, y - r, 2 * r, 2 * r)
   }
   // …and its grain: the star clouds are stars too many to tell apart, a fine speckle over the glow
-  const grain = Math.round((w * h) / 260)
+  const grain = map ? 0 : Math.round((w * h) / 260)
   for (let i = 0; i < grain; i++) {
     const l = (CENTRE_L - reach + rand() * 2 * reach + 360) % 360
     const b = gaussian(rand) * bandSpread(l) * 0.85
@@ -105,7 +113,7 @@ export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, 
 
   // ---- The dark lanes: the Great Rift through Cygnus and Aquila, and the Coalsack ----
   ctx.globalCompositeOperation = 'source-over'
-  for (let l = 6; l <= 86; l += 0.8) {
+  for (let l = 6; l <= 86 && !map; l += 0.8) {
     if (!inView(l)) continue
     const depth = Math.min(1, Math.min(l - 6, 86 - l) / 14)
     const b = 1.8 + 0.6 * Math.sin(l * 0.23 + phase[2]) + gaussian(rand) * 0.5
@@ -117,7 +125,7 @@ export function paintSpace(ctx: CanvasRenderingContext2D, w: number, h: number, 
 
   // ---- The faint stars: a dust of them, crowding towards the band ----
   ctx.globalCompositeOperation = 'lighter'
-  const faint = Math.round((w * h) / 520)
+  const faint = map ? 0 : Math.round((w * h) / 520)
   for (let i = 0, made = 0; made < faint && i < faint * 6; i++) {
     const x = rand() * w
     const y = rand() * h
