@@ -63,7 +63,7 @@
 .ts-page-calendar::after { background: rgb(5 4 3 / 0.3); }
 .ts-page-today { --key-at: 50% 40%; --key-r: 40vmin; --key: rgb(255 196 132 / 0.27); }
 /* (七政: a little less, so the 宿 names in the lit sectors keep 3:1) */
-.ts-page-qizheng { --key-at: 50% 50%; --key: rgb(255 196 132 / 0.14); }
+.ts-page-qizheng { --key-at: 50% 50%; --key: rgb(255 196 132 / 0.1); }
 .ts-page-timeline { --key-at: 50% 58%; --key-r: 50vmin; }
 @media (max-width: 739.98px) {
   /* a phone: the scene runs down the page, its subject near the top of the first screen */
