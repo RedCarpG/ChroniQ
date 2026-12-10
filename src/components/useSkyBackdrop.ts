@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { directionsAt, fieldStars, milkyWayAt, milkyWayCloud, vectorsOfStars } from '../lib/sky'
 import { STAR_FIELDS } from '../lib/brightStars'
+import { NEBULAE, NEBULA_V } from '../lib/nebulae'
 import { buildMilkyWayBand } from './skyScene'
 
 interface DeepCatalogue {
@@ -50,5 +51,11 @@ export function useSkyBackdrop(utc: Date, latitude: number, longitude: number, b
     weight: deep.field.weight,
   } : null, [deep, utc, latitude, longitude, wantField])
   const deepSky = useMemo(() => deep ? { cloud, faint, field } : null, [deep, cloud, faint, field])
-  return { milkyWay, deepSky }
+  // The red glows of the emission nebulae along the band: a few dozen, always there
+  const nebulae = useMemo(() => ({
+    ...directionsAt(NEBULA_V, utc, latitude, longitude),
+    size: NEBULAE.map((n) => n[2]),
+    strength: NEBULAE.map((n) => n[3]),
+  }), [utc, latitude, longitude])
+  return { milkyWay, deepSky, nebulae }
 }

@@ -4,6 +4,11 @@
 import './dom'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadEnglish } from '../../i18n'
+import { loadHant } from '../../lib/hant'
+import { startHantDom } from '../../hantDom'
+import { DEFAULT_SETTINGS, type Settings } from '../../lib/settings'
+import { SettingsContext } from '../../settingsContext'
 
 const scene = {
   ready: Promise.resolve(),
@@ -16,9 +21,18 @@ const scene = {
   pause: vi.fn(),
   resume: vi.fn(),
   dispose: vi.fn(),
+  // the props on the felt (RFC-oracle-lab §3.2): the coins unless 梅花 is picked
+  props: vi.fn(() => ({ kind: 'coins' })),
+  setProps: vi.fn(),
 }
 const createTableScene = vi.fn((..._args: unknown[]) => scene)
-vi.mock('../oracle/scene/tableScene', () => ({ createTableScene: (...args: unknown[]) => createTableScene(...args) }))
+vi.mock('../oracle/scene/tableScene', () => ({
+  createTableScene: (...args: unknown[]) => createTableScene(...args),
+  coinProps: () => ({ kind: 'coins' }),
+  rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
+  palmProps: () => ({ kind: 'palm', count: () => Promise.resolve() }),
+  shiPanProps: () => ({ kind: 'shipan', turn: () => Promise.resolve() }),
+}))
 
 const { OracleView } = await import('../oracle/OracleView')
 
@@ -136,5 +150,45 @@ describe('问事 as a scene', () => {
     await waitFor(() => expect(createTableScene).toHaveBeenCalled())
     unmount()
     expect(scene.dispose).toHaveBeenCalled()
+  })
+})
+
+describe('问事 as a scene in the other languages', () => {
+  const inLanguage = (language: Settings['language']) => (
+    <SettingsContext.Provider value={{ ...DEFAULT_SETTINGS, language }}>
+      <OracleView />
+    </SettingsContext.Provider>
+  )
+
+  it('marks the coins of each line with one letter in English, and says the words to a screen reader', async () => {
+    await loadEnglish()
+    history.replaceState(null, '', '/?seed=11')
+    const { container } = render(inLanguage('en'))
+    await tossSix(container)
+    const coins = [...container.querySelectorAll('.o3-rec li.on .o3-coins')]
+    expect(coins).toHaveLength(6)
+    for (const c of coins) {
+      // heads, tails would not fit the 20px coin
+      expect([...c.children].map((s) => s.textContent).join('')).toMatch(/^[HT]{3}$/)
+      expect(c.getAttribute('aria-label')).toMatch(/^(heads|tails) (heads|tails) (heads|tails)$/)
+    }
+  })
+
+  it('turns 为主 into 繁體 with the rest of the page, keeping the words of the text as the script has them', async () => {
+    await loadHant()
+    history.replaceState(null, '', '/?seed=11')
+    const stop = startHantDom()
+    try {
+      const { container } = render(inLanguage('zh-Hant'))
+      await tossSix(container)
+      await waitFor(() => expect(container.querySelector('.o3-pass em')).not.toBeNull())
+      // seed 11 is 归妹 → 晋, three lines changing: both judgments, the 本卦's first
+      await waitFor(() => expect(container.querySelector('.o3-pass em')!.textContent).toBe('爲主'))
+      const words = container.querySelector('.o3-pass li p')!
+      expect(words.hasAttribute('data-no-hant')).toBe(true)
+      expect(words.textContent).toBe('征凶，无攸利。')
+    } finally {
+      stop()
+    }
   })
 })

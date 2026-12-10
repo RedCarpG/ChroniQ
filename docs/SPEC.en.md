@@ -29,6 +29,7 @@ ChroniQ is a static web app for mobile and desktop browsers, combining calendar 
 | F-08 | Ziwei Doushu | Twelve palaces, stars, four transformations, palace-stem transformations, multiple fortune layers and school settings |
 | F-09 | Western astrology | Natal charts, transits, progressions, synastry and composite charts; selectable house systems, nodes and related progression methods |
 | F-14 | Life timeline | The current chart's 大运, 大限, Saturn returns and oppositions, Uranus opposition, Jupiter returns and 本命年 from birth to 90 years on; years where turning points in two or more systems fall within a year are marked; any year can be read |
+| F-15 | Ask the Yi (问事) | 周易 divination: a low table at night with three coins (three.js), cast by tossing on the page, with the reader's own coins (entering how many tails), by yarrow stalks or by entering six numbers; the 本卦, 之卦 and changing lines, with the judgments and line texts to read under Zhu Xi's rules (《易學啟蒙·考變占》) and their sources; the rules and an AI reading in the 解读 drawer; up to 200 casts kept on the device, each with an afterward note, exported and imported as JSON. The way of asking (占法) can be switched to 梅花易数 (Plum Blossom): cast by the moment or by numbers, counting rods and bars lay out the main, nuclear and changed hexagrams, with body and use, strength, findings carrying rule numbers, sources and grades, candidates for when, which way, where and whether someone moves, and conflicts side by side; a cast can be locked into a check log, filled in afterwards and compared with chance and the asker's own guess. 大六壬 (Da Liu Ren) is another: the month general over the hour turns the heaven plate of a 式盤, giving the plates, four lessons, three transmissions and twelve generals by 《六壬大全》, checked against its worked examples; 小六壬 is a further way: by the moment or three numbers, a counter hops the month, day and hour over a six-cell board, giving the palace, its luck, phase and direction and plain-language findings (grade C), which can go into the same check log |
 | F-10 | Chart management | Local save, load and delete; saving under an existing name updates that chart; birth-data share links, PNG export and printing; a birth sky poster (made on the device; the time and place of birth can be hidden) |
 | F-11 | Interface | Simplified Chinese, Traditional Chinese (converted word by word with OpenCC, its dictionaries loaded on demand) and English, with terms in the interface's own script in Chinese and a choice of script in English, light/dark themes, interface scale, sound and responsive layouts |
 
@@ -58,6 +59,7 @@ The sources of truth are [BaziInput](../src/lib/bazi.ts), [input validation](../
 - Charts, the last birth input, the synastry partner and preferences use `localStorage`. Selection, menus, zoom and similar interaction state follow individual page lifecycles; reopening does not guarantee restoration of every interaction state.
 - When storage is unavailable, usable session state remains. Corrupt entries are validated and either replaced by valid defaults or ignored.
 - There is no server backup or cross-device synchronization. Deleted browser site data cannot be restored from a server.
+- Casts kept on 问事 are stored under `chroniq.yijingLog.v1` (up to 200; the oldest go first) and are never uploaded or put in share links. The export file carries a format version; an import first lists what it would add, skip as already there, reject as malformed and delete, and writes only once confirmed.
 - Sharing uses the URL `#` fragment, defined in [shareLink.ts](../src/lib/shareLink.ts):
 
 | Parameter | Content |
@@ -92,9 +94,10 @@ The fragment is not sent to the site server in an ordinary HTTP page request, bu
 | Background computation | [chartWestern.worker.ts](../src/lib/chartWestern.worker.ts) and [westernClient.ts](../src/lib/westernClient.ts): yearly transit requests, cancellation, results and errors |
 | Sky rendering | [skyGeometry.ts](../src/components/skyGeometry.ts), [skyScene.ts](../src/components/skyScene.ts), [useSkyBackdrop.ts](../src/components/useSkyBackdrop.ts) and [skyPaint.ts](../src/components/skyPaint.ts): geometry, scene data, independent layer caching and canvas painting |
 | Translation | [i18n/](../src/i18n/): Chinese source keys, English dictionaries, placeholders and coverage checks |
+| 问事 scene | [components/oracle/](../src/components/oracle/): the page, result panel and kept casts; `scene/` draws the table and coins with three.js. The cast is decided by random numbers first; the scene only plays it out |
 | PWA | [scripts/pwa.ts](../scripts/pwa.ts) and [sw-template.js](../scripts/sw-template.js): production asset manifest and Service Worker |
 
-The runtime stack is React 19, TypeScript and Vite. Calendar/Bazi calculations use tyme4ts, Ziwei uses iztro and astronomy uses astronomy-engine. `legacy/` is outside the current app build path.
+The runtime stack is React 19, TypeScript and Vite. Calendar/Bazi calculations use tyme4ts, Ziwei uses iztro, astronomy uses astronomy-engine and the 问事 scene uses three.js. `legacy/` is outside the current app build path.
 
 ## 7. Performance and offline constraints
 
@@ -106,6 +109,7 @@ The runtime stack is React 19, TypeScript and Vite. Calendar/Bazi calculations u
 - A new Service Worker takes over once old pages close, or at once when the viewer presses Update on the new-version note, which reloads every open page.
 - The production Service Worker precaches final build files. HTML and script content changes affect the version; intermediate files removed by Vite must not appear in the manifest.
 - A new worker waits for old controlled pages to close before activating. Pages use HTML paired with the active worker, preventing mixed-version module loading.
+- three.js and the 问事 scene are split into chunks of their own, outside the entry's dependencies but in the precache, so a cast can be made offline. The scene stops drawing while the page is hidden or the drawer covers it; past its first two seconds, when the median frame over two seconds and at least 20 frames is slower than 40 ms, the candle, smoke and the camera's breathing stop and frames are drawn only on change.
 - Font subsets and resources such as the high-resolution lunar texture are cached on demand and may degrade gracefully offline. A first visit without prior caching is not guaranteed to work offline.
 - The development server does not register a Service Worker. Starting it successfully is not an offline acceptance check.
 
@@ -125,6 +129,8 @@ IDs match the Chinese version. These define regression checks, not a claim that 
 | A-08 | After initial caching, the production app can reload offline and run cached core functionality; optional resources degrade as specified |
 | A-09 | Text hierarchy remains clear in both themes and narrow layouts; mansion cells retain regular weight; track pulses apply only to selection and respect reduced motion |
 | A-10 | Sky zoom, dragging, quality, hemisphere, figure switching and selection retain their behavior; unrelated layers do not repeat coordinate rotations when detail thresholds change |
+| A-11 | 问事: three.js is not among the calendar entry's dependencies, and three.js and the scene are precached; after initial caching, 问事 opens offline and six lines can be cast; 问事 is dark whatever the theme setting; without WebGL, with reduced motion or on a slow machine a cast can still be made; importing a file does not duplicate kept casts and, past 200, says first which ones would be deleted |
+| A-12 | 问事 · 梅花: the four worked examples of 《梅花易數》 (觀梅, 牡丹, 今日動靜, 西林寺) give the source's main hexagram, moving line, nuclear and changed hexagrams; switching the 八字 provider does not change a cast; a locked check-log entry changed afterwards fails its digest; the kept 周易 casts (`chroniq.yijingLog.v1`) and their export format are untouched |
 
 Automated checks use Vitest, with happy-dom for component tests. They do not replace real layout, canvas, font or Service Worker verification; changes to those paths need real-browser checks. See the [development guide](development.md) for commands, translation and generation scripts.
 

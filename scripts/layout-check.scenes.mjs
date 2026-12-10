@@ -1,7 +1,7 @@
 // Scene table for the layout check in docs/DESIGN.md (「截图检查」): frontend-verification's layout-check.mjs
 //   node <frontend-verification>/scripts/layout-check.mjs --config scripts/layout-check.scenes.mjs --wait 1500
 // Needs a running dev server (BASE, default http://127.0.0.1:5199/). SET=plain checks the pages outside 天书's
-// realm (天象, 观月, 太阳系, 问事) in light and dark; by default the 天书 pages, which are always dark.
+// realm (天象, 观月, 太阳系 in light and dark; 问事, always dark, in dark); by default the 天书 pages, always dark.
 // Each scene's URL carries ?p=<page>&full=on|off&lang=zh|en; init seeds the storage from it before the app runs.
 const base = process.env.BASE || 'http://127.0.0.1:5199/'
 const plainSet = process.env.SET === 'plain'
@@ -14,6 +14,20 @@ for (const p of pages) {
   scenes[charts.includes(p) ? `${p}-简洁` : p] = { url: `?p=${p}&full=off&lang=zh`, steps }
   if (charts.includes(p)) scenes[`${p}-详细`] = { url: `?p=${p}&full=on&lang=zh`, steps }
 }
+// 问事 is a table at night whatever the setting (RFC-oracle-3d, decision H)
+if (plainSet) scenes.oracle.themes = ['dark']
+// 梅花 on the same table (RFC-oracle-lab §3): cast by this moment, laid at once (reduced motion), the
+// result open. Which hexagram comes out moves with the clock, like the 天象 page's star names
+const meihua = async (p) => {
+  await steps(p)
+  await p.waitFor('!!document.querySelector(".o3-mh-in .o3-toss") && !document.querySelector(".o3-mh-in .o3-toss").disabled', 20000)
+  await p.click('.o3-mh-in .o3-toss')
+  await p.waitFor('!!document.querySelector(".o3.done")', 15000)
+}
+if (plainSet) scenes['oracle-梅花'] = { url: '?p=oracle&full=off&lang=zh&sys=meihua', steps: meihua, themes: ['dark'] }
+// 小六壬 the same way: counted by this moment, the result open
+if (plainSet) scenes['oracle-六壬'] = { url: '?p=oracle&full=off&lang=zh&sys=liuren', steps: meihua, themes: ['dark'] }
+if (plainSet) scenes['oracle-小六壬'] = { url: '?p=oracle&full=off&lang=zh&sys=xiaoliuren', steps: meihua, themes: ['dark'] }
 if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', steps }
 // The 解读 drawer open: on a wide screen the page moves left for it, and 一幕一屏 must still hold
 const drawer = async (p) => {
@@ -38,6 +52,7 @@ export default {
     localStorage.setItem('chroniq-chart-full', q.get('full') || 'off')
     localStorage.setItem('chroniq-ai-drawer-width', q.get('w') || 'half')
     localStorage.setItem('chroniq-settings', JSON.stringify({ language: q.get('lang') || 'zh', theme: '${theme}', sound: 'off' }))
+    if (q.get('sys')) localStorage.setItem('chroniq.oracleSystem', q.get('sys'))
     localStorage.setItem('chroniq-bazi-last', JSON.stringify({ year: 1990, month: 5, day: 15, hour: 22, minute: 30, gender: 1 }))
   })()`,
   scenes,
@@ -48,5 +63,13 @@ export default {
   ignore: [
     '.bz-ink', '.tl-ink', '.birth-sky', '.splash', '#splash',
     'spill:.star-wheel', 'under:.page-nav', 'small:.foot-sep',
+    // 星盘: the ring's words are drawn to the wheel's scale (12px and up on a wide screen), and the Latin
+    // labels (SOL, IGNIS…) are engraving, not words to read (DESIGN.md L1, 2026-12-10)
+    'small:.star-wheel text', 'small:.st-light i', 'small:.sa-el i', 'small:.st-motto',
+    // Each page's motto, faint by design: decoration, never content, only on a wide screen (L2)
+    'low:.bz-note', 'low:.zw-motto', 'low:.td-hou', 'low:.st-motto',
+    // The 穹顶 (the phone's first view of 天象) is a window on a sky that goes on past the screen:
+    // a name half past its edge is cut as a star there is
+    'off:canvas.sky-dome',
   ],
 }

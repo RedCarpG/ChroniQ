@@ -134,6 +134,10 @@ export const SKY: Record<string, string> = {
   // Where the stars and the figures come from, a line under the notes (its names linked)
   '来源：星表 {d3}（{xhip}）': 'Sources: stars from {d3} ({xhip})',
   'XHIP 依巴谷星表': 'XHIP, from Hipparcos',
+  '；银河图 {nasa}（Gaia DR2：ESA/Gaia/DPAC）': '; Milky Way map from {nasa} (Gaia DR2: ESA/Gaia/DPAC)',
+  'NASA 戈达德航天中心科学可视化工作室': 'NASA/Goddard Space Flight Center Scientific Visualization Studio',
+  '银河图：NASA 戈达德航天中心科学可视化工作室（Deep Star Maps 2020；Gaia DR2：ESA/Gaia/DPAC）。':
+    'Milky Way map: NASA/Goddard Space Flight Center Scientific Visualization Studio (Deep Star Maps 2020; Gaia DR2: ESA/Gaia/DPAC).',
   '；星座连线 {d3}': '; constellation figures from {d3}',
   '；星官连线 {stellarium}（{licence}），经 {d3} 整理': '; 星官 from {stellarium} ({licence}), by way of {d3}',
   'Stellarium 中国星空文化': 'Stellarium’s Chinese sky culture',
@@ -290,7 +294,8 @@ export const SKY: Record<string, string> = {
   '每小时适不适合观星，列在天体表上方': 'How good each hour is for the stars, above the table of bodies',
   // 穹顶视角
   穹顶: 'Dome',
-  '地面（半透明，看得到脚下的星空）': 'Ground (see-through: the sky below your feet shows)',
+  '地面和山脊': 'Ground and hills',
+  '晨昏和夜里不透明，白天半透明；关掉后看得到地平线以下的星空': 'Solid at dusk and at night, see-through by day; turned off, the sky below the horizon shows',
   '拖动环顾四周 · 双指或滚轮缩放': 'Drag to look around · pinch or scroll to zoom',
   '视野 {au} AU': 'Reach {au} AU',
   '拖动画面改日期 · 滚轮或双指缩放 · 点行星看它的视线': 'Drag across to change the date · scroll or pinch to zoom · tap a planet for its line of sight',

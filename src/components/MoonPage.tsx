@@ -15,11 +15,16 @@ import { MoonGlyph } from './MoonGlyph'
 import { PlacePicker } from './PlacePicker'
 import { Immersive, useNarrow, WhenButton } from './Immersive'
 import { fovFor, MOON_FOV_MAX, moonFovMin, MoonSky } from './MoonSky'
+import { useStoredFlag } from './useStoredFlag'
 
 const DAY = 86_400_000
 /** 月相海报, loaded only when asked for */
 const MoonPoster = lazy(() => import('./MoonPoster'))
 const HOUR = 3_600_000
+/** 此刻的月亮 open beside the Moon (详细), or folded away with its gist under the title (电影感 B: the default) */
+const PANEL_KEY = 'chroniq-moon-panel'
+/** The names of the 月海 and craters on the Moon: off at first, so the Moon is seen before its map */
+const FEATURES_KEY = 'chroniq-moon-features'
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /**
@@ -140,12 +145,24 @@ export function MoonPage({
   const fovMin = moonFovMin(moon.diameter)
   const shownFov = fov ?? fovFor(moon.diameter, narrow ? 0.72 : 0.62)
   const zoomBy = (k: number) => setFov(Math.max(fovMin, Math.min(MOON_FOV_MAX, shownFov * k)))
-  const [features, setFeatures] = useState(true)
+  const [features, toggleFeatures] = useStoredFlag(FEATURES_KEY, false)
+  const [panelOpen, togglePanel] = useStoredFlag(PANEL_KEY, false)
+  // Wide, with the panel folded: the Moon alone, its gist said under its name as a film's subtitles
+  const calm = !narrow && !panelOpen
   const [poster, setPoster] = useState(false)
   const phaseName = t(moonPhaseName(moon.phase))
   const lunar = lunarText(wall.year, wall.month, wall.day)
   const where = `${formatAzimuth(moon.az, language)} · ${up ? t('高 {altitude}°', { altitude: moon.alt.toFixed(1) }) : t('地平线下')}`
   const step = (ms: number) => pick(time + ms)
+  // The gist of the panel, in a line or two: when it rises, culminates and sets, where it is now; how far
+  // it is and the next lunar eclipse (or the one it is in)
+  const at = (d: Date | null) => (d ? clock(d) : '—')
+  const riseSet = `${t('月出')} ${at(times.rise)}　${t('中天')} ${at(times.transit)}　${t('月落')} ${at(times.set)}`
+  const nowLine = eclipseNow ? `${eclipseName[eclipse.eclipse.kind]} · ${eclipseNow}` : up ? t('高 {altitude}°', { altitude: moon.alt.toFixed(0) }) : t('此刻月亮在地平线下')
+  /** A distance in 万公里 (Chinese) or whole thousands of km with separators (English) */
+  const kmText = (km: number) => (en ? (Math.round(km / 1000) * 1000).toLocaleString('en-US') : (km / 1e4).toFixed(1))
+  const away = t('距地球约 {n} 万公里', { n: kmText(moon.distanceKm) })
+  const nextEclipse = t('下次月食：{date} {kind}', { date: dateText(eclipse.eclipse.peak), kind: eclipseName[eclipse.eclipse.kind] })
 
   // One line: the moment (its pickers under it), 现在, and an hour back or on
   const toolbar = (
@@ -203,11 +220,25 @@ export function MoonPage({
           <strong>{phaseName}</strong>
           <span>{lunar}</span>
         </div>
-        <div className="moon-title-sub">
-          {t('月龄 {n} 天', { n: age.toFixed(1) })} · {t('照亮 {pct}%', { pct: Math.round(moon.lit * 100) })}
-          {eclipseNow && ` · ${eclipseName[eclipse.eclipse.kind]} · ${eclipseNow}`}
-          {!up && ` · ${t('此刻月亮在地平线下')}`}
-        </div>
+        {calm ? (
+          <div className="moon-caption">
+            <p>
+              {riseSet} · {nowLine}
+            </p>
+            <p>
+              {away}
+              {!eclipseNow && ` · ${nextEclipse}`}
+            </p>
+          </div>
+        ) : (
+          !narrow && (
+            <div className="moon-title-sub">
+              {t('月龄 {n} 天', { n: age.toFixed(1) })} · {t('照亮 {pct}%', { pct: Math.round(moon.lit * 100) })}
+              {eclipseNow && ` · ${eclipseName[eclipse.eclipse.kind]} · ${eclipseNow}`}
+              {!up && ` · ${t('此刻月亮在地平线下')}`}
+            </div>
+          )
+        )}
       </div>
       <div className="imm-zoom" role="group" aria-label={t('缩放')}>
         <button type="button" onClick={() => zoomBy(1 / 1.6)} disabled={shownFov <= fovMin * 1.001} aria-label={t('放大')} title={t('放大')}>
@@ -251,6 +282,7 @@ export function MoonPage({
 
   const panel = (
     <>
+      {narrow && heights}
       <div className="moon-facts">
         <dl className="sky-facts">
           <dt>{t('月龄')}</dt>
@@ -267,12 +299,12 @@ export function MoonPage({
           <dd>{times.set ? clock(times.set) : '—'}</dd>
           <dt>{t('距离')}</dt>
           <dd>
-            {t('约 {n} 万公里', { n: en ? Math.round(moon.distanceKm / 1000) * 1000 : (moon.distanceKm / 1e4).toFixed(1) })} ·{' '}
+            {t('约 {n} 万公里', { n: kmText(moon.distanceKm) })} ·{' '}
             {t('视直径 {d}′', { d: (moon.diameter * 60).toFixed(1) })}
           </dd>
           <dt>{apsis.kind === 'perigee' ? t('下次近地点') : t('下次远地点')}</dt>
           <dd>
-            {dateText(apsis.time)} {clock(apsis.time)} · {t('约 {n} 万公里', { n: en ? Math.round(apsis.distanceKm / 1000) * 1000 : (apsis.distanceKm / 1e4).toFixed(1) })}
+            {dateText(apsis.time)} {clock(apsis.time)} · {t('约 {n} 万公里', { n: kmText(apsis.distanceKm) })}
           </dd>
           <dt>
             <span className="tip-label" title={t('天平动让我们能多看到月面边缘的一点：经度为正时东缘（危海一侧）转过来，纬度为正时北缘转过来。')}>
@@ -341,7 +373,7 @@ export function MoonPage({
         </Suspense>
       )}
       <div className="sky-switches">
-        <button type="button" role="switch" aria-checked={features} className={`sky-switch${features ? ' on' : ''}`} onClick={() => setFeatures((f) => !f)}>
+        <button type="button" role="switch" aria-checked={features} className={`sky-switch${features ? ' on' : ''}`} onClick={toggleFeatures}>
           {t('月海与环形山的名字')}
           <span className="sky-switch-track" aria-hidden="true" />
         </button>
@@ -356,6 +388,7 @@ export function MoonPage({
   return (
     <Immersive
       name="moon-page"
+      className={calm ? 'calm' : undefined}
       backdrop={(frame) => (
         <MoonSky
           utc={utc}
@@ -363,7 +396,14 @@ export function MoonPage({
           longitude={longitude}
           moon={moon}
           // On a phone the title lies under the Moon: it is centred in the room above it
-          frame={narrow ? { ...frame, height: Math.max(120, frame.height - 96) } : frame}
+          frame={
+            narrow
+              ? { ...frame, height: Math.max(120, frame.height - 96) }
+              : calm
+                ? // folded: the Moon sits above the title and its subtitles, a little smaller
+                  { ...frame, height: Math.max(160, frame.height - 150) }
+                : frame
+          }
           fov={shownFov}
           onFov={setFov}
           onScrub={step}
@@ -377,14 +417,15 @@ export function MoonPage({
       overlay={overlay}
       panelTitle={t('此刻的月亮')}
       panel={panel}
-      summary={`${phaseName} · ${lunar} · ${t('照亮 {pct}%', { pct: Math.round(moon.lit * 100) })} · ${where}`}
+      // On a phone the folded sheet says the gist in its one line (its height curve is in the sheet, pulled up)
+      summary={`${t('月出')} ${at(times.rise)}　${t('月落')} ${at(times.set)}　${t('距地球 {n} 万公里', { n: kmText(moon.distanceKm) })}`}
+      open={panelOpen}
+      onOpen={(o) => o !== panelOpen && togglePanel()}
       bottom={
-        narrow ? (
-          heights
-        ) : (
-          <div className="imm-glass moon-strip">
+        narrow ? undefined : (
+          <div className={`moon-strip${calm ? '' : ' imm-glass'}`}>
             {days}
-            {heights}
+            {!calm && heights}
           </div>
         )
       }

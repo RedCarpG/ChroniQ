@@ -209,16 +209,18 @@ export const TIANSHU_REALM: Partial<Record<string, 'east' | 'west'>> = { today: 
 
 /**
  * Apply the 界面风格 to <html> for the page shown: data-style names its night (east or west), and the
- * colour mode is then always dark, as the look is drawn by night. Elsewhere, the chosen colour mode.
+ * colour mode is then always dark, as the look is drawn by night. Elsewhere, the chosen colour mode,
+ * unless the page is a night scene in either style (`night`: 问事 as the 3D table, RFC-oracle-3d §4,
+ * whose 解读 drawer would otherwise be light beside the candlelit table).
  */
-export function applyStyle(style: Settings['uiStyle'], page: string, theme: Settings['theme']): void {
+export function applyStyle(style: Settings['uiStyle'], page: string, theme: Settings['theme'], night = false): void {
   const root = document.documentElement
   const realm = style === 'tianshu' ? TIANSHU_REALM[page] : undefined
   // data-ui on every page (the top bar and the page change are 天书's everywhere); data-style on its realm
   root.dataset.ui = style
   if (realm) root.dataset.style = realm
   else delete root.dataset.style
-  applyTheme(realm ? 'dark' : theme)
+  applyTheme(realm || night ? 'dark' : theme)
 }
 
 /** Apply the colour mode to <html>; "system" leaves it to prefers-color-scheme. */

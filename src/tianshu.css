@@ -47,9 +47,47 @@
 /* The atmosphere (TianshuAtmosphere), over the stars and under the page */
 .ts-atmos { position: fixed; inset: 0; z-index: -1; height: 100lvh; overflow: hidden; pointer-events: none; }
 .ts-mist { position: absolute; inset: 0; }
-/* A veil over the whole night, so the sky stays behind the chart and never competes with it */
-.ts-atmos::after { content: ''; position: absolute; inset: 0; background: rgb(5 4 3 / 0.3); }
-.ts-west::after { background: rgb(3 3 12 / 0.28); }
+/* A veil over the whole night, so the sky stays behind the chart and never competes with it. Over it, as
+   a film lights its subject (电影感 A, 2026-12-10): a warm light pooled where the page's subject stands
+   (--key-x, --key-y: the day on 今日, the dial on 八字) and the edges of the night darkened, the words
+   and the chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
+.ts-atmos { --key-x: 50%; --key-y: 46%; --key-at: var(--key-x) var(--key-y); --key-r: 44vmin; --key: rgb(255 196 132 / 0.3); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
+.ts-west { --key: rgb(214 220 255 / 0.22); --veil: rgb(3 3 12 / 0.48); --lamp: 214 222 255; }
+.ts-atmos::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(circle var(--key-r) at var(--key-at), var(--key), transparent),
+    radial-gradient(ellipse 80% 78% at 50% 46%, transparent 38%, var(--vig) 76%, var(--vig-edge)),
+    var(--veil);
+}
+.ts-page-calendar::after { background: rgb(5 4 3 / 0.3); }
+.ts-page-today { --key-y: 40%; --key-r: 40vmin; }
+/* (七政: a little less, so the 宿 names in the lit sectors keep 3:1) */
+.ts-page-qizheng { --key-y: 50%; --key: rgb(255 196 132 / 0.1); }
+.ts-page-timeline { --key-y: 58%; --key-r: 50vmin; }
+/* ⑩ A page switch (电影感, 2026-12-10): the night goes dark for a moment and the light comes up again
+   from where the new page's subject stands (--key-x, --key-y), spreads and settles into the key light. Behind
+   the page like the rest of the night; only opacity and scale; none on the calendar or with 减少动态效果 */
+.ts-lamp { position: absolute; inset: 0; z-index: 1; display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ts-lamp { display: block; }
+  .ts-lamp::before { content: ''; position: absolute; inset: 0; background: rgb(2 2 3); animation: ts-lamp-dark 1.4s cubic-bezier(0.5, 0, 0.3, 1) both; }
+  .ts-lamp::after {
+    /* the light's own square round its centre, scaled from there: a layer the size of the screen,
+       scaled down from the centre, would cut the light off at its edge (the top, on a wide screen) */
+    content: ''; position: absolute; left: var(--key-x); top: var(--key-y); width: 120vmin; height: 120vmin; margin: -60vmin 0 0 -60vmin;
+    background: radial-gradient(closest-side, rgb(var(--lamp) / 0.72), rgb(var(--lamp) / 0.26) 42%, rgb(var(--lamp) / 0.06) 72%, transparent);
+    animation: ts-lamp-up 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
+  }
+}
+.ts-page-calendar .ts-lamp { display: none; }
+@keyframes ts-lamp-dark { from { opacity: 0.9; } 30% { opacity: 0.75; } to { opacity: 0; } }
+@keyframes ts-lamp-up { from { opacity: 0; scale: 0.25; } 35% { opacity: 1; scale: 0.7; } to { opacity: 0; scale: 1.05; } }
+@media (max-width: 739.98px) {
+  /* a phone: the scene runs down the page, its subject near the top of the first screen */
+  .ts-atmos { --key-y: 30%; --key-r: 60vmin; }
+  .ts-page-bazi, .ts-page-qizheng { --key-y: 74%; }
+}
 .ts-east .ts-mist {
   background:
     radial-gradient(ellipse 55% 38% at 50% 26%, rgb(224 80 58 / 0.18), transparent 70%),
@@ -167,6 +205,11 @@
 /* Rows and tables ruled in faint gold */
 :root[data-ui='tianshu'] .app.immersive :is(.imm-panel, .imm-sheet, .sky-bodies) :is(th, td) { border-bottom-color: rgb(220 188 124 / 0.12); }
 /* 观月's phase, written large: in 站酷小薇, as 天书's scenes are (MoonPage imports it) */
+/* 观月 at night (电影感 A): the edges of the sky darkened, as a lens does, over the Moon and its stars */
+:root[data-ui='tianshu'] .moon-page-backdrop::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 82% 80% at 50% 46%, transparent 44%, rgb(1 2 6 / 0.52) 80%, rgb(1 2 6 / 0.82));
+}
 :root[data-ui='tianshu'] .moon-title .moon-name strong { font-family: 'ZCOOL XiaoWei', var(--font-title); font-weight: 400; letter-spacing: 0.16em; }
 
 /* The birth form in the 命盘 drawer (DrawerBirth): shown whole, its fields one under another */
@@ -179,7 +222,7 @@
 .drawer-birth .bazi-form .ghost { align-self: flex-start; }
 /* The birth by a chart's switches (BirthChip): small words, a tap opening the 命盘 drawer */
 .birth-chip {
-  display: inline-flex; align-items: baseline; gap: 10px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  display: inline-flex; align-items: baseline; gap: 10px; min-height: 32px; padding: 7px 0; box-sizing: border-box; border: 0; background: none; cursor: pointer;
   font-family: var(--font-title); font-size: 13px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap;
   font-variant-numeric: lining-nums;
 }
@@ -194,9 +237,19 @@
 /* (详细: the chart's own lines take what room is left, but never less than a readable width; on a phone
    the birth and the switches go under them) */
 :root[data-style] .natal-head .chart-meta { flex: 1 1 220px; }
+/* Over a scene (简洁) the controls step back, so the chart is what is seen first; full again under the
+   pointer or the keyboard. On the buttons themselves, not their row, so 流派设置's panel opens whole.
+   Only where a pointer can hover (a touch screen has no way to bring them back), and no dimmer than
+   3:1 against the night */
+@media (hover: hover) {
+  :root[data-style] .scene .natal-head > :is(.birth-chip, .chart-view),
+  :root[data-style] .scene .natal-head > .schools-menu > button { opacity: 0.74; transition: opacity 0.3s ease; }
+  :root[data-style] .scene .natal-head > :is(.birth-chip, .chart-view):is(:hover, :focus-within),
+  :root[data-style] .scene .natal-head > .schools-menu > button:is(:hover, :focus-visible, [aria-expanded='true']) { opacity: 1; }
+}
 /* 流派设置 by the switches (SchoolsMenu): its panel opening under it */
 .schools-menu { position: relative; }
-.schools-menu > .ghost { height: auto; padding: 4px 2px; font-size: 13px; letter-spacing: 0.12em; white-space: nowrap; }
+.schools-menu > .ghost { height: auto; min-height: 32px; padding: 4px 2px; font-size: 13px; letter-spacing: 0.12em; white-space: nowrap; }
 .schools-menu { flex: none; }
 .schools-menu-panel { font-size: 13px; line-height: 1.7; }
 .schools-menu-panel select {
@@ -324,7 +377,7 @@
 /* The four pillars, and the 刑冲合会 */
 .bz-pillars { display: flex; gap: 26px; margin-top: 18px; }
 .bz-pillars > div { display: grid; justify-items: center; }
-.bz-pillars small { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); }
+.bz-pillars small { font-size: 12px; letter-spacing: 0.3em; color: var(--muted); }
 .bz-pillars .dm { position: relative; }
 .bz-pillars .dm small { color: var(--accent); }
 .bz-pillars .dm::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg); background: var(--accent); box-shadow: 0 0 10px var(--accent); }
@@ -450,7 +503,7 @@
 .ts-cast { display: flex; justify-content: center; align-items: baseline; gap: 14px; min-height: 1.8em; margin: 10px 0 0; font-size: 13px; letter-spacing: 0.14em; color: var(--muted); }
 .ts-cast-line { color: var(--text); animation: ts-cast-in 0.7s ease both; }
 @keyframes ts-cast-in { from { opacity: 0; transform: translateY(4px); } }
-.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.7; }
+.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.86; }
 .ts-cast button:hover { color: var(--accent); opacity: 1; }
 /* 跳过 / 重看起盘 are small words: on a touch screen the place to tap reaches round them (44px tall) */
 .ts-cast button { position: relative; }
@@ -599,7 +652,9 @@
    name and the four elements at the top corners, the big three and the closest aspects at the foot */
 #star-natal.scene .overlay-bar { justify-content: flex-end; }
 .star-scene { position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; }
-.star-scene .st-wheel { width: min(600px, 100%); }
+/* On a phone the wheel stops short of the screen's edges: AC and the constellations' names on the left
+   are drawn just outside it */
+.star-scene .st-wheel { width: min(600px, 100% - 20px); }
 .star-scene .star-wheel { display: block; width: 100%; max-width: none; }
 /* The degrees are for reading the chart, in 详细 */
 .star-scene .star-wheel .planet-deg { display: none; }
@@ -729,10 +784,13 @@
 }
 .td-day { display: flex; align-items: flex-start; gap: 34px; }
 .td-num { display: grid; justify-items: center; }
-.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text); text-shadow: 0 0 40px rgb(235 227 207 / 0.25); }
+.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text);
+  /* lit: a fine bright rim, a warm bloom, and the light spilling wide round it (电影感) */
+  text-shadow: 0 0 2px rgb(255 238 214 / 0.55), 0 0 40px rgb(255 214 160 / 0.48), 0 0 120px rgb(255 196 132 / 0.3); }
 .td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; }
 .td-moon { display: grid; justify-items: center; gap: 8px; margin-top: 46px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.td-moon svg { width: 76px; height: 76px; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.25)); }
+.td-moon svg { width: 76px; height: 76px; overflow: visible; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.22)); }
+.td-moon .moon-glow { fill: rgb(255 244 222); opacity: 0.75; }
 .td-moon small { font-size: 12px; letter-spacing: 0.16em; }
 .td-moon:hover small { color: var(--accent); }
 .td-lunar { writing-mode: vertical-rl; display: flex; flex-direction: column; gap: 10px; letter-spacing: 0.3em; line-height: 1.5; }
@@ -807,6 +865,28 @@
   .td-margin { max-width: 100%; }
   .td-pillars { gap: 30px; }
   .td-pillars b { font-size: 32px; }
+}
+/* 电影感 B: the subtitles at the scene's foot (what the sections under it hold), in the text face rather
+   than the title's (站酷小薇 is for few, large words), with a way down to those sections */
+.td-caption { display: grid; justify-items: center; gap: 2px; margin-top: 6px; text-align: center; font-family: 'Noto Serif SC', 'Songti SC', serif; }
+.td-caption p { margin: 0; font-size: 16px; line-height: 1.9; letter-spacing: 0.14em; color: var(--text); text-wrap: balance; word-break: keep-all; text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); }
+.td-caption p + p { font-size: 13px; letter-spacing: 0.2em; color: var(--muted); }
+.td-more { justify-self: center; min-height: 32px; margin: 6px 0 0; padding: 4px 10px; font-size: 12px; letter-spacing: 0.3em; color: var(--muted); }
+.td-more:hover { color: var(--accent); }
+.td-caption span { white-space: nowrap; }
+:root[lang='en'] .td-caption p { letter-spacing: 0.04em; }
+:root[lang='en'] .td-more { letter-spacing: 0.08em; }
+/* On a wide page the scene takes the first screen (the sections follow under it, below the fold): the day
+   and its corners come down together into the middle of it (--td-drop), the subtitles at its foot. The
+   room it leaves (--scene-room) is the top bar over it */
+@container main (min-width: 740px) {
+  .today-scene {
+    --scene-h: clamp(560px, 100svh / var(--ui-zoom, 1) - var(--scene-room, 84px), 900px);
+    --td-drop: max(0px, (var(--scene-h) - 590px) / 2);
+    min-height: var(--scene-h); padding-top: calc(8px + var(--td-drop)); padding-bottom: 120px;
+  }
+  .td-margin, .td-yiji { top: calc(12px + var(--td-drop)); }
+  .td-caption { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; }
 }
 
 /* ---------- 日历: the month in gold lines ---------- */
@@ -959,7 +1039,7 @@
     font-family: 'Ma Shan Zheng', serif; letter-spacing: 0.14em; line-height: 1.35; color: #b98a5a; opacity: 0.62;
   }
   .zw-motto { left: calc(3% + 180px); top: 44%; font-size: 17px; }
-  .td-hou { left: calc(3% + 4px); top: 280px; display: flex; gap: 8px; font-size: 15px; }
+  .td-hou { left: calc(3% + 4px); top: calc(280px + var(--td-drop, 0px)); display: flex; gap: 8px; font-size: 15px; }
   .td-hou b { font-weight: 400; font-size: 22px; }
   .st-motto {
     display: block; position: absolute; left: 3%; top: 46%; max-width: 175px; margin: 0; pointer-events: none; user-select: none;

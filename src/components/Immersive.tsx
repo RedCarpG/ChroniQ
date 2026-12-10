@@ -36,8 +36,10 @@ const UP: Record<Sheet, Sheet> = { peek: 'half', half: 'full', full: 'full' }
 const DOWN: Record<Sheet, Sheet> = { peek: 'peek', half: 'peek', full: 'half' }
 
 interface Props {
-  /** The page's own class, beside imm-page */
+  /** The page's own class, beside imm-page (and its backdrop's, as <name>-backdrop) */
   name: string
+  /** More classes on the page, for its states */
+  className?: string
   /** Drawn over the whole screen behind the page, centred in the frame left free */
   backdrop: (frame: Frame) => ReactNode
   /** The bar at the top left: the moment, and the like */
@@ -51,12 +53,17 @@ interface Props {
   summary?: ReactNode
   /** Along the bottom; on a phone, under the folded sheet's line */
   bottom?: ReactNode
+  /** Whether the panel is open (wide), when the page keeps it (观月 remembers it); left out, it starts open */
+  open?: boolean
+  onOpen?: (open: boolean) => void
 }
 
-export function Immersive({ name, backdrop, toolbar, overlay, panelTitle, panel, summary, bottom }: Props) {
+export function Immersive({ name, className, backdrop, toolbar, overlay, panelTitle, panel, summary, bottom, open: kept, onOpen }: Props) {
   const t = useT()
   const narrow = useNarrow()
-  const [open, setOpen] = useState(true)
+  const [ownOpen, setOwnOpen] = useState(true)
+  const open = kept ?? ownOpen
+  const setOpen = (next: boolean) => (onOpen ? onOpen(next) : setOwnOpen(next))
   const [sheet, setSheet] = useState<Sheet>('peek')
 
   // The free room, measured off the empty window in the layout
@@ -128,7 +135,7 @@ export function Immersive({ name, backdrop, toolbar, overlay, panelTitle, panel,
   }
 
   return (
-    <div className={`imm-page ${name}`}>
+    <div className={`imm-page ${name}${className ? ` ${className}` : ''}`}>
       {createPortal(<div className={`imm-backdrop ${name}-backdrop`}>{backdrop(frame)}</div>, document.body)}
       <div className="imm-stage" style={narrow ? ({ '--imm-peek': `${peek}px` } as React.CSSProperties) : undefined}>
         <div className="imm-toolbar">{toolbar}</div>
