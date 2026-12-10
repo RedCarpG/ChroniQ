@@ -11,12 +11,13 @@ import { BRIGHT_STARS, STAR_FIELDS } from '../lib/brightStars'
 import { WESTERN } from '../lib/constellations'
 import { XINGGUAN } from '../lib/xingguan'
 import { cameraFor, dirOf, FOV_MAX, FOV_MIN, groundOf, markPlace, projectDir, unproject, projectXYZ, turnCamera, viewShift, type Camera, type DomeView, type V3 } from '../lib/domeProjection'
-import { cloudLight, horizonMatrix, milkyWayCloud, STAR_NAMES, vectorsOfStars, type SkyBody } from '../lib/sky'
+import { CLOUD_CELL, cloudLight, horizonMatrix, milkyWayCloud, STAR_NAMES, vectorsOfStars, type SkyBody } from '../lib/sky'
 import type { Constellation } from '../lib/sky'
 import { BODY_COLOUR, DSO_COLOUR } from './bodyColours'
 import { MESSIER, messierName, type Messier } from '../lib/messier'
 import { DOME_CLOUD_STEP, domeClouds, type CloudSky } from './skyClouds'
 import { starColour } from './skyPaint'
+import { PSF, mixWhite } from './starLight'
 
 const RAD = Math.PI / 180
 
@@ -152,7 +153,7 @@ function brightStars() {
 type Stars = ReturnType<typeof brightStars>
 
 /** The Milky Way's brighter points (as the full view of the map draws them), each with its light */
-type Cloud = { v: Float64Array; light: Float32Array; count: number }
+type Cloud = { v: Float64Array; light: Float32Array; count: number; cells: { v: Float64Array; light: Float32Array } }
 
 /** The Messier objects as J2000 directions, each with a point a little along its long axis (made once) */
 let messierList: { m: Messier; v: V3; axis: V3 | null }[] | null = null
@@ -248,7 +249,7 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const c = milkyWayCloud()
-      setCloud({ v: c.v, light: Float32Array.from(c.weight.subarray(0, c.bright), cloudLight), count: c.bright })
+      setCloud({ v: c.v, light: Float32Array.from(c.weight.subarray(0, c.bright), cloudLight), count: c.bright, cells: c.cells })
     }, 0)
     return () => clearTimeout(timer)
   }, [])
@@ -420,6 +421,52 @@ type Drawn = { scene: DomeScene; stars: Stars; figures: Figures; cloud: Cloud | 
 /** How long the view must stay still before it is drawn sharp again, ms */
 const SETTLE = 160
 
+/** A soft round light for the Milky Way's points, made once per pixel ratio, tinted a pale grey */
+const softLights = new Map<number, HTMLCanvasElement>()
+function softLight(dpr: number) {
+  let el = softLights.get(dpr)
+  if (!el) {
+    el = document.createElement('canvas')
+    el.width = el.height = Math.round(32 * dpr)
+    const g = el.getContext('2d')
+    if (g) {
+      const c = el.width / 2
+      const grad = g.createRadialGradient(c, c, 0, c, c, c)
+      grad.addColorStop(0, 'rgb(190 195 210 / 1)')
+      grad.addColorStop(0.4, 'rgb(180 186 202 / 0.45)')
+      grad.addColorStop(1, 'rgb(170 176 194 / 0)')
+      g.fillStyle = grad
+      g.fillRect(0, 0, el.width, el.height)
+    }
+    softLights.set(dpr, el)
+  }
+  return el
+}
+/** A star's point of light (the map's PSF) in its colour, `size` css pixels across (to half a pixel) */
+const points = new Map<string, HTMLCanvasElement>()
+function pointOfLight(colour: string, size: number, dpr: number) {
+  const px = Math.max(3, Math.round(size * dpr)) | 1
+  const key = `${colour}${px}`
+  let el = points.get(key)
+  if (!el) {
+    if (points.size > 400) points.clear()
+    el = document.createElement('canvas')
+    el.width = el.height = px
+    const g = el.getContext('2d')
+    if (g) {
+      const grad = g.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2)
+      for (const [offset, white, alpha] of PSF) {
+        const n = parseInt(mixWhite(colour, white).slice(1), 16)
+        grad.addColorStop(offset, `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${alpha})`)
+      }
+      g.fillStyle = grad
+      g.fillRect(0, 0, px, px)
+    }
+    points.set(key, el)
+  }
+  return el
+}
+
 function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { scene, stars, figures, cloud }: Drawn, dpr: number, rough: boolean) {
   if (w < 4 || h < 4) return
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
@@ -438,7 +485,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   const zoom = Math.sqrt(Math.max(0.6, 60 / view.fov))
 
   // ---- The sky: dark overhead, paler towards the horizon (by day blue, at dusk deep blue) ----
-  const tone = scene.light === 'day' ? ['#5a8fd0', '#a9cbea'] : scene.light === 'twilight' ? ['#141d3e', '#3b4a78'] : ['#04060e', '#0d1530']
+  const tone = scene.light === 'day' ? ['#5a8fd0', '#a9cbea'] : scene.light === 'twilight' ? ['#141d3e', '#3b4a78'] : ['#04060b', '#10141f']
   const zen: [number, number] = [0, 0]
   const hor: [number, number] = [0, 0]
   const zenOk = projectDir(cam, [0, 0, 1], zen)
@@ -458,17 +505,27 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   if (cloud && scene.light !== 'day') {
     // Each point adds only a little light (as on the map, cloudLight), so where they crowd the band
     // glows and where they thin it fades, rather than each point standing out as a blot
+    // First its glow: each cell of the star clouds (CLOUD_CELL across) as a soft light reaching
+    // over its neighbours, so the band is one continuous light; then its brighter points over it,
+    // small and soft, as its grain. (Drawn as large hard discs, the points alone piled up into white
+    // clumps with dark sky between them.)
     const step = rough ? 2 : 1
-    const strength = (scene.light === 'night' ? 1 : 0.35) * step
-    const r = Math.max(1.6, 0.7 * deg)
-    ctx.fillStyle = '#9fb0d8'
+    const strength = scene.light === 'night' ? 1 : 0.35
+    const glow = softLight(dpr)
+    const cellR = Math.max(3, 1.3 * CLOUD_CELL * deg)
+    const { cells } = cloud
+    for (let i = 0; i < cells.light.length; i++) {
+      if (!projectXYZ(sky, cells.v[i * 3], cells.v[i * 3 + 1], cells.v[i * 3 + 2], at)) continue
+      if (at[0] < -cellR || at[1] < -cellR || at[0] > w + cellR || at[1] > h + cellR) continue
+      ctx.globalAlpha = Math.min(0.85, cells.light[i] * 0.3 * strength)
+      ctx.drawImage(glow, at[0] - cellR, at[1] - cellR, 2 * cellR, 2 * cellR)
+    }
+    const r = Math.max(1.4, 0.35 * deg)
     for (let i = 0; i < cloud.count; i += step) {
       if (!projectXYZ(sky, cloud.v[i * 3], cloud.v[i * 3 + 1], cloud.v[i * 3 + 2], at)) continue
       if (at[0] < -r || at[1] < -r || at[0] > w + r || at[1] > h + r) continue
-      ctx.globalAlpha = cloud.light[i] * 1.4 * strength
-      ctx.beginPath()
-      ctx.arc(at[0], at[1], r, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.globalAlpha = Math.min(1, cloud.light[i] * 2.2 * strength * step)
+      ctx.drawImage(glow, at[0] - r, at[1] - r, 2 * r, 2 * r)
     }
     ctx.globalAlpha = 1
   }
@@ -532,25 +589,10 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
     if (mag > limit) continue
     if (!projectXYZ(sky, stars.v[i * 3], stars.v[i * 3 + 1], stars.v[i * 3 + 2], at)) continue
     if (at[0] < -10 || at[1] < -10 || at[0] > w + 10 || at[1] > h + 10) continue
-    const colour = stars.colour[i]
-    const r = Math.max(0.6, (3.4 - 0.55 * mag) * 0.85 * zoom)
-    const alpha = Math.min(1, Math.max(0.25, 1.15 - 0.15 * mag)) * starsShow
-    if (mag < 2) {
-      const g = ctx.createRadialGradient(at[0], at[1], 0, at[0], at[1], r * 3.2)
-      g.addColorStop(0, colour)
-      g.addColorStop(0.25, colour + '88')
-      g.addColorStop(1, colour + '00')
-      ctx.globalAlpha = alpha * 0.7
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(at[0], at[1], r * 3.2, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = colour
-    ctx.beginPath()
-    ctx.arc(at[0], at[1], r, 0, Math.PI * 2)
-    ctx.fill()
+    // A point of light with its glow (as the map draws its stars), not a flat disc
+    const size = Math.max(4.2, (3.4 - 0.55 * mag) * 3.4 * zoom)
+    ctx.globalAlpha = Math.min(1, Math.max(0.5, 1.25 - 0.15 * mag)) * starsShow
+    ctx.drawImage(pointOfLight(stars.colour[i], size, dpr), at[0] - size / 2, at[1] - size / 2, size, size)
   }
   ctx.globalAlpha = 1
 
