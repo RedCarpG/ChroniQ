@@ -294,7 +294,8 @@ export const SKY: Record<string, string> = {
   '每小时适不适合观星，列在天体表上方': 'How good each hour is for the stars, above the table of bodies',
   // 穹顶视角
   穹顶: 'Dome',
-  '地面（半透明，看得到脚下的星空）': 'Ground (see-through: the sky below your feet shows)',
+  '地面和山脊': 'Ground and hills',
+  '晨昏和夜里不透明，白天半透明；关掉后看得到地平线以下的星空': 'Solid at dusk and at night, see-through by day; turned off, the sky below the horizon shows',
   '拖动环顾四周 · 双指或滚轮缩放': 'Drag to look around · pinch or scroll to zoom',
   '视野 {au} AU': 'Reach {au} AU',
   '拖动画面改日期 · 滚轮或双指缩放 · 点行星看它的视线': 'Drag across to change the date · scroll or pinch to zoom · tap a planet for its line of sight',

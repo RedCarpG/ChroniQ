@@ -9,7 +9,7 @@ import { DateParts } from './BirthForm'
 import { TitleMark } from './Logo'
 import { BODY_COLOUR } from './bodyColours'
 import { paintSpace, spaceProjection } from './spaceBackdrop'
-import { MAP_LOOK, milkyWayMap } from './milkyWayMap'
+import { CHART_LOOK, QUIET, milkyWayMap } from './milkyWayMap'
 import { Group, SMALL_BODY_COUNT, SMALL_BODY_GROUP, smallBodiesAt } from './smallBodies'
 import { Immersive, useNarrow, WhenButton, type Frame } from './Immersive'
 
@@ -793,7 +793,7 @@ function SpaceStars() {
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
       // The real Milky Way once its map has loaded (painted again then); the drawn one till then
-      paintSpace(ctx, w, h, dpr, milkyWayMap(w, h, dpr, spaceProjection(w, h), { ...MAP_LOOK, strength: 0.85 }, draw))
+      paintSpace(ctx, w, h, dpr, milkyWayMap(w, h, dpr, spaceProjection(w, h), { ...CHART_LOOK, strength: 0.85 * QUIET }, draw))
     }
     draw()
     window.addEventListener('resize', draw)
