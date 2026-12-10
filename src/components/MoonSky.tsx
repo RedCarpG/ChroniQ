@@ -15,6 +15,7 @@ import { BODY_COLOUR } from './bodyColours'
 import type { Frame } from './Immersive'
 import { MoonGlobe } from './MoonGlobe'
 import { MOON_FEATURES, type MoonFeature } from '../lib/moonFeatures'
+import { addBloomStops } from './bloom'
 
 const RAD = Math.PI / 180
 
@@ -255,11 +256,12 @@ interface Scene {
 }
 
 function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camera, view: DomeView, s: Scene) {
-  // ---- Space behind it all, the same at any hour (no daylight blue): a little lighter about the Moon ----
+  // ---- Space behind it all, the same at any hour (no daylight blue), near black and only a little blue
+  // (电影感): a little lighter about the Moon ----
   const space = ctx.createRadialGradient(s.moonX, s.moonY, 0, s.moonX, s.moonY, Math.max(w, h) * 0.9)
-  space.addColorStop(0, '#121a32')
-  space.addColorStop(0.5, '#0a0f20')
-  space.addColorStop(1, '#04060d')
+  space.addColorStop(0, '#0d121f')
+  space.addColorStop(0.5, '#080a14')
+  space.addColorStop(1, '#030409')
   ctx.fillStyle = space
   ctx.fillRect(0, 0, w, h)
 
@@ -280,27 +282,6 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
     halo.addColorStop(1, 'rgba(232,236,255,0)')
     ctx.fillStyle = halo
     ctx.fillRect(s.moonX - s.moonPx * 1.3, s.moonY - s.moonPx * 1.3, s.moonPx * 2.6, s.moonPx * 2.6)
-    // Moonlight hugging the lit limb (电影感): a bright rim close along the sunlit edge, and a wider glow,
-    // about the edge of a crescent and all round a full Moon; the disc, drawn over them, hides the part inside
-    const r = s.moonPx / 2
-    const dim = s.phase > 0 ? Math.min(1, s.lit / s.phase) : 0
-    const glow = (off: number, along: number, across: number, alpha: number) => {
-      ctx.save()
-      ctx.translate(s.moonX, s.moonY)
-      ctx.rotate(s.sunTurn)
-      ctx.translate(off * r, 0)
-      ctx.scale(along * r, across * r)
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-      g.addColorStop(0, `rgba(230,236,255,${alpha})`)
-      g.addColorStop(0.45, `rgba(230,236,255,${alpha * 0.42})`)
-      g.addColorStop(1, 'rgba(230,236,255,0)')
-      ctx.fillStyle = g
-      ctx.fillRect(-1, -1, 2, 2)
-      ctx.restore()
-    }
-    const k = s.phase
-    glow((1 - k) * 0.88, 0.42 + 1.0 * k, 1.08 + 0.12 * k, (0.5 + 0.2 * Math.sqrt(k)) * dim)
-    glow((1 - k) * 0.7, 0.9 + 1.0 * k, 1.3 + 0.6 * k, (0.24 + 0.16 * Math.sqrt(k)) * dim)
   } else {
     // The eye's view: a small bright point with a glow round it
     const dot = ctx.createRadialGradient(s.moonX, s.moonY, 0, s.moonX, s.moonY, 18)
@@ -396,6 +377,7 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
   ground.addColorStop(1, 'rgba(3,5,7,0.72)')
   ctx.fillStyle = ground
   ctx.fill('evenodd')
+  if (s.moonPx > 3) drawMoonGlow(ctx, s)
   ctx.strokeStyle = 'rgba(220,190,130,0.6)'
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -421,6 +403,32 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
 }
 
 /** A sea's or crater's card, beside its name (kept on the screen) */
+
+/** The Moon's glow (电影感): a soft light close round the whole disc, as a camera sees a bright Moon
+ * against the night, and wider and brighter along the sunlit edge, all round a full Moon. Fading with the
+ * light in an eclipse. Drawn over the ground, as the disc is (MoonGlobe, over this canvas), which hides
+ * the inside of it */
+function drawMoonGlow(ctx: CanvasRenderingContext2D, s: Scene) {
+  const r = s.moonPx / 2
+  const dim = s.phase > 0 ? Math.min(1, s.lit / s.phase) : 0
+  const k = s.phase
+  const ux = Math.cos(s.sunTurn)
+  const uy = Math.sin(s.sunTurn)
+  // From an inner circle to an outer one, each moved toward the Sun by a part of the radius (in, out): with
+  // the inner one inside the disc on the far side, the light there starts under the disc, and is dimmer
+  // at its edge; falling off as bloom.ts says
+  const ring = (moveIn: number, moveOut: number, reach: number, alpha: number) => {
+    if (alpha <= 0.003) return
+    const g = ctx.createRadialGradient(s.moonX + moveIn * r * ux, s.moonY + moveIn * r * uy, r * (1 - moveIn), s.moonX + moveOut * r * ux, s.moonY + moveOut * r * uy, r * reach)
+    addBloomStops(g, '226,232,255', alpha)
+    ctx.fillStyle = g
+    const m = r * (reach + moveOut)
+    ctx.fillRect(s.moonX - m, s.moonY - m, 2 * m, 2 * m)
+  }
+  ring(0, 0, 1.4, (0.17 + 0.06 * k) * dim)
+  ring((1 - k) * 0.1, (1 - k) * 0.16, 1.36 + 0.1 * k, (0.26 + 0.06 * k) * dim)
+}
+
 function FeatureCard({ feature: f, x, y, screen, en }: { feature: MoonFeature; x: number; y: number; screen: { w: number; h: number }; en: boolean }) {
   const width = Math.min(260, screen.w - 24)
   const left = Math.max(12, Math.min(screen.w - width - 12, x - 8))
