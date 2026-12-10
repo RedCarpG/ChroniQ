@@ -14,7 +14,9 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
   const c = chart
   const findings = liurenFindings(c)
   // where a school setting changes the result: 涉害 (how depth is counted), 庚日's 貴人 (two rhymes)
-  const shehai = c.gate === '涉害'
+  const shehai = c.gate === '涉害' || c.via === '涉害'
+  // the tag beside the name: the gate, or for 返吟 the rule that chose; nothing when it would repeat the name
+  const tag = c.lessonName === c.gate ? c.via : c.gate
   const geng = c.day.stem === '庚'
   return (
     <div className="o3-res o3-mh o3-lr">
@@ -26,7 +28,7 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
       )}
       <div className="o3-xl-palace">
         <strong className="o3-hexname">{term(c.lessonName)}</strong>
-        <span className="o3-xl-luck good">{term(c.gate)}</span>
+        {tag && <span className="o3-xl-luck good">{term(tag)}</span>}
         {shehai && (
           <span className="o3-lr-bang" title={t('涉害比深浅的细算法各家有分歧（B），见流派说明')}>
             !
@@ -49,7 +51,7 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
           <li key={i} className={s.void ? 'void' : ''}>
             <span className="o3-lr-pos">{t(['初传', '中传', '末传'][i])}</span>
             <b>{term(s.branch)}</b>
-            <span>{s.stem ? term(s.stem) : t('空')}</span>
+            <span>{s.stem ? term(s.stem) : '—'}</span>
             <span>{term(s.kin)}</span>
             <span>{term(s.general)}</span>
             {s.void && <em>{t('旬空')}</em>}

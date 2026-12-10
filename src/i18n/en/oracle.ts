@@ -405,7 +405,6 @@ export const ORACLE: Record<string, string> = {
   // 大六壬 (RFC-daliuren, R2)
   '{day}日 {hour}时，{general}将加{hour}': '{day} day, {hour} hour, the {general} general over {hour}',
   三传: 'Three transmissions',
-  空: 'void',
   旬空: 'void',
   四课: 'Four lessons',
   '四课自右向左：一课在右，四课在左。取传据《六壬大全》卷一，已和书中课例核对。': 'The lessons run right to left: lesson 1 on the right, lesson 4 on the left. The transmissions follow 《六壬大全》 vol. 1, checked against the book\'s worked examples.',
