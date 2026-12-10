@@ -278,7 +278,7 @@ function CastResult({ cast }: { cast: Cast }) {
           : t('六爻都不变')}
       </p>
       <h3 className="section-title">{t('要读的经文')}</h3>
-      <ol className="oracle-passages" data-no-hant>
+      <ol className="oracle-passages">
         {r.passages.map((p, i) => {
           const hex = p.hex === 'ben' ? cast.ben : cast.zhi
           const { label, text } = passageText(cast, p, script)
@@ -288,7 +288,9 @@ function CastResult({ cast }: { cast: Cast }) {
                 {p.hex === 'ben' ? t('本卦') : t('之卦')} {term(hex.name)} · {term(label)}
                 {i === 0 && r.passages.length > 1 && <em>{t('为主')}</em>}
               </span>
-              <q lang={script === 'hant' ? 'zh-Hant' : 'zh-Hans'}>{text}</q>
+              <q lang={script === 'hant' ? 'zh-Hant' : 'zh-Hans'} data-no-hant>
+                {text}
+              </q>
             </li>
           )
         })}

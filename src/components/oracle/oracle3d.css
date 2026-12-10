@@ -37,7 +37,7 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-asked > span, .o3-res-q > span { margin-right: 0.8em; font-size: 13px; letter-spacing: 0.3em; color: var(--o3-gold); }
 /* small framed buttons: 记录, 起卦方式, 重来 */
 .o3-chip {
-  display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; font: 14px / 1 var(--o3-xw); letter-spacing: 0.14em; color: var(--o3-ink);
+  display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; font: 14px / 1 var(--o3-xw); letter-spacing: 0.14em; white-space: nowrap; color: var(--o3-ink);
   background: rgb(16 11 8 / 0.5); border: 1px solid var(--o3-goldl); border-radius: 0; cursor: pointer; transition: border-color 0.3s, background 0.3s;
 }
 .o3-chip:hover, .o3-chip[aria-expanded='true'] { border-color: var(--o3-gold); background: rgb(40 28 18 / 0.6); }
@@ -83,6 +83,13 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-coins span { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--o3-goldl); font-size: 12px; line-height: 18px; text-align: center; color: var(--o3-gold); }
 .o3-stalks { font-size: 12px; white-space: nowrap; letter-spacing: 0.04em; color: var(--o3-faint); }
 .o3-coins span.b { color: var(--o3-faint); background: radial-gradient(circle, transparent 3px, rgb(220 188 124 / 0.18) 3.5px); }
+/* English: the title on one line, and room for the line names and values, longer than the two or three
+   characters of the Chinese (the coin marks are H and T there, OracleView) */
+:root[lang='en'] .o3-title { letter-spacing: 0.05em; white-space: nowrap; }
+:root[lang='en'] .o3-sub { letter-spacing: 0.1em; }
+:root[lang='en'] .o3-chip { letter-spacing: 0.06em; }
+:root[lang='en'] .o3-rec { width: auto; }
+:root[lang='en'] .o3-rec li { grid-template-columns: 44px 64px 100px auto; }
 
 .o3-legend { position: absolute; left: clamp(0px, 3vw, 40px); bottom: 10px; font-size: 13px; line-height: 1.7; letter-spacing: 0.06em; color: var(--o3-dim); }
 .o3-legend p { margin: 0; }
@@ -233,6 +240,10 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3-rec li { grid-template-columns: 34px 44px auto; gap: 6px; height: 22px; }
   .o3-rec .o3-line { width: 44px; height: 7px; }
   .o3-pos, .o3-val { font-size: 12px; letter-spacing: 0; }
+  /* the English lines (「Line 6」「young yang」) take about 175px at the top right: the title above 记录 */
+  :root[lang='en'] .o3-rec li { grid-template-columns: 40px 44px auto; }
+  :root[lang='en'] .o3-head { width: calc(100% - 186px); }
+  :root[lang='en'] .o3-titlerow { flex-wrap: wrap; row-gap: 8px; }
   .o3-rec .o3-coins, .o3-legend { display: none; }
   .o3-act { bottom: 8px; }
   .o3.done .o3-rec { opacity: 0; transition: opacity 0.6s; }
