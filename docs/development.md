@@ -9,6 +9,7 @@
 - 紫微斗数排盘：[iztro](https://github.com/SylarLong/iztro)（MIT）
 - 紫微星曜亮度表（《全书》口径）与格局条目参考：[Renhuai123/ziwei-doushu](https://github.com/Renhuai123/ziwei-doushu)（MIT）
 - 星盘星体位置：[astronomy-engine](https://github.com/cosinekitty/astronomy)（MIT）
+- 问事的三维案几：[three.js](https://threejs.org)（MIT），单独拆包，只在打开问事时加载（[RFC-oracle-3d](rfc/RFC-oracle-3d.md) 第 1 节）
 
 所有计算都在浏览器里完成，没有后端；`dist/` 是纯静态文件。
 
@@ -33,6 +34,8 @@ npm run gen:trad  # 重新生成繁體对照表（约 1 分钟）
 src/
   App.tsx                页面框架、页面菜单、命盘抽屉
   components/            各页面与通用组件（CalendarView、BaziView、ZiweiView、StarChartView、天象……）
+  components/oracle/     问事页（OracleView）、结果面板、记录；scene/ 是 three.js 画的案几和铜钱
+  lib/oracle/            周易起卦和读卦规则、经文、保存的卦和导出导入
   lib/calendar.ts        月历网格和每日黄历数据
   lib/bazi.ts            八字排盘、大运、流年
   lib/shensha.ts         神煞规则表

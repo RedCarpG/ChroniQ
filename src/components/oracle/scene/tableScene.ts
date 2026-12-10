@@ -41,6 +41,7 @@ import {
 } from 'three'
 import { coinPose, flipPose, planFlip, planSettle, planToss, restsAfter, startRest, MAT_Y, type FlipPlan, type Rest, type TossPlan } from '../../../lib/oracle/tossPlan'
 import { coinGeometry, coinMaterials } from './coin'
+import { frameGuard } from './frameGuard'
 import { COIN_FONT, COIN_WORDS, feltCanvas, grain, smokeCanvas, softCanvas, texture, woodCanvas } from './textures'
 
 export type Backs = [boolean, boolean, boolean]
@@ -86,6 +87,12 @@ ColorManagement.enabled = false
 /** Throws if WebGL cannot be had: the page then shows its HTML on a dark ground */
 export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneOptions): TableScene {
   const reduce = options.reducedMotion
+  // 掉帧保护 (frameGuard): on a machine too slow for the table, the candle, the smoke and the breathing
+  // camera stand still from that moment (calmAt, in seconds), and a frame is drawn only when something
+  // moves, as with reduced motion; the toss and the camera's turns still play. The canvas is marked
+  // (data-calm) for the page's checks.
+  let calmAt = -1
+  const guard = frameGuard()
   const coarse = typeof matchMedia === 'function' && (matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches)
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.75))
@@ -326,8 +333,9 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     shift += (tshift - shift) * (reduce ? 1 : 0.04)
     const side = layout.panel === 'side'
     const dist = 15.6 * (asp < 1 ? 1 + (1 - asp) * 1.4 : asp < 1.3 ? 1.12 : 1) * (1 + (side ? 0.16 : 0.08) * shift)
-    const breath = reduce ? 0 : Math.sin(t * 0.42) * 0.16
-    const sway = reduce ? 0 : Math.sin(t * 0.23) * 0.018
+    const tb = calmAt >= 0 ? calmAt : t
+    const breath = reduce ? 0 : Math.sin(tb * 0.42) * 0.16
+    const sway = reduce ? 0 : Math.sin(tb * 0.23) * 0.018
     const el = 0.84 + pitch
     const az = yaw + sway
     const d = dist + breath
@@ -350,9 +358,15 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     if (disposed || stopped()) return
     raf = requestAnimationFrame(frame)
     const t = now()
+    if (!reduce && calmAt < 0 && guard(t - last)) {
+      calmAt = t
+      canvas.dataset.calm = ''
+      dirty = true
+    }
     const dt = Math.min(0.05, t - last)
     last = t
-    let moving = !reduce
+    const lively = !reduce && calmAt < 0
+    let moving = lively
     if (playing) {
       const s = t - playing.start
       coins.forEach((c, i) => {
@@ -381,17 +395,17 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       }
       moving = true
     }
-    const tf = reduce ? STILL : t
+    const tf = reduce ? STILL : calmAt >= 0 ? calmAt : t
     const fl = 1 + Math.sin(tf * 7.3) * 0.04 + Math.sin(tf * 13.1 + 1) * 0.03 + Math.sin(tf * 2.1) * 0.05
     lamp.intensity = LAMP * fl
     lampFill.intensity = FILL * fl
     flameCore.scale.set(0.2 * (2 - fl), 0.5 * fl, 1)
     flameGlow.material.opacity = 0.5 * fl
     flameCore.position.x = cx + Math.sin(tf * 3.1) * 0.015
-    if (!reduce || dirty) {
+    if (lively || dirty) {
       for (const p of puffs) {
         const u = p.userData
-        if (!reduce) {
+        if (lively) {
           u.age += dt
           if (u.age > u.life) {
             u.age -= u.life

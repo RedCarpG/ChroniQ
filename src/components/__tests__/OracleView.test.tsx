@@ -2,19 +2,13 @@
 import './dom'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { startHantDom } from '../../hantDom'
-import { loadHant } from '../../lib/hant'
-import { DEFAULT_SETTINGS } from '../../lib/settings'
-import { SettingsContext } from '../../settingsContext'
 import { exportCasts } from '../../lib/oracle/yijingBackup'
 import { LOG_KEY, loadLog, type SavedCast } from '../../lib/oracle/yijingLog'
-import { OracleView as OracleView2D } from '../OracleView'
 
-// The 3D table (RFC-oracle-3d S2) has the same list in its 记录 panel (oracle/SavedCasts): the import runs
-// the same on both pages. Its scene is a fake here.
+// The saved casts' import, in the 3D table's 记录 panel (oracle/SavedCasts). Its scene is a fake here.
 const scene = { ready: Promise.resolve(), toss: vi.fn(), flip: vi.fn(), settle: vi.fn(), showResult: vi.fn(), setLayout: vi.fn(), reset: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() }
 vi.mock('../oracle/scene/tableScene', () => ({ createTableScene: () => scene }))
-const { OracleView: OracleView3D } = await import('../oracle/OracleView')
+const { OracleView } = await import('../oracle/OracleView')
 
 const cast = (i: number, note = ''): SavedCast => ({
   id: `c${i}`,
@@ -35,10 +29,7 @@ async function choose(container: HTMLElement, text: string) {
 
 beforeEach(() => localStorage.clear())
 
-describe.each([
-  ['the 2D page', OracleView2D],
-  ['the 3D table', OracleView3D],
-])('问事: import of saved casts, on %s', (_, OracleView) => {
+describe('问事: import of saved casts', () => {
   it('shows the plan first and writes only on 确定导入', async () => {
     localStorage.setItem(LOG_KEY, JSON.stringify([cast(1)]))
     const { container, getByText } = render(<OracleView />)
@@ -88,25 +79,3 @@ describe.each([
     expect(container.querySelector('.oracle-import-plan')).toBeNull()
   })
 })
-
-describe('问事 in 繁體, on the 2D page', () => {
-  it('turns 为主 with the rest of the page, keeping the words of the text as the script has them', async () => {
-    await loadHant()
-    // 九二 and 六四 change: both lines are read, the upper one first
-    localStorage.setItem(LOG_KEY, JSON.stringify([{ ...cast(1), values: [7, 9, 8, 6, 7, 8] }]))
-    const stop = startHantDom()
-    try {
-      const { container } = render(
-        <SettingsContext.Provider value={{ ...DEFAULT_SETTINGS, language: 'zh-Hant' }}>
-          <OracleView2D />
-        </SettingsContext.Provider>,
-      )
-      fireEvent.click(container.querySelector<HTMLButtonElement>('.oracle-saved-open')!)
-      await waitFor(() => expect(container.querySelector('.oracle-passages em')!.textContent).toBe('爲主'))
-      for (const q of container.querySelectorAll('.oracle-passages q')) expect(q.hasAttribute('data-no-hant')).toBe(true)
-    } finally {
-      stop()
-    }
-  })
-})
-

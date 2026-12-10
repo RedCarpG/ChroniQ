@@ -62,7 +62,7 @@ async function saveIt(container: HTMLElement) {
 
 describe('问事 as a scene: the ways of casting', () => {
   it('has every way in English, as the overlay shows them through t()', () => {
-    for (const m of METHODS) for (const text of [m.label, m.short, m.note]) expect(EN[text], text).toBeTruthy()
+    for (const m of METHODS) for (const text of [m.short, m.note]) expect(EN[text], text).toBeTruthy()
   })
 
   it('页面掷, the default: six tosses, kept as coins with the values recorded', async () => {
@@ -173,7 +173,7 @@ const old = (i: number, method: SavedCast['method'], values: number[], note = ''
 describe('问事 as a scene: 记录', () => {
   const kept = [old(1, 'coins', [7, 8, 9, 6, 7, 8]), old(2, 'coinsByHand', [8, 8, 8, 8, 8, 8], '后来成了'), old(3, 'yarrow', [9, 9, 9, 9, 9, 9]), old(4, 'entered', [6, 7, 8, 9, 7, 8])]
 
-  it('opens a kept cast of any way, as written by the 2D page, laid out as the result without a toss', async () => {
+  it('opens a kept cast of any way, as the 2D page (before S5) wrote it, laid out as the result without a toss', async () => {
     localStorage.setItem(LOG_KEY, JSON.stringify(kept))
     const { container } = render(<OracleView />)
     await ready(container)

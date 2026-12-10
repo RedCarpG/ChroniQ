@@ -1,7 +1,7 @@
 // Scene table for the layout check in docs/DESIGN.md (「截图检查」): frontend-verification's layout-check.mjs
 //   node <frontend-verification>/scripts/layout-check.mjs --config scripts/layout-check.scenes.mjs --wait 1500
 // Needs a running dev server (BASE, default http://127.0.0.1:5199/). SET=plain checks the pages outside 天书's
-// realm (天象, 观月, 太阳系, 问事) in light and dark; by default the 天书 pages, which are always dark.
+// realm (天象, 观月, 太阳系 in light and dark; 问事, always dark, in dark); by default the 天书 pages, always dark.
 // Each scene's URL carries ?p=<page>&full=on|off&lang=zh|en; init seeds the storage from it before the app runs.
 const base = process.env.BASE || 'http://127.0.0.1:5199/'
 const plainSet = process.env.SET === 'plain'
@@ -14,6 +14,8 @@ for (const p of pages) {
   scenes[charts.includes(p) ? `${p}-简洁` : p] = { url: `?p=${p}&full=off&lang=zh`, steps }
   if (charts.includes(p)) scenes[`${p}-详细`] = { url: `?p=${p}&full=on&lang=zh`, steps }
 }
+// 问事 is a table at night whatever the setting (RFC-oracle-3d, decision H)
+if (plainSet) scenes.oracle.themes = ['dark']
 if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', steps }
 // The 解读 drawer open: on a wide screen the page moves left for it, and 一幕一屏 must still hold
 const drawer = async (p) => {

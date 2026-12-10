@@ -1,11 +1,11 @@
-// 问事 as a scene (docs/rfc/RFC-oracle-3d.md, steps S1–S2; only in the preview build until S5): a table at
+// 问事 as a scene (docs/rfc/RFC-oracle-3d.md, steps S1–S2, S5): a table at
 // night with three coins on the felt. Write the question and cast six lines, by one of four ways (the
 // 起卦方式 overlay under the title): 页面掷, the default, each toss decided first (tossCoins, crypto
 // random) and then played out by the scene (scene/tableScene, three.js, loaded on its own); 手里掷, the
 // reader's own coins, the table's turned over to show what they showed; 揲蓍, played out in the record
 // only for now; or six numbers typed in. The lines gather on the left, 初爻 at the bottom; after the
 // sixth the table steps aside and the result panel (OracleResult) shows the 本卦, the 之卦, the rule and
-// the words, with 保存, 请 AI 解读 (the 解读 drawer, as on the 2D page) and 再问一事. 记录, by the title,
+// the words, with 保存, 请 AI 解读 (the 解读 drawer) and 再问一事. 记录, by the title,
 // slides the kept casts out from the left (SavedCasts, with Y5's export and import); one opened is laid
 // out as the result, without a toss.
 //
@@ -432,7 +432,7 @@ export function OracleView() {
               else if (method === 'yarrow') yarrow()
             }}
           >
-            <input value={question} maxLength={60} aria-label={t('想问的事')} placeholder={t('心中所问，写下一句（可不写）')} onChange={(e) => setQuestion(e.target.value)} />
+            <input value={question} maxLength={60} aria-label={t('想问的事')} placeholder={t('心中所问（可不写）')} onChange={(e) => setQuestion(e.target.value)} />
           </form>
         )}
         <p className="o3-caution">{t('仅供参考，不要用它推测或打听别人的行踪。')}</p>
