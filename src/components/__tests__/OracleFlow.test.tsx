@@ -30,6 +30,7 @@ vi.mock('../oracle/scene/tableScene', () => ({
   coinProps: () => ({ kind: 'coins' }),
   rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
   palmProps: () => ({ kind: 'palm', count: () => Promise.resolve() }),
+  shiPanProps: () => ({ kind: 'shipan', turn: () => Promise.resolve() }),
 }))
 
 const { OracleView, backsOf } = await import('../oracle/OracleView')
@@ -377,6 +378,24 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     expect(panel.querySelector('.o3-xl-palace')!.textContent).toContain('大安')
     expect(panel.textContent).toContain('XL-SH-01')
     expect(panel.textContent).toContain('XL-XR-01')
+    scene.props.mockReturnValue({ kind: 'coins' } as never)
+  })
+
+  it('六壬: the 式盤 turned, the 課名, 三傳 and 四課 shown', async () => {
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '六壬')
+    expect(scene.setProps).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shipan' }))
+    expect(container.querySelector('.o3-mh-nums')).toBeNull()
+    const turn = vi.fn(() => Promise.resolve())
+    scene.props.mockReturnValue({ kind: 'shipan', turn } as never)
+    fireEvent.change(container.querySelector('.o3-mh-in input[type="datetime-local"]')!, { target: { value: '2025-01-16T16:00' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    expect(turn).toHaveBeenCalled()
+    const panel = container.querySelector('.o3-result')!
+    expect(panel.querySelectorAll('.o3-lr-chain li')).toHaveLength(3)
+    expect(panel.querySelectorAll('.o3-lr-lessons tr')).toHaveLength(3)
     scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 

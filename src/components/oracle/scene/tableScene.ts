@@ -337,6 +337,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     const f = props.frame
     const fit = !!f && asp < 1 && !side
     let fitY = 0
+    const d0 = (x: number) => Math.max(18, x)
     if (fit) {
       const top = layout.top ?? 0.2
       const bottom = (layout.act ?? 0.35) + (layout.size - (layout.act ?? 0.35)) * shift
@@ -345,10 +346,12 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       const across = f.width / 2 / (half * asp)
       const deep = (f.depth * Math.sin(0.84) + 0.6) / (2 * half * strip)
       // perspective makes the near half larger than this flat estimate: more room, and aim a little nearer
-      dist = Math.max(dist, across * 1.06, deep * 1.3)
+      dist = Math.min(60, Math.max(dist, across * 1.06, deep * 1.3))
       fitY = H / 2 - ((top + 1 - bottom) / 2) * H
     }
     const lz = f && fit ? f.z + 1.2 : look.z
+    // stepped back, the room's fog would swallow the props: thin it as far as the camera went
+    ;(scene.fog as FogExp2).density = 0.034 * Math.min(1, 18 / d0(dist))
     const tb = calmAt >= 0 ? calmAt : t
     const breath = reduce ? 0 : Math.sin(tb * 0.42) * 0.16
     const sway = reduce ? 0 : Math.sin(tb * 0.23) * 0.018
@@ -524,3 +527,4 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
 export { coinProps } from './coinProps'
 export { rodProps, type RodProps } from './rodProps'
 export { palmProps, type PalmProps } from './palmProps'
+export { shiPanProps, type ShiPanProps } from './shiPanProps'

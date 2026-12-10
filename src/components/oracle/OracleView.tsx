@@ -18,6 +18,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { createPortal } from 'react-dom'
 import { meihuaPrompt } from '../../ai/meihuaPrompt'
 import { xiaoliurenPrompt } from '../../ai/xiaoliurenPrompt'
+import { liurenPrompt } from '../../ai/liurenPrompt'
+import { BRANCHES, castLiuren, DEFAULT_LIUREN_SCHOOLS, type LiurenChart } from '../../lib/oracle/liuren'
 import { castXiaoliuren, PALACES } from '../../lib/oracle/xiaoliuren'
 import { xiaoliurenReport, type XiaoliurenReport } from '../../lib/oracle/xiaoliurenRules'
 import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
@@ -32,14 +34,15 @@ import { seeded } from '../../lib/oracle/tossPlan'
 import { useSettings, useT, useTerm, useZhOut } from '../../settingsContext'
 import { AiAnalysis } from '../AiAnalysis'
 import { RightDrawer, useDrawerWidth } from '../RightDrawer'
-import { loadSystem, MEIHUA_METHODS, METHODS, XL_METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
+import { loadSystem, LR_METHODS, MEIHUA_METHODS, METHODS, XL_METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
 import { MeihuaReadingCard, MeihuaResult } from './MeihuaResult'
 import { OracleLogList } from './OracleLog'
 import { XiaoliurenResult } from './XiaoliurenResult'
+import { LiurenResult } from './LiurenResult'
 import { OracleResult } from './OracleResult'
 import { ReadingCard } from './ReadingCard'
 import { SavedList } from './SavedCasts'
-import type { Backs, PalmProps, RodProps, TableScene } from './scene/tableScene'
+import type { Backs, PalmProps, RodProps, ShiPanProps, TableScene } from './scene/tableScene'
 import './oracle3d.css'
 
 interface Line {
@@ -110,6 +113,9 @@ function useLayer(open: boolean, close: () => void, layer: RefObject<HTMLElement
 
 type SceneState = 'loading' | 'ready' | 'flat'
 
+/** How far the 天盤 is turned: 月將 − 占時 */
+const lrShift = (c: LiurenChart) => (BRANCHES.indexOf(c.general.branch) - BRANCHES.indexOf(c.hour) + 12) % 12
+
 const pad = (n: number) => String(n).padStart(2, '0')
 /** Now, as a datetime-local value in the browser's own zone */
 function nowLocal(): string {
@@ -160,8 +166,10 @@ export function OracleView() {
   const [recordsTab, setRecordsTab] = useState<'saved' | 'log'>(() => (loadSystem() === 'meihua' ? 'log' : 'saved'))
   const mh = system === 'meihua'
   const xl = system === 'xiaoliuren'
-  /** The ways read by rules (梅花, 小六壬): cast at once from a time or numbers, then a report */
-  const ruled = mh || xl
+  const lr = system === 'liuren'
+  /** The ways read by rules (梅花, 小六壬, 六壬): cast at once from a time or numbers, then a report */
+  const ruled = mh || xl || lr
+  const [lrChart, setLrChart] = useState<{ chart: LiurenChart; at: string } | null>(null)
   const [xlReport, setXlReport] = useState<XiaoliurenReport | null>(null)
   const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   const wide = useWideWindow()
@@ -263,9 +271,17 @@ export function OracleView() {
     const scene = sceneRef.current
     const mod = sceneMod.current
     if (!scene || !mod) return
-    const want = system === 'meihua' ? 'rods' : system === 'xiaoliuren' ? 'palm' : 'coins'
+    const want = system === 'meihua' ? 'rods' : system === 'xiaoliuren' ? 'palm' : system === 'liuren' ? 'shipan' : 'coins'
     if (scene.props().kind === want) return
-    scene.setProps(want === 'rods' ? mod.rodProps() : want === 'palm' ? mod.palmProps(PALACES.map((p) => zhOut(term(p)))) : mod.coinProps())
+    scene.setProps(
+      want === 'rods'
+        ? mod.rodProps()
+        : want === 'palm'
+          ? mod.palmProps(PALACES.map((p) => zhOut(term(p))))
+          : want === 'shipan'
+            ? mod.shiPanProps(BRANCHES.map((b) => zhOut(term(b))))
+            : mod.coinProps(),
+    )
     // a 梅花 record opened from 周易: its rods laid at once
     const props = scene.props()
     if (want === 'rods' && report && done && props.kind === 'rods') {
@@ -273,7 +289,8 @@ export function OracleView() {
       ;(props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
     }
     if (want === 'palm' && xlReport && done && props.kind === 'palm') (props as PalmProps).settle(xlReport.cast.counts)
-  }, [system, state, report, xlReport, done, term, zhOut])
+    if (want === 'shipan' && lrChart && done && props.kind === 'shipan') (props as ShiPanProps).settle(lrShift(lrChart.chart))
+  }, [system, state, report, xlReport, lrChart, done, term, zhOut])
 
   // the 解读 drawer over the whole page (full width, or any width on a narrower window): nothing to draw
   const covered = drawerOpen && (drawerWidth === 'full' || !wide)
@@ -372,6 +389,7 @@ export function OracleView() {
     setOpened(null)
     setReport(null)
     setXlReport(null)
+    setLrChart(null)
     setLoggedId(null)
     setOpenedLog(null)
     sceneRef.current?.reset()
@@ -387,6 +405,7 @@ export function OracleView() {
     if (!ruled && lines.length > 0 && !done && !opened && !switchingSystem) return setSwitchingSystem(s)
     setSystem(s)
     saveSystem(s)
+    if (s === 'liuren') setMhWay('time')
     setRecordsTab(s === 'yijing' ? 'saved' : 'log')
     clear()
     setMhWhen(nowLocal())
@@ -408,6 +427,7 @@ export function OracleView() {
     const at = (m ?? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(n0))!
     const clock = { year: +at[1], month: +at[2], day: +at[3], hour: +at[4], minute: +at[5] }
     if (xl) return void castXl(clock)
+    if (lr) return void castLr(clock)
     const input: MeihuaInput = mhWay === 'numbers' ? { method: 'numbers', at: clock, numbers: (mhNumbers.match(/\d+/g) ?? []).map(Number) } : { method: 'time', at: clock }
     let r: OracleReport
     try {
@@ -430,6 +450,28 @@ export function OracleView() {
       setDone(true)
       setBusy(false)
     }, reduce || !rods ? 300 : 900)
+  }
+  // 六壬: worked out first, then the 天盤 turns till the 月將 sits on the hour
+  const castLr = async (clock: { year: number; month: number; day: number; hour: number; minute: number }) => {
+    let chart: LiurenChart
+    try {
+      chart = castLiuren(clock, DEFAULT_LIUREN_SCHOOLS)
+    } catch {
+      return
+    }
+    const at = `${clock.year}-${String(clock.month).padStart(2, '0')}-${String(clock.day).padStart(2, '0')} ${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`
+    setBusy(true)
+    setAsked(true)
+    setSaid('')
+    setLrChart({ chart, at })
+    const props = sceneRef.current?.props()
+    const pan = props?.kind === 'shipan' ? (props as ShiPanProps) : null
+    if (pan) await pan.turn(lrShift(chart))
+    setSaid(t('{name}，初传{first}', { name: term(chart.lessonName), first: term(chart.transmissions[0].branch) }))
+    timer.current = window.setTimeout(() => {
+      setDone(true)
+      setBusy(false)
+    }, reduce || !pan ? 300 : 700)
   }
   // 小六壬: counted first, then the counter hops the board
   const castXl = async (clock: { year: number; month: number; day: number; hour: number; minute: number }) => {
@@ -540,10 +582,14 @@ export function OracleView() {
           ? xlReport && done
             ? xiaoliurenPrompt(question.trim(), xlReport)
             : null
-          : cast && done
+          : lr
+            ? lrChart && done
+              ? liurenPrompt(question.trim(), lrChart.chart, lrChart.at)
+              : null
+            : cast && done
             ? yijingPrompt(shownQuestion, cast, shownMethod)
             : null,
-    [mh, xl, report, xlReport, question, cast, done, shownQuestion, shownMethod],
+    [mh, xl, lr, report, xlReport, lrChart, question, cast, done, shownQuestion, shownMethod],
   )
   const n = lines.length
   const current = METHODS.find((m) => m.method === method)!
@@ -551,6 +597,8 @@ export function OracleView() {
   const hint =
     state === 'loading'
       ? t('点灯中')
+      : lr
+        ? t('默念所问，按此刻起课（时间可改）')
       : xl
         ? mhWay === 'time'
           ? t('默念所问，按此刻起课（时间可改）')
@@ -595,7 +643,7 @@ export function OracleView() {
             {(ruled ? oracleLog.entries.length : log.length) > 0 && <span className="o3-count">{ruled ? oracleLog.entries.length : log.length}</span>}
           </button>
         </div>
-        <p className="o3-sub">{xl ? t('掌上六宫，数月日时') : mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
+        <p className="o3-sub">{lr ? t('月将加时，四课三传') : xl ? t('掌上六宫，数月日时') : mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
         <div className="o3-way o3-systems-way">
           <button
             ref={systemsButton}
@@ -654,7 +702,7 @@ export function OracleView() {
             onClick={() => (methodsOpen ? closeMethods() : setMethodsOpen(true))}
           >
             <span>{t('起卦方式')}</span>
-            {t(ruled ? (xl ? XL_METHODS : MEIHUA_METHODS).find((m) => m.method === mhWay)!.short : current.short)}
+            {t(ruled ? (lr ? LR_METHODS : xl ? XL_METHODS : MEIHUA_METHODS).find((m) => m.method === mhWay)!.short : current.short)}
           </button>
           {methodsOpen && (
             <div ref={methodsRef} className="o3-methods" role="dialog" aria-label={t('起卦方式')}>
@@ -672,7 +720,7 @@ export function OracleView() {
                 </div>
               ) : ruled ? (
                 <div role="radiogroup" aria-label={t('起卦方式')}>
-                  {(xl ? XL_METHODS : MEIHUA_METHODS).map((m) => (
+                  {(lr ? LR_METHODS : xl ? XL_METHODS : MEIHUA_METHODS).map((m) => (
                     <button
                       key={m.method}
                       type="button"
@@ -803,7 +851,7 @@ export function OracleView() {
             </div>
             <div className="o3-mh-row">
               <input type="datetime-local" value={mhWhen} aria-label={t('起卦时间')} onChange={(e) => setMhWhen(e.target.value)} />
-              {mhWay === 'numbers' && (
+              {mhWay === 'numbers' && !lr && (
                 <input className="o3-mh-nums" value={mhNumbers} inputMode="numeric" maxLength={40} aria-label={t('报数')} placeholder={xl ? t('如 3 5 7') : t('如 7 8')} onChange={(e) => setMhNumbers(e.target.value)} />
               )}
               {mh && (
@@ -818,7 +866,7 @@ export function OracleView() {
               )}
             </div>
             <button type="submit" className="o3-toss" disabled={busy || state === 'loading' || done}>
-              {xl ? t('起课') : t('起卦')}
+              {xl || lr ? t('起课') : t('起卦')}
             </button>
           </form>
         ) : method === 'coinsByHand' ? (
@@ -854,7 +902,9 @@ export function OracleView() {
       </div>
 
       <section ref={panelRef} className="o3-result" aria-label={ruled ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
-        {xl ? (
+        {lr ? (
+          lrChart && <LiurenResult chart={lrChart.chart} question={question.trim()} onAi={() => setDrawerOpen(true)} onAgain={again} />
+        ) : xl ? (
           xlReport && (
             <XiaoliurenResult
               report={xlReport}
@@ -940,6 +990,14 @@ export function OracleView() {
           <MeihuaReadingCard report={report} />
         ) : xl && xlReport && done ? (
           <MeihuaReadingCard report={xlReport} rough />
+        ) : lr && lrChart && done ? (
+          <section className="card chart-reading">
+            <h3 className="section-title">{t('大六壬')}</h3>
+            <p>
+              {t('{name}，三传 {chain}', { name: term(lrChart.chart.lessonName), chain: lrChart.chart.transmissions.map((s) => term(s.branch)).join(' → ') })}
+            </p>
+            <p className="muted">{t('这一步只排盘，还没有《毕法赋》等规则断语。AI 只解释盘面，不另起课。')}</p>
+          </section>
         ) : !ruled && cast && done ? (
           <ReadingCard cast={cast} />
         ) : (
@@ -947,7 +1005,7 @@ export function OracleView() {
             <p className="muted">{t('起好一卦后，这里会说明该读哪几句经文，也可以请 AI 解读。')}</p>
           </section>
         )}
-        <AiAnalysis id={mh ? 'oracle-meihua-ai' : xl ? 'oracle-xiaoliuren-ai' : 'oracle-ai'} prompt={aiPrompt} />
+        <AiAnalysis id={mh ? 'oracle-meihua-ai' : xl ? 'oracle-xiaoliuren-ai' : lr ? 'oracle-liuren-ai' : 'oracle-ai'} prompt={aiPrompt} />
       </RightDrawer>
     </div>
   )

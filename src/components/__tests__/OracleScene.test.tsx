@@ -31,6 +31,7 @@ vi.mock('../oracle/scene/tableScene', () => ({
   coinProps: () => ({ kind: 'coins' }),
   rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
   palmProps: () => ({ kind: 'palm', count: () => Promise.resolve() }),
+  shiPanProps: () => ({ kind: 'shipan', turn: () => Promise.resolve() }),
 }))
 
 const { OracleView } = await import('../oracle/OracleView')
