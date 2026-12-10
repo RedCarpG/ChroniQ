@@ -3,6 +3,7 @@
 // can be pointed at (the bodies, the named stars, the figures). Drawn in screen pixels, so however
 // far the map is zoomed the Milky Way's blur stays a few pixels and a star stays a point of light.
 
+import { MAP_LOOK, milkyWayMap } from './milkyWayMap'
 import { C, R } from './skyGeometry'
 export { C, R } from './skyGeometry'
 
@@ -75,6 +76,14 @@ export interface SkyCanvasScene {
     warm: Uint8Array
     cells: { az: Float32Array; alt: Float32Array; light: Float32Array; warm: Uint8Array } | null
   } | null
+  /** The emission nebulae (lib/nebulae.ts) where they stand now, with their radii (degrees) and
+   *  how strongly each shows */
+  nebulae?: { az: Float32Array; alt: Float32Array; size: readonly number[]; strength: readonly number[] } | null
+  /** The turn from J2000 to the horizon frame at the moment and place (lib/sky.ts horizonMatrix):
+   *  with it the Milky Way is NASA's map of the real one (milkyWayMap) once that has loaded */
+  horizon?: number[][] | null
+  /** Called once the map has loaded, to paint again with it */
+  mapReady?: () => void
   /** The stars without a name, to magnitude 5 */
   stars: { az: number; alt: number; mag: number; bv: number }[]
   /** The stars past magnitude 6 (lib/sky.ts fieldStars) where they stand now */
@@ -140,6 +149,34 @@ function blurInto(into: CanvasRenderingContext2D, from: HTMLCanvasElement, px: n
  * Draws the sky: the Milky Way's glow to `glow`, a canvas a quarter of the size that the page shows
  * scaled up (so the browser scales it, not the script), and the points of light to `canvas`.
  */
+/**
+ * The emission nebulae as dull red glows, as a long exposure shows them (lib/nebulae.ts): drawn
+ * added to what is there, in screen pixels through `place` (which writes to `xy`), k px a degree
+ */
+function nebulaGlows(
+  g: CanvasRenderingContext2D,
+  neb: NonNullable<SkyCanvasScene['nebulae']>,
+  place: (az: number, alt: number) => boolean,
+  xy: number[],
+  k: number,
+  strength: number,
+) {
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < neb.az.length; i++) {
+    if (!place(neb.az[i], neb.alt[i])) continue
+    const r = Math.max(6, neb.size[i] * 2.2 * k)
+    const [x, y] = [xy[0], xy[1]]
+    const grad = g.createRadialGradient(x, y, 0, x, y, r)
+    const a = Math.min(1, 0.55 * neb.strength[i]) * strength
+    grad.addColorStop(0, `rgb(200 112 108 / ${a})`)
+    grad.addColorStop(0.4, `rgb(190 104 102 / ${a * 0.45})`)
+    grad.addColorStop(1, 'rgb(180 96 96 / 0)')
+    g.fillStyle = grad
+    g.fillRect(x - r, y - r, 2 * r, 2 * r)
+  }
+  g.globalCompositeOperation = 'source-over'
+}
+
 export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: SkyCanvasScene) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -206,7 +243,17 @@ export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: 
   glow.style.opacity = String(mw)
   const g = glow.getContext('2d')
   g?.clearRect(0, 0, glow.width, glow.height)
-  if (mw > 0) {
+  // The real Milky Way, from NASA's map of the sky, as fine as the map (its dust lanes and star
+  // clouds the real ones); until it has loaded, or without WebGL 2, the drawn one below
+  const map =
+    mw > 0 && s.horizon
+      ? milkyWayMap(w, h, dpr, { kind: 'flat', cx, cy, k, flip: flip as 1 | -1, radius: R * scale, horizon: s.horizon }, { ...MAP_LOOK, strength: mw }, s.mapReady ?? (() => {}))
+      : null
+  if (map) {
+    ctx.drawImage(map, 0, 0, w, h)
+    if (s.nebulae) nebulaGlows(ctx, s.nebulae, place, xy, k, mw)
+  }
+  if (mw > 0 && !map) {
     const b = work.getContext('2d')
     if (g && b) {
       // A blur of `units` map units at the full view, in pixels of the quarter-size canvases, growing
@@ -265,6 +312,14 @@ export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: 
         blurInto(g, work, 0.9 * Math.sqrt(s.zoom), CLOUD_COLOUR[0])
         g.globalAlpha = 1
       }
+      // The emission nebulae, dull red glows along the band (the glow canvas fades as a whole with
+      // the Milky Way's strength, so at full strength here)
+      if (s.nebulae) {
+        g.save()
+        g.scale(1 / Q, 1 / Q)
+        nebulaGlows(g, s.nebulae, place, xy, k, 1)
+        g.restore()
+      }
       // The dark lanes (the Great Rift, the Coalsack), cut out of the glow
       b.setTransform(1, 0, 0, 1, 0, 0)
       b.clearRect(0, 0, work.width, work.height)
@@ -298,8 +353,9 @@ export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: 
   // are the stars it resolves into, brighter, and the fainter stars all over the sky come out
   ctx.globalCompositeOperation = 'lighter'
   const resolve = Math.min(10, s.zoom ** 1.25)
+  // (With the real map, its own grain stands for them: the drawn points would not match its clouds)
   const cloud = s.cloud
-  if (cloud && mw > 0) {
+  if (cloud && mw > 0 && !map) {
     const { order, starts } = orderOf(cloud.weight, cloud.warm)
     const step = s.rough ? 3 : 1
     for (let grp = 0; grp < 2 * LEVELS; grp++) {

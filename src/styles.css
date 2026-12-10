@@ -2296,6 +2296,21 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .orrery-grid { fill: none; stroke: rgb(255 255 255 / 0.1); stroke-width: 0.6; stroke-dasharray: 2 3; }
 .orrery-au { fill: rgb(255 255 255 / 0.35); font-size: 8px; }
 .orrery-equinox { fill: rgb(255 255 255 / 0.5); font-size: 9px; }
+.orrery-small {
+  fill: none;
+  stroke: #b8b2a6;
+  stroke-linecap: round;
+  stroke-width: 1;
+  stroke-opacity: 0.42;
+  pointer-events: none;
+}
+.orrery-small.far {
+  stroke: #9fa6b8;
+  stroke-opacity: 0.4;
+}
+.orrery-dust {
+  pointer-events: none;
+}
 .orrery-orbit { fill: none; stroke: #cdd4e4; stroke-width: 0.7; stroke-opacity: 0.2; stroke-dasharray: 1; transition: stroke-opacity 0.2s, stroke-width 0.2s; }
 .orrery-orbit.on { stroke-opacity: 0.9; stroke-width: 1.4; }
 /* The zodiac round the map: the signs as a faint ring of the sky, and the real stars along the ecliptic */

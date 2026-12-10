@@ -134,6 +134,10 @@ export const SKY: Record<string, string> = {
   // Where the stars and the figures come from, a line under the notes (its names linked)
   '来源：星表 {d3}（{xhip}）': 'Sources: stars from {d3} ({xhip})',
   'XHIP 依巴谷星表': 'XHIP, from Hipparcos',
+  '；银河图 {nasa}（Gaia DR2：ESA/Gaia/DPAC）': '; Milky Way map from {nasa} (Gaia DR2: ESA/Gaia/DPAC)',
+  'NASA 戈达德航天中心科学可视化工作室': 'NASA/Goddard Space Flight Center Scientific Visualization Studio',
+  '银河图：NASA 戈达德航天中心科学可视化工作室（Deep Star Maps 2020；Gaia DR2：ESA/Gaia/DPAC）。':
+    'Milky Way map: NASA/Goddard Space Flight Center Scientific Visualization Studio (Deep Star Maps 2020; Gaia DR2: ESA/Gaia/DPAC).',
   '；星座连线 {d3}': '; constellation figures from {d3}',
   '；星官连线 {stellarium}（{licence}），经 {d3} 整理': '; 星官 from {stellarium} ({licence}), by way of {d3}',
   'Stellarium 中国星空文化': 'Stellarium’s Chinese sky culture',
