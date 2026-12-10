@@ -49,9 +49,9 @@
 .ts-mist { position: absolute; inset: 0; }
 /* A veil over the whole night, so the sky stays behind the chart and never competes with it. Over it, as
    a film lights its subject (电影感 A, 2026-12-10): a warm light pooled where the page's subject stands
-   (--key-at, the day on 今日, the dial on 八字) and the edges of the night darkened, the words and the
-   chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
-.ts-atmos { --key-at: 50% 46%; --key-r: 44vmin; --key: rgb(255 196 132 / 0.3); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
+   (--key-x, --key-y: the day on 今日, the dial on 八字) and the edges of the night darkened, the words
+   and the chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
+.ts-atmos { --key-x: 50%; --key-y: 46%; --key-at: var(--key-x) var(--key-y); --key-r: 44vmin; --key: rgb(255 196 132 / 0.3); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
 .ts-west { --key: rgb(214 220 255 / 0.22); --veil: rgb(3 3 12 / 0.48); --lamp: 214 222 255; }
 .ts-atmos::after {
   content: ''; position: absolute; inset: 0;
@@ -61,20 +61,22 @@
     var(--veil);
 }
 .ts-page-calendar::after { background: rgb(5 4 3 / 0.3); }
-.ts-page-today { --key-at: 50% 40%; --key-r: 40vmin; }
+.ts-page-today { --key-y: 40%; --key-r: 40vmin; }
 /* (七政: a little less, so the 宿 names in the lit sectors keep 3:1) */
-.ts-page-qizheng { --key-at: 50% 50%; --key: rgb(255 196 132 / 0.1); }
-.ts-page-timeline { --key-at: 50% 58%; --key-r: 50vmin; }
+.ts-page-qizheng { --key-y: 50%; --key: rgb(255 196 132 / 0.1); }
+.ts-page-timeline { --key-y: 58%; --key-r: 50vmin; }
 /* ⑩ A page switch (电影感, 2026-12-10): the night goes dark for a moment and the light comes up again
-   from where the new page's subject stands (--key-at), spreads and settles into the key light. Behind
+   from where the new page's subject stands (--key-x, --key-y), spreads and settles into the key light. Behind
    the page like the rest of the night; only opacity and scale; none on the calendar or with 减少动态效果 */
 .ts-lamp { position: absolute; inset: 0; z-index: 1; display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .ts-lamp { display: block; }
   .ts-lamp::before { content: ''; position: absolute; inset: 0; background: rgb(2 2 3); animation: ts-lamp-dark 1.4s cubic-bezier(0.5, 0, 0.3, 1) both; }
   .ts-lamp::after {
-    content: ''; position: absolute; inset: 0; transform-origin: var(--key-at);
-    background: radial-gradient(circle 60vmin at var(--key-at), rgb(var(--lamp) / 0.72), rgb(var(--lamp) / 0.26) 42%, rgb(var(--lamp) / 0.06) 72%, transparent);
+    /* the light's own square round its centre, scaled from there: a layer the size of the screen,
+       scaled down from the centre, would cut the light off at its edge (the top, on a wide screen) */
+    content: ''; position: absolute; left: var(--key-x); top: var(--key-y); width: 120vmin; height: 120vmin; margin: -60vmin 0 0 -60vmin;
+    background: radial-gradient(closest-side, rgb(var(--lamp) / 0.72), rgb(var(--lamp) / 0.26) 42%, rgb(var(--lamp) / 0.06) 72%, transparent);
     animation: ts-lamp-up 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
   }
 }
@@ -83,8 +85,8 @@
 @keyframes ts-lamp-up { from { opacity: 0; scale: 0.25; } 35% { opacity: 1; scale: 0.7; } to { opacity: 0; scale: 1.05; } }
 @media (max-width: 739.98px) {
   /* a phone: the scene runs down the page, its subject near the top of the first screen */
-  .ts-atmos { --key-at: 50% 30%; --key-r: 60vmin; }
-  .ts-page-bazi, .ts-page-qizheng { --key-at: 50% 74%; }
+  .ts-atmos { --key-y: 30%; --key-r: 60vmin; }
+  .ts-page-bazi, .ts-page-qizheng { --key-y: 74%; }
 }
 .ts-east .ts-mist {
   background:
