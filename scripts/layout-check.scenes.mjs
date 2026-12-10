@@ -26,6 +26,7 @@ const meihua = async (p) => {
 }
 if (plainSet) scenes['oracle-梅花'] = { url: '?p=oracle&full=off&lang=zh&sys=meihua', steps: meihua, themes: ['dark'] }
 // 小六壬 the same way: counted by this moment, the result open
+if (plainSet) scenes['oracle-六壬'] = { url: '?p=oracle&full=off&lang=zh&sys=liuren', steps: meihua, themes: ['dark'] }
 if (plainSet) scenes['oracle-小六壬'] = { url: '?p=oracle&full=off&lang=zh&sys=xiaoliuren', steps: meihua, themes: ['dark'] }
 if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', steps }
 // The 解读 drawer open: on a wide screen the page moves left for it, and 一幕一屏 must still hold

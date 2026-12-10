@@ -298,6 +298,19 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-xl-luck.bad { color: var(--o3-red); }
 .o3-xl-steps { margin: 0 0 6px; padding-left: 1.4em; font-size: 15px; line-height: 1.8; color: var(--o3-dim); }
 
+/* 六壬: the three transmissions in rows, the four lessons right to left, the plate */
+.o3-lr-chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.o3-lr-chain li { display: grid; grid-template-columns: 3.4em 1.6em 1.6em 3em 3em auto; align-items: baseline; gap: 10px; font-size: 15px; color: var(--o3-dim); }
+.o3-lr-chain li b { font: 400 26px / 1.2 var(--o3-xw); color: var(--o3-ink); }
+.o3-lr-chain li em { font-style: normal; font-size: 12px; color: var(--o3-red); }
+.o3-lr-chain .o3-lr-pos { font-size: 13px; letter-spacing: 0.2em; color: var(--o3-gold); }
+.o3-lr-lessons, .o3-lr-plate { border-collapse: collapse; }
+.o3-lr-lessons td { width: 3em; padding: 2px 4px; text-align: center; font-size: 14px; color: var(--o3-dim); }
+.o3-lr-lessons b { font: 400 22px var(--o3-xw); color: var(--o3-ink); }
+.o3-lr-plate th, .o3-lr-plate td { padding: 2px 3px; text-align: center; font-size: 13px; font-weight: 400; }
+.o3-lr-plate th { color: var(--o3-gold); }
+.o3-lr-plate { display: block; overflow-x: auto; max-width: 100%; }
+
 @media (min-width: 1360px) {
   :root.right-open:not(.right-full) .o3-backdrop { right: calc(var(--right-w) * var(--ui-zoom)); }
 }

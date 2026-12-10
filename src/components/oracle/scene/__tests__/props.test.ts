@@ -7,6 +7,7 @@ import { coinProps } from '../coinProps'
 import type { StageContext } from '../props'
 import { palmProps } from '../palmProps'
 import { rodProps } from '../rodProps'
+import { shiPanProps } from '../shiPanProps'
 
 function stage(still: boolean): StageContext & { clock: { t: number } } {
   const clock = { t: 0 }
@@ -74,6 +75,24 @@ describe('props on the stage (O-13)', () => {
     palm.settle([1, 1, 1])
     palm.reset()
     palm.unmount()
+    expect(ctx.scene.children).toHaveLength(0)
+  })
+
+  it('式盤: the 天盤 turns and rests at the 月將 on the hour; freed on unmount', async () => {
+    const ctx = stage(false)
+    const pan = shiPanProps(['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'])
+    pan.mount(ctx)
+    expect(ctx.scene.children).toHaveLength(1)
+    const done = pan.turn(3)
+    expect(pan.tick(0)).toBe(true)
+    ctx.clock.t = 100
+    pan.tick(100)
+    await done
+    const turner = ctx.scene.children[0].children[1]
+    expect(((turner.rotation.y - Math.PI * 2 - (3 * Math.PI) / 6) % (Math.PI * 2)) === 0 || Math.abs(Math.sin(turner.rotation.y) - Math.sin(Math.PI / 2)) < 1e-9).toBe(true)
+    pan.settle(0)
+    expect(turner.rotation.y).toBe(0)
+    pan.unmount()
     expect(ctx.scene.children).toHaveLength(0)
   })
 })
