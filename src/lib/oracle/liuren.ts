@@ -89,7 +89,8 @@ export interface LiurenChart {
 
 /** 貴人 by day stem, 晝 and 夜 */
 export function nobleOf(stem: number, daytime: boolean, rhyme: LiurenSchoolSettings['nobleRhyme']): number {
-  // 甲戊庚牛羊，乙己鼠猴鄉，丙丁豬雞位，壬癸兔蛇藏，六辛逢馬虎: 晝 first, 夜 second
+  // 甲戊庚牛羊，乙己鼠猴鄉，丙丁豬雞位，壬癸蛇兔藏，六辛逢馬虎: 晝 first, 夜 second. 六壬 books have 蛇兔
+  // (壬癸 晝巳夜卯), the 子平 ones 兔蛇; kinliuren and mingpan both take 蛇兔
   const table: [number, number][] = [
     [1, 7], // 甲 丑未
     [0, 8], // 乙 子申
@@ -99,8 +100,8 @@ export function nobleOf(stem: number, daytime: boolean, rhyme: LiurenSchoolSetti
     [0, 8], // 己 子申
     rhyme === 'gengXinHorseTiger' ? [6, 2] : [1, 7], // 庚
     [6, 2], // 辛 午寅
-    [3, 5], // 壬 卯巳
-    [3, 5], // 癸 卯巳
+    [5, 3], // 壬 巳卯
+    [5, 3], // 癸 巳卯
   ]
   return table[stem][daytime ? 0 : 1]
 }
@@ -248,7 +249,8 @@ export function threeTransmissions(
   }
 
   // four distinct lessons: 昴星; one missing: 別責
-  const keyOf = (r: Raw) => `${r.upper}/${r.place}/${r.lowerEl}`
+  // a lesson is the same as another when the same 上神 sits on the same place (the stem's lesson sits on its 寄宮)
+  const keyOf = (r: Raw) => `${r.upper}/${r.place}`
   const complete = new Set(raws.map(keyOf)).size === 4
   if (complete) {
     if (yangDay) return { gate: '昴星', name: '虎视', chain: [up(9), zhiUp, ganUp] }

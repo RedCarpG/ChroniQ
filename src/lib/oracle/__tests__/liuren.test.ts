@@ -39,6 +39,19 @@ describe('大六壬 by hand', () => {
   })
 })
 
+describe('found by the cross-check (RFC-daliuren §7)', () => {
+  it('戊辰日 午將加巳 (shift 1): 一課午加巳 and 四課午加巳 are one lesson, 四課不全 → 別責', () => {
+    const c = liurenChart(4, 4, 1, 0, S)
+    expect(c.lessons.map((l) => `${l.upper}${l.lower}`)).toEqual(['午戊', '未午', '巳辰', '午巳'])
+    expect(c.gate).toBe('别责')
+  })
+
+  it('壬癸蛇兔藏: 壬日 晝貴巳、夜貴卯', () => {
+    expect(BRANCHES[nobleOf(8, true, S.nobleRhyme)]).toBe('巳')
+    expect(BRANCHES[nobleOf(9, false, S.nobleRhyme)]).toBe('卯')
+  })
+})
+
 describe('720 課', () => {
   it('伏吟 and 返吟 are 60 each; every gate appears', () => {
     const count: Record<string, number> = {}
