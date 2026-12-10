@@ -4,13 +4,8 @@ export const ORACLE: Record<string, string> = {
   占: 'Divination',
   占卜: 'Divination',
   '用《周易》起一卦，读卦辞爻辞': 'Cast a hexagram of the Yijing and read its words',
-  '用《周易》起一卦，读卦辞和爻辞。结果是传统文化的说法，仅供参考；不要用它推测或打听别人的行踪。':
-    'Cast a hexagram of the Yijing (I Ching) and read its judgment and line texts. This is a traditional practice, for reflection only; do not use it to guess or look into where other people go.',
   想问的事: 'Your question',
-  '写具体一些，比如「这周找他谈合作合不合适」': 'Be specific, e.g. "Is this week a good time to propose working together?"',
   起卦方式: 'How to cast',
-  页面抛硬币: 'Toss coins here',
-  自己抛硬币: 'Toss your own coins',
   揲蓍: 'Yarrow stalks',
   输入六个数: 'Enter six numbers',
   '点一次抛一爻，三枚硬币，字为 2、背为 3，相加得 6–9。': 'Each press tosses three coins for one line: heads (the inscribed side) count 2, tails 3, adding up to 6–9.',
@@ -19,10 +14,7 @@ export const ORACLE: Record<string, string> = {
   '按「大衍之数五十」模拟分蓍、挂一、揲四、归奇，每爻三变。':
     'Plays out the yarrow-stalk method of the Great Commentary: divide, hang one, count by fours, set aside the rest; three rounds per line.',
   '已用蓍草或别的方式起好卦：从初爻到上爻填 6、7、8、9。': 'Already cast another way: enter 6, 7, 8 or 9 for each line, from the bottom up.',
-  '起第 {n} 爻': 'Cast line {n}',
   '第 {n} 爻有几个背': 'Tails for line {n}',
-  '第 {n} 爻：几个背？': 'Line {n}: how many tails?',
-  '{n} 个背': '{n} tails',
   '三变去 {a}、{b}、{c} 根': 'set aside {a}, {b}, {c} stalks',
   背: 'tails',
   字: 'heads',
@@ -34,7 +26,6 @@ export const ORACLE: Record<string, string> = {
   重新起卦: 'Start again',
   '起好一卦后，这里会说明该读哪几句经文，也可以请 AI 解读。':
     'Once a hexagram is cast, this explains which words to read, and an AI can give its reading.',
-  已起的爻: 'Lines cast so far',
   老阴: 'old yin',
   少阳: 'young yang',
   少阴: 'young yin',
@@ -91,11 +82,11 @@ export const ORACLE: Record<string, string> = {
     'Together they come to more than {limit}: the oldest {n} ({from} to {to}) will be removed. To keep them, export first.',
   确定导入: 'Import',
   '格式不对、不导入的：{n} 条。': 'Malformed, skipped: {n}.',
-  // 问事 as a scene (RFC-oracle-3d; the preview build for now)
+  // 问事 as a scene (RFC-oracle-3d)
   '三枚铜钱，六掷成卦': 'Three coins, six tosses',
   所问: 'Asked',
   '（没写，心中默念）': '(not written, held in mind)',
-  '心中所问，写下一句（可不写）': 'What you ask, in a line (or keep it in mind)',
+  '心中所问（可不写）': 'Your question',
   '仅供参考，不要用它推测或打听别人的行踪。': 'For reflection only; do not use it to guess or look into where other people go.',
   '六爻记录，初爻在下': 'The six lines, the first at the bottom',
   初爻: 'Line 1',
