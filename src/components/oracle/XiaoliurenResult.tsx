@@ -48,11 +48,9 @@ export function XiaoliurenResult({
         {t('{element}，{dir}，{deity}', { element: term(p.element), dir: t(p.direction), deity: term(p.deity) })}
       </p>
       <ol className="o3-xl-steps o3-later">
-        {(['月', '日', '时'] as const).map((k, i) => (
-          <li key={k}>
-            {t('数{what} {n}，落{palace}', { what: t(k), n: c.counts[i], palace: term(PALACES[c.landings[i]]) })}
-          </li>
-        ))}
+        <li>{t('数月 {n}，落{palace}', { n: c.counts[0], palace: term(PALACES[c.landings[0]]) })}</li>
+        <li>{t('数日 {n}，落{palace}', { n: c.counts[1], palace: term(PALACES[c.landings[1]]) })}</li>
+        <li>{t('数时 {n}，落{palace}', { n: c.counts[2], palace: term(PALACES[c.landings[2]]) })}</li>
       </ol>
       <section className="o3-mh-topic o3-later3">
         <h3 className="o3-res-h">{t('断语')}</h3>
@@ -65,7 +63,7 @@ export function XiaoliurenResult({
       <div className="o3-res-actions o3-later3">
         {onLog && (
           <button type="button" className="o3-btn" disabled={logged} aria-expanded={logging && !logged} onClick={() => setLogging(!logging)}>
-            {logged ? t('已记入占验') : t('记入占验')}
+            {logged ? t('已记下待验') : t('记下待验')}
           </button>
         )}
         {onAi && (

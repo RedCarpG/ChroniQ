@@ -66,7 +66,8 @@ export function planPalm(counts: [number, number, number]): PalmPlan {
 
 export function cellPos(cell: number): Vec3 {
   const [x, z] = CELLS[cell]
-  return [x, REST_Y, z]
+  // in the cell's far left corner, clear of its name
+  return [x - 0.72, REST_Y, z - 0.52]
 }
 
 /** The counter at time t: hopping in an arc between cells, still between counts */

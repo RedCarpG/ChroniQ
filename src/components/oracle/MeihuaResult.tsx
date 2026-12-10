@@ -62,7 +62,7 @@ export function MeihuaResult({
   question: string
   savedAt?: number
   logged?: boolean
-  /** 记入占验: locks the cast with the asker's own guess; left out for one opened from the records */
+  /** 记下待验: locks the cast with the asker's own guess; left out for one opened from the records */
   onLog?: (guess: string) => void
   onAi?: () => void
   onAgain: () => void
@@ -172,7 +172,7 @@ export function MeihuaResult({
         </button>
         {onLog && (
           <button type="button" className="o3-btn" disabled={logged} aria-expanded={logging && !logged} onClick={() => setLogging(!logging)}>
-            {logged ? t('已记入占验') : t('记入占验')}
+            {logged ? t('已记下待验') : t('记下待验')}
           </button>
         )}
         {onAi && (

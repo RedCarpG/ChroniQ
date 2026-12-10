@@ -440,7 +440,7 @@ export function OracleView() {
       setBusy(false)
     }, reduce || !palm ? 300 : 700)
   }
-  /** 记入占验: lock the cast shown with the asker's guess */
+  /** 记下待验: lock the cast shown with the asker's guess */
   const lockReport = async (guess: string) => {
     const locked = xl ? xlReport && lockOfXiaoliuren(xlReport, question, guess) : report && lockOf(report, question, guess)
     if (!locked || loggedId || openedLog) return
@@ -452,7 +452,7 @@ export function OracleView() {
       setSaid(t('没能存进浏览器，可能是存储已满或被禁用了。'))
     }
   }
-  /** One opened from 占验记录: worked out again from what was locked, laid out without the rods' play */
+  /** One opened from 应验记录: worked out again from what was locked, laid out without the rods' play */
   const openLog = (e: LogEntry) => {
     let r: OracleReport | null = null
     let x: XiaoliurenReport | null = null
@@ -886,7 +886,7 @@ export function OracleView() {
             {t('保存的卦')}
           </button>
           <button type="button" role="tab" aria-selected={recordsTab === 'log'} className={recordsTab === 'log' ? 'on' : ''} onClick={() => setRecordsTab('log')}>
-            {t('占验记录')}
+            {t('应验记录')}
           </button>
         </div>
         {recordsTab === 'log' ? (
