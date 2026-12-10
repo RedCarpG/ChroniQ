@@ -5,3 +5,6 @@ dist
 core/*.tgz
 core/*.zip
 .tmp
+
+# Feature-branch worktrees (CLAUDE.md: one per branch, under .claude/worktrees)
+.claude/worktrees/
