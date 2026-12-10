@@ -399,6 +399,13 @@ footer .about-badges { margin-left: 0; }
   .day .sky-line { width: 1.1em; text-overflow: clip; }
   .day .mine-line { display: none; }
 }
+/* Lower still (1536×730, a 1920 screen at 125%): the date a size smaller and set close, so the 农历 and
+   干支 keep their 12px (DESIGN.md L1) and the three stay clear of one another */
+@container day (height < 64px) {
+  .grid.days .day > .num { line-height: 1; }
+  :root[data-style] .grid.days .day > .num { font-size: 21px; }
+  .grid.days .day > :is(.sub, .gz) { line-height: 1.15; }
+}
 
 .cal-head { position: relative; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .cal-title h2 { margin: 0; font-size: 22px; }
@@ -484,7 +491,8 @@ footer .about-badges { margin-left: 0; }
 .day .sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .day .sub.festival, .day .sub.month { color: var(--festive); }
 .day .sub.term { color: var(--good); }
-.day .gz { font-size: 10px; line-height: 1.2; color: var(--muted); opacity: 0.8; letter-spacing: 1px; }
+/* The calendar's small words at 12px, the floor in DESIGN.md (L1); a phone's cells keep theirs (max-width: 480px) */
+.day .gz { font-size: 12px; line-height: 1.2; color: var(--muted); opacity: 0.8; letter-spacing: 1px; }
 .day.weekend:not(.selected) { background: var(--weekend); }
 .day.weekend:not(.selected):hover { background: var(--surface-2); }
 .day.weekend .num { color: var(--accent); }
@@ -607,7 +615,7 @@ footer .about-badges { margin-left: 0; }
 /* 命盘: the saved charts' dates, in purple */
 .day .mine-line, .week-day .mine-line {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 10px; color: #8a5cc8;
+  font-size: 12px; color: #8a5cc8;
 }
 .day.mine::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #8a5cc8; }
 .day.selected .mine-line { color: var(--on-accent); }
@@ -1172,11 +1180,11 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .zc-legend [class^='el-'], .zc-legend [class^='luck-'] { font-weight: 700; }
 .stars-minor .star-name { font-size: 13px; font-weight: 600; }
 .star-item { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; }
-.star-bright { font-size: 10px; color: var(--muted); }
+.star-bright { font-size: 12px; color: var(--muted); }
 .stars-adj { font-size: 11px; color: var(--muted); line-height: 1.5; }
 .stars-adj .star-name { font-weight: 400; color: inherit; }
 .mutagen {
-  display: inline-block; font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 3px; border-radius: 4px; color: #fff;
+  display: inline-block; font-size: 12px; font-weight: 700; line-height: 1; padding: 2px 3px; border-radius: 4px; color: #fff;
 }
 .m-禄 { background: var(--good); }
 .m-权 { background: #8a4fbf; }
@@ -1186,9 +1194,9 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .palace-decadal { color: var(--muted); }
 .palace-name { font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
 .palace.soul .palace-name { color: var(--accent); }
-.body-tag { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--earth); color: var(--on-accent); }
+.body-tag { font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--earth); color: var(--on-accent); }
 .palace-gz { color: var(--muted); }
-.palace-cs { position: absolute; top: 8px; right: 8px; font-size: 10px; color: var(--muted); }
+.palace-cs { position: absolute; top: 8px; right: 8px; font-size: 12px; color: var(--muted); }
 .ziwei-center {
   grid-row: 2 / span 2; grid-column: 2 / span 2; background: var(--surface); padding: 16px 20px;
   display: flex; flex-direction: column; justify-content: center; gap: 10px;
@@ -2793,9 +2801,11 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* ---------- 天象预告: what is coming in the sky, a gold line in the days and under the calendar ---------- */
 .day .sky-line, .week-day .sky-line {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 10px; color: var(--accent);
+  font-size: 12px; color: var(--accent);
 }
 .day.selected .sky-line { color: var(--on-accent); }
+/* A phone's cells keep the 天象 and 命盘 lines at 10px (after the rules above, or they win) */
+@media (max-width: 480px) { :is(.day, .week-day) :is(.sky-line, .mine-line) { font-size: 10px; } }
 .mini-day.sky { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
 .mini-marks .sky { color: var(--accent); }
 .sky-days { margin: 10px 0; display: grid; gap: 6px; }
