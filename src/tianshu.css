@@ -51,19 +51,19 @@
    a film lights its subject (电影感 A, 2026-12-10): a warm light pooled where the page's subject stands
    (--key-at, the day on 今日, the dial on 八字) and the edges of the night darkened, the words and the
    chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
-.ts-atmos { --key-at: 50% 46%; --key-r: 44vmin; --key: rgb(255 196 132 / 0.15); --veil: rgb(5 4 3 / 0.42); }
-.ts-west { --key: rgb(214 220 255 / 0.11); --veil: rgb(3 3 12 / 0.4); }
+.ts-atmos { --key-at: 50% 46%; --key-r: 44vmin; --key: rgb(255 196 132 / 0.24); --veil: rgb(5 4 3 / 0.42); --vig: rgb(2 2 4 / 0.58); --vig-edge: rgb(2 2 4 / 0.86); }
+.ts-west { --key: rgb(214 220 255 / 0.17); --veil: rgb(3 3 12 / 0.4); }
 .ts-atmos::after {
   content: ''; position: absolute; inset: 0;
   background:
     radial-gradient(circle var(--key-r) at var(--key-at), var(--key), transparent),
-    radial-gradient(ellipse 80% 78% at 50% 46%, transparent 38%, rgb(2 2 4 / 0.5) 76%, rgb(2 2 4 / 0.78)),
+    radial-gradient(ellipse 80% 78% at 50% 46%, transparent 38%, var(--vig) 76%, var(--vig-edge)),
     var(--veil);
 }
 .ts-page-calendar::after { background: rgb(5 4 3 / 0.3); }
-.ts-page-today { --key-at: 50% 40%; --key-r: 40vmin; --key: rgb(255 196 132 / 0.17); }
+.ts-page-today { --key-at: 50% 40%; --key-r: 40vmin; --key: rgb(255 196 132 / 0.27); }
 /* (七政: a little less, so the 宿 names in the lit sectors keep 3:1) */
-.ts-page-qizheng { --key-at: 50% 50%; --key: rgb(255 196 132 / 0.1); }
+.ts-page-qizheng { --key-at: 50% 50%; --key: rgb(255 196 132 / 0.14); }
 .ts-page-timeline { --key-at: 50% 58%; --key-r: 50vmin; }
 @media (max-width: 739.98px) {
   /* a phone: the scene runs down the page, its subject near the top of the first screen */
@@ -190,7 +190,7 @@
 /* 观月 at night (电影感 A): the edges of the sky darkened, as a lens does, over the Moon and its stars */
 :root[data-ui='tianshu'] .moon-page-backdrop::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 82% 80% at 50% 46%, transparent 44%, rgb(1 2 6 / 0.42) 80%, rgb(1 2 6 / 0.7));
+  background: radial-gradient(ellipse 82% 80% at 50% 46%, transparent 44%, rgb(1 2 6 / 0.52) 80%, rgb(1 2 6 / 0.82));
 }
 :root[data-ui='tianshu'] .moon-title .moon-name strong { font-family: 'ZCOOL XiaoWei', var(--font-title); font-weight: 400; letter-spacing: 0.16em; }
 
@@ -766,10 +766,13 @@
 }
 .td-day { display: flex; align-items: flex-start; gap: 34px; }
 .td-num { display: grid; justify-items: center; }
-.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text); text-shadow: 0 0 40px rgb(235 227 207 / 0.25); }
+.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text);
+  /* lit: a fine bright rim, a warm bloom, and the light spilling wide round it (电影感) */
+  text-shadow: 0 0 2px rgb(255 238 214 / 0.45), 0 0 34px rgb(255 214 160 / 0.34), 0 0 90px rgb(255 196 132 / 0.2); }
 .td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; }
 .td-moon { display: grid; justify-items: center; gap: 8px; margin-top: 46px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.td-moon svg { width: 76px; height: 76px; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.25)); }
+.td-moon svg { width: 76px; height: 76px; overflow: visible; filter: drop-shadow(0 0 12px rgb(239 226 191 / 0.3)); }
+.td-moon .moon-glow { fill: rgb(255 244 222); opacity: 0.75; }
 .td-moon small { font-size: 12px; letter-spacing: 0.16em; }
 .td-moon:hover small { color: var(--accent); }
 .td-lunar { writing-mode: vertical-rl; display: flex; flex-direction: column; gap: 10px; letter-spacing: 0.3em; line-height: 1.5; }

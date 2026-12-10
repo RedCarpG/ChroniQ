@@ -96,7 +96,7 @@ export function TodayScene({
       {/* The day: its number, the Moon beside it, the lunar date down its right */}
       <div className="td-day">
         <button type="button" className="td-moon" title={t('观月 →')} onClick={onViewMoon}>
-          <MoonGlyph moon={moon} />
+          <MoonGlyph moon={moon} glow />
           <small>{t('照亮 {pct}%', { pct: Math.round(moon.lit * 100) })}</small>
         </button>
         <div className="td-num">

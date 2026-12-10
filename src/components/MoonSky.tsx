@@ -116,7 +116,8 @@ export function MoonSky({ utc, latitude, longitude, moon, frame, fov, onFov, onS
     // In a lunar eclipse the Moon's light in the sky fades with it (to about a tenth when wholly in the umbra)
     const sh = moon.frame.shadow
     const shade = Math.min(1, Math.max(0.12, (Math.hypot(sh.x, sh.y) - sh.umbra + 1) / 2))
-    drawSky(ctx, w, h, cam, view, { utc, latitude, longitude, lit: moon.lit * shade, moonX, moonY, moonPx, bodies, faint, en, name })
+    const sunTurn = Math.atan2(-moon.frame.sun[1], moon.frame.sun[0])
+    drawSky(ctx, w, h, cam, view, { utc, latitude, longitude, lit: moon.lit * shade, phase: moon.lit, sunTurn, moonX, moonY, moonPx, bodies, faint, en, name })
   })
 
   // A drag across moves the time (about five minutes a pixel zoomed in, more zoomed out); two fingers
@@ -241,6 +242,9 @@ interface Scene {
   latitude: number
   longitude: number
   lit: number
+  /** The part of the disc sunlit (whatever the eclipse), and the way to the Sun on the screen (radians, y down) */
+  phase: number
+  sunTurn: number
   moonX: number
   moonY: number
   moonPx: number
@@ -276,6 +280,27 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
     halo.addColorStop(1, 'rgba(232,236,255,0)')
     ctx.fillStyle = halo
     ctx.fillRect(s.moonX - s.moonPx * 1.3, s.moonY - s.moonPx * 1.3, s.moonPx * 2.6, s.moonPx * 2.6)
+    // Moonlight hugging the lit limb (电影感): a bright rim close along the sunlit edge, and a wider glow,
+    // about the edge of a crescent and all round a full Moon; the disc, drawn over them, hides the part inside
+    const r = s.moonPx / 2
+    const dim = s.phase > 0 ? Math.min(1, s.lit / s.phase) : 0
+    const glow = (off: number, along: number, across: number, alpha: number) => {
+      ctx.save()
+      ctx.translate(s.moonX, s.moonY)
+      ctx.rotate(s.sunTurn)
+      ctx.translate(off * r, 0)
+      ctx.scale(along * r, across * r)
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      g.addColorStop(0, `rgba(230,236,255,${alpha})`)
+      g.addColorStop(0.45, `rgba(230,236,255,${alpha * 0.42})`)
+      g.addColorStop(1, 'rgba(230,236,255,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+    const k = s.phase
+    glow((1 - k) * 0.88, 0.42 + 1.0 * k, 1.08 + 0.12 * k, (0.5 + 0.2 * Math.sqrt(k)) * dim)
+    glow((1 - k) * 0.7, 0.9 + 1.0 * k, 1.3 + 0.6 * k, (0.24 + 0.16 * Math.sqrt(k)) * dim)
   } else {
     // The eye's view: a small bright point with a glow round it
     const dot = ctx.createRadialGradient(s.moonX, s.moonY, 0, s.moonX, s.moonY, 18)
