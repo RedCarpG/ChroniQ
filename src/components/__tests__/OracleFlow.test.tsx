@@ -319,6 +319,46 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 
+  it('记入占验: the guess first, then locked into 占验记录, filled in afterwards and counted', async () => {
+    localStorage.removeItem('chroniq.oracleLog.v1')
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '梅花')
+    await pickWay(container, '报数起卦')
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '7 8 3' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector<HTMLElement>('.o3-result')!
+    fireEvent.click(within(panel).getByText('记入占验'))
+    const lock = within(panel).getByText('锁定') as HTMLButtonElement
+    expect(lock.disabled).toBe(true)
+    fireEvent.change(panel.querySelector('.o3-mh-lock input')!, { target: { value: '下午去公司' } })
+    await act(async () => {
+      fireEvent.click(lock)
+    })
+    await waitFor(() => expect(within(panel).getByText('已记入占验')).toBeTruthy())
+    const saved = JSON.parse(localStorage.getItem('chroniq.oracleLog.v1')!)
+    expect(saved.entries).toHaveLength(1)
+    expect(saved.entries[0].locked).toMatchObject({ guess: '下午去公司', system: 'meihua' })
+    expect(container.querySelector('.o3-records-btn .o3-count')!.textContent).toBe('1')
+
+    fireEvent.click(container.querySelector('.o3-records-btn')!)
+    const records = container.querySelector<HTMLElement>('#o3-records')!
+    expect(within(records).getByRole('tab', { name: '占验记录' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(within(records).getByText('回填结果'))
+    fireEvent.change(records.querySelector('.oracle-outcome input[type="time"]')!, { target: { value: '14:10' } })
+    await act(async () => {
+      fireEvent.click(within(records).getByText('保存结果'))
+    })
+    expect(records.querySelector('.oracle-stats')!.textContent).toContain('时辰：命中 1 / 1')
+    // opening it lays it out again, without a lock button
+    fireEvent.click(records.querySelector('.oracle-saved-open')!)
+    await isDone(container)
+    expect(within(panel).queryByText('记入占验')).toBeNull()
+    expect(panel.textContent).toContain('记于')
+    localStorage.removeItem('chroniq.oracleLog.v1')
+  })
+
   it('says what is wrong with the numbers, and comes back as 周易', async () => {
     const { container } = render(<OracleView />)
     await ready(container)

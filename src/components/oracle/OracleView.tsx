@@ -21,6 +21,7 @@ import { yijingPrompt } from '../../ai/yijingPrompt'
 import { castMeihua, type MeihuaInput } from '../../lib/oracle/meihua'
 import { meihuaReport, type OracleReport, type Posture, type QuestionType } from '../../lib/oracle/meihuaRules'
 import { loadMeihuaSchools } from '../../lib/oracle/meihuaSchools'
+import { addEntry, loadOracleLog, lockOf, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
 import { castFromValues, tossCoins, tossYarrow, type LineValue, type Random } from '../../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../../lib/oracle/yijingLog'
 import { seeded } from '../../lib/oracle/tossPlan'
@@ -29,6 +30,7 @@ import { AiAnalysis } from '../AiAnalysis'
 import { RightDrawer, useDrawerWidth } from '../RightDrawer'
 import { loadSystem, MEIHUA_METHODS, METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
 import { MeihuaReadingCard, MeihuaResult } from './MeihuaResult'
+import { OracleLogList } from './OracleLog'
 import { OracleResult } from './OracleResult'
 import { ReadingCard } from './ReadingCard'
 import { SavedList } from './SavedCasts'
@@ -143,6 +145,11 @@ export function OracleView() {
   const [mhWhen, setMhWhen] = useState(nowLocal)
   const [mhNumbers, setMhNumbers] = useState('')
   const [report, setReport] = useState<OracleReport | null>(null)
+  const [oracleLog, setOracleLog] = useState<OracleLog>(() => loadOracleLog())
+  /** The 梅花 cast just locked into 占验记录, or one opened from it */
+  const [loggedId, setLoggedId] = useState<string | null>(null)
+  const [openedLog, setOpenedLog] = useState<LogEntry | null>(null)
+  const [recordsTab, setRecordsTab] = useState<'saved' | 'log'>(() => (loadSystem() === 'meihua' ? 'log' : 'saved'))
   const mh = system === 'meihua'
   const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   const wide = useWideWindow()
@@ -231,8 +238,15 @@ export function OracleView() {
     const mod = sceneMod.current
     if (!scene || !mod) return
     const want = system === 'meihua' ? 'rods' : 'coins'
-    if (scene.props().kind !== want) scene.setProps(want === 'rods' ? mod.rodProps() : mod.coinProps())
-  }, [system, state])
+    if (scene.props().kind === want) return
+    scene.setProps(want === 'rods' ? mod.rodProps() : mod.coinProps())
+    // a 梅花 record opened from 周易: its rods laid at once
+    const props = scene.props()
+    if (want === 'rods' && report && done && props.kind === 'rods') {
+      const c = report.cast
+      ;(props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
+    }
+  }, [system, state, report, done])
 
   // the 解读 drawer over the whole page (full width, or any width on a narrower window): nothing to draw
   const covered = drawerOpen && (drawerWidth === 'full' || !wide)
@@ -330,6 +344,8 @@ export function OracleView() {
     setSavedId(null)
     setOpened(null)
     setReport(null)
+    setLoggedId(null)
+    setOpenedLog(null)
     sceneRef.current?.reset()
   }
   const again = () => {
@@ -343,6 +359,7 @@ export function OracleView() {
     if (!mh && lines.length > 0 && !done && !opened && !switchingSystem) return setSwitchingSystem(s)
     setSystem(s)
     saveSystem(s)
+    setRecordsTab(s === 'meihua' ? 'log' : 'saved')
     clear()
     setMhWhen(nowLocal())
     closeSystems()
@@ -384,6 +401,45 @@ export function OracleView() {
       setDone(true)
       setBusy(false)
     }, reduce || !rods ? 300 : 900)
+  }
+  /** 记入占验: lock the cast shown with the asker's guess */
+  const lockReport = async (guess: string) => {
+    if (!report || loggedId || openedLog) return
+    try {
+      const { log: next, entry } = await addEntry(lockOf(report, question, guess))
+      setOracleLog(next)
+      setLoggedId(entry.id)
+    } catch {
+      setSaid(t('没能存进浏览器，可能是存储已满或被禁用了。'))
+    }
+  }
+  /** One opened from 占验记录: worked out again from what was locked, laid out without the rods' play */
+  const openLog = (e: LogEntry) => {
+    let r: OracleReport
+    try {
+      r = meihuaReport(castMeihua(e.locked.input, e.locked.schools), e.locked.questionType, e.locked.posture)
+    } catch {
+      return
+    }
+    clearTimeout(timer.current)
+    if (!mh) {
+      setSystem('meihua')
+      saveSystem('meihua')
+    }
+    setLines([])
+    setOpened(null)
+    setReport(r)
+    setOpenedLog(e)
+    setLoggedId(e.id)
+    setQuestion(e.locked.question)
+    setSaid('')
+    setBusy(false)
+    setAsked(true)
+    setDone(true)
+    setRecordsOpen(false)
+    const props = sceneRef.current?.props()
+    const c = r.cast
+    if (props?.kind === 'rods') (props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
   }
   const pickMethod = (m: CastMethod) => {
     if (m === method && !opened) return closeMethods()
@@ -463,7 +519,7 @@ export function OracleView() {
             onClick={() => setRecordsOpen(!recordsOpen)}
           >
             {t('记录')}
-            {log.length > 0 && <span className="o3-count">{log.length}</span>}
+            {(mh ? oracleLog.entries.length : log.length) > 0 && <span className="o3-count">{mh ? oracleLog.entries.length : log.length}</span>}
           </button>
         </div>
         <p className="o3-sub">{mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
@@ -723,7 +779,17 @@ export function OracleView() {
 
       <section ref={panelRef} className="o3-result" aria-label={mh ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
         {mh ? (
-          report && <MeihuaResult report={report} question={question.trim()} onAi={() => setDrawerOpen(true)} onAgain={again} />
+          report && (
+            <MeihuaResult
+              report={report}
+              question={question.trim()}
+              savedAt={openedLog?.locked.at}
+              logged={!!loggedId}
+              onLog={openedLog ? undefined : (g) => void lockReport(g)}
+              onAi={() => setDrawerOpen(true)}
+              onAgain={again}
+            />
+          )
         ) : cast && (
           <OracleResult
             cast={cast}
@@ -737,10 +803,31 @@ export function OracleView() {
         )}
       </section>
 
-      <aside ref={recordsRef} id="o3-records" className={`o3-records${recordsOpen ? ' open' : ''}`} aria-label={t('保存的卦')} inert={!recordsOpen}>
+      <aside ref={recordsRef} id="o3-records" className={`o3-records${recordsOpen ? ' open' : ''}`} aria-label={t('记录')} inert={!recordsOpen}>
         <button type="button" className="o3-records-close" aria-label={t('关闭')} title={t('关闭')} onClick={() => setRecordsOpen(false)}>
           ✕
         </button>
+        <div className="o3-tabs" role="tablist" aria-label={t('记录')}>
+          <button type="button" role="tab" aria-selected={recordsTab === 'saved'} className={recordsTab === 'saved' ? 'on' : ''} onClick={() => setRecordsTab('saved')}>
+            {t('保存的卦')}
+          </button>
+          <button type="button" role="tab" aria-selected={recordsTab === 'log'} className={recordsTab === 'log' ? 'on' : ''} onClick={() => setRecordsTab('log')}>
+            {t('占验记录')}
+          </button>
+        </div>
+        {recordsTab === 'log' ? (
+          <OracleLogList
+            log={oracleLog}
+            openedId={openedLog?.id ?? null}
+            onOpen={openLog}
+            onOutcome={(id, o) => setOracleLog(setOutcome(id, o))}
+            onRemove={(id) => {
+              setOracleLog(removeEntry(id))
+              if (openedLog?.id === id || loggedId === id) again()
+            }}
+            onImported={setOracleLog}
+          />
+        ) : (
         <SavedList
           log={log}
           openedId={opened?.id ?? null}
@@ -757,6 +844,7 @@ export function OracleView() {
             if (savedId && !next.some((c) => c.id === savedId)) setSavedId(null)
           }}
         />
+        )}
       </aside>
 
       <RightDrawer label={t('解读')} open={drawerOpen} onOpenChange={setDrawerOpen} width={drawerWidth} onWidthChange={setDrawerWidth}>

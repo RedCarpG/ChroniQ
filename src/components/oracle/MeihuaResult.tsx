@@ -62,13 +62,16 @@ export function MeihuaResult({
   question: string
   savedAt?: number
   logged?: boolean
-  onLog?: () => void
+  /** 记入占验: locks the cast with the asker's own guess; left out for one opened from the records */
+  onLog?: (guess: string) => void
   onAi?: () => void
   onAgain: () => void
 }) {
   const t = useT()
   const term = useTerm()
   const [full, setFull] = useState(false)
+  const [logging, setLogging] = useState(false)
+  const [guess, setGuess] = useState('')
   const { cast, candidates } = report
   const inConflict = new Set(report.conflicts.flatMap((c) => [c.a, c.b]))
   const tiTag = (place: 'upper' | 'lower') => (cast.tiPlace === place ? t('体') : t('用'))
@@ -168,7 +171,7 @@ export function MeihuaResult({
           {full ? t('收起算式') : t('看起卦算式')}
         </button>
         {onLog && (
-          <button type="button" className="o3-btn" disabled={logged} onClick={onLog}>
+          <button type="button" className="o3-btn" disabled={logged} aria-expanded={logging && !logged} onClick={() => setLogging(!logging)}>
             {logged ? t('已记入占验') : t('记入占验')}
           </button>
         )}
@@ -181,6 +184,21 @@ export function MeihuaResult({
           {savedAt != null ? t('起新的一卦') : t('再问一事')}
         </button>
       </div>
+      {onLog && logging && !logged && (
+        <form
+          className="o3-mh-lock"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (guess.trim()) onLog(guess)
+          }}
+        >
+          <p className="o3-note">{t('先写下你自己的猜测（常识判断），再锁定。锁定后推断不能改，事后在「记录」里回填实际情况。')}</p>
+          <input value={guess} maxLength={80} aria-label={t('你自己的猜测')} placeholder={t('你自己的猜测，如：下午去公司')} onChange={(e) => setGuess(e.target.value)} />
+          <button type="submit" className="o3-btn" disabled={!guess.trim()}>
+            {t('锁定')}
+          </button>
+        </form>
+      )}
       {full && (
         <div className="o3-full o3-mh-calc">
           <p>
