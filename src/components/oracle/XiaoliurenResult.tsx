@@ -63,7 +63,7 @@ export function XiaoliurenResult({
       <div className="o3-res-actions o3-later3">
         {onLog && (
           <button type="button" className="o3-btn" disabled={logged} aria-expanded={logging && !logged} onClick={() => setLogging(!logging)}>
-            {logged ? t('已记下待验') : t('记下待验')}
+            {logged ? t('已记入占验') : t('记入占验')}
           </button>
         )}
         {onAi && (

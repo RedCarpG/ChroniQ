@@ -53,6 +53,8 @@ export function rodProps(): RodProps {
 
   const api: RodProps = {
     kind: 'rods',
+    // the sums' rods at z −1.9, the bars down to z 2.5, ±4.4 across (rodPlan.ts)
+    frame: { width: 9.6, depth: 4.9, z: 0.3 },
     mount(c) {
       ctx = c
       if (meshes.length) c.scene.add(...meshes)

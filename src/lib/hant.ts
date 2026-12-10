@@ -15,6 +15,11 @@ const CHAR_FIXES: [RegExp, string][] = [
   [/沖(突|勁|動|擊)/g, '衝$1'],
   [/脈沖/g, '脈衝'],
   [/沖日/g, '衝日'],
+  // 占 in the sense of divining stays 占 (OpenCC writes 佔, right only for occupying: 佔用, 佔有,
+  // 「佔 62%」): before the divining words, after the kinds of 占 in the books, and alone (the menu's 占)
+  [/佔(?=[法卜卦驗星課筮])/g, '占'],
+  [/(?<=[靜筮辭]|行人|出行|謁見|失物|疾病|考變|物數)佔/g, '占'],
+  [/^佔$/, '占'],
 ]
 
 let converter: ((text: string) => string) | null = null

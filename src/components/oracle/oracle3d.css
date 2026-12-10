@@ -340,6 +340,9 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3-records { width: calc(100% + 32px); }
   .o3-result { padding-right: 20px; }
   .o3.mh .o3-head, :root[lang='en'] .o3.mh .o3-head { width: 100%; }
+  /* the two chips on one line beside the six lines: the 占法 chip shows only its value (its name is its aria-label) */
+  .o3-system-btn > span { display: none; }
+  .o3-systems-way { margin-right: 4px; }
   .o3-mh .o3-hexname { font-size: 34px; }
   .o3-mh-types button { padding: 0 9px; font-size: 13px; }
 }

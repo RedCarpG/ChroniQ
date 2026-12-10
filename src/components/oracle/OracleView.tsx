@@ -229,20 +229,34 @@ export function OracleView() {
       const W = b?.width || window.innerWidth || 1
       const H = b?.height || window.innerHeight || 1
       const right = b?.width ? b.right : W
+      const topY = b?.top ?? 0
+      // the words at the top and the inputs at the bottom, for props that need the room between (梅花, 小六壬)
+      const head = panel.parentElement?.querySelector('.o3-head')?.getBoundingClientRect()
+      const act = panel.parentElement?.querySelector('.o3-act')?.getBoundingClientRect()
+      const words = {
+        ...(head?.height ? { top: Math.max(0, Math.min(0.6, (head.bottom - topY) / H)) } : {}),
+        ...(act?.height ? { act: Math.max(0, Math.min(0.6, (topY + H - act.top) / H)) } : {}),
+      }
       sceneRef.current?.setLayout(
-        r.width > W * 0.8 ? { panel: 'bottom', size: Math.min(1, r.height / H) } : { panel: 'side', size: Math.max(0, Math.min(1, (right - r.left) / W)) },
+        r.width > W * 0.8
+          ? { panel: 'bottom', size: Math.min(1, r.height / H), ...words }
+          : { panel: 'side', size: Math.max(0, Math.min(1, (right - r.left) / W)), ...words },
       )
     }
     measure()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
     ro?.observe(panel)
     if (backdrop) ro?.observe(backdrop)
+    const headEl = panel.parentElement?.querySelector('.o3-head')
+    const actEl = panel.parentElement?.querySelector('.o3-act')
+    if (headEl) ro?.observe(headEl)
+    if (actEl) ro?.observe(actEl)
     window.addEventListener('resize', measure)
     return () => {
       ro?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [state])
+  }, [state, system])
   useEffect(() => sceneRef.current?.showResult(done), [done, state])
   // the props on the felt follow the 占法: the coins for 周易, rods and bars for 梅花
   useEffect(() => {
@@ -440,7 +454,7 @@ export function OracleView() {
       setBusy(false)
     }, reduce || !palm ? 300 : 700)
   }
-  /** 记下待验: lock the cast shown with the asker's guess */
+  /** 记入占验: lock the cast shown with the asker's guess */
   const lockReport = async (guess: string) => {
     const locked = xl ? xlReport && lockOfXiaoliuren(xlReport, question, guess) : report && lockOf(report, question, guess)
     if (!locked || loggedId || openedLog) return
@@ -452,7 +466,7 @@ export function OracleView() {
       setSaid(t('没能存进浏览器，可能是存储已满或被禁用了。'))
     }
   }
-  /** One opened from 应验记录: worked out again from what was locked, laid out without the rods' play */
+  /** One opened from 占验记录: worked out again from what was locked, laid out without the rods' play */
   const openLog = (e: LogEntry) => {
     let r: OracleReport | null = null
     let x: XiaoliurenReport | null = null
@@ -587,12 +601,12 @@ export function OracleView() {
             ref={systemsButton}
             type="button"
             className="o3-chip o3-system-btn"
+            aria-label={`${t('占法')} ${t(SYSTEMS.find((x) => x.system === system)!.short)}`}
             aria-haspopup="dialog"
             aria-expanded={systemsOpen}
             onClick={() => (systemsOpen ? closeSystems() : setSystemsOpen(true))}
           >
-            {/* 占 and 法 are the same in 繁體; kept from the page's OpenCC pass, which would write 佔法 */}
-            <span data-no-hant>{t('占法')}</span>
+            <span>{t('占法')}</span>
             {t(SYSTEMS.find((x) => x.system === system)!.short)}
           </button>
           {systemsOpen && (
@@ -886,7 +900,7 @@ export function OracleView() {
             {t('保存的卦')}
           </button>
           <button type="button" role="tab" aria-selected={recordsTab === 'log'} className={recordsTab === 'log' ? 'on' : ''} onClick={() => setRecordsTab('log')}>
-            {t('应验记录')}
+            {t('占验记录')}
           </button>
         </div>
         {recordsTab === 'log' ? (

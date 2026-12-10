@@ -28,7 +28,7 @@ import { shortDate } from './SavedCasts'
 
 const FILE_ERRORS: Record<OracleLogFileError, string> = {
   notJson: '读不了这个文件：不是 JSON。',
-  foreign: '这不是应验记录导出的文件。',
+  foreign: '这不是占验记录导出的文件。',
   newer: '这个文件来自更新版本的星曆，请先刷新页面再导入。',
 }
 
@@ -205,11 +205,11 @@ export function OracleLogList({
 
   return (
     <section className="card oracle-saved oracle-log">
-      <h3 className="section-title">{t('应验记录')}</h3>
+      <h3 className="section-title">{t('占验记录')}</h3>
       <p className="muted">
         {log.entries.length > 0
           ? t('起卦前锁定的推断，事后回填实际情况，看它比随机和你自己的猜测准不准。只存在这个浏览器里。')
-          : t('还没有应验记录。起卦后点「记下待验」，先写下自己的猜测再锁定。')}
+          : t('还没有占验记录。起卦后点「记入占验」，先写下自己的猜测再锁定。')}
       </p>
       {st.filledIn > 0 && (
         <div className="oracle-stats" aria-label={t('命中统计')}>

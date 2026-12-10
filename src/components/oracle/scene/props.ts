@@ -21,6 +21,10 @@ export interface StageContext {
 export interface TableProps {
   /** Which set this is, for the page's checks */
   readonly kind: string
+  /** The part of the felt the props use (width along x, depth along z, centred at z), when it is
+   *  wider or deeper than the coins': on a tall screen the camera steps back to show all of it
+   *  between the page's header and its lower panel. Left out, the camera is as for the coins */
+  readonly frame?: { width: number; depth: number; z: number }
   mount(ctx: StageContext): void
   /** Advance what is in play; true while anything still moves */
   tick(t: number): boolean
