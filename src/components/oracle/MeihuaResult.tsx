@@ -40,7 +40,7 @@ function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean }) {
       </p>
       {open && (
         <div className="o3-mh-why">
-          <p>{t(f.evidence.text, f.evidence.params)}</p>
+          <p>{t(f.evidence.text, Object.fromEntries(Object.entries(f.evidence.params).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v])))}</p>
           {f.quote && <blockquote data-no-hant>「{f.quote}」</blockquote>}
           <cite>{t('出处：{source}', { source: f.source })}</cite>
         </div>
