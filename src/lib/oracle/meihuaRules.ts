@@ -428,7 +428,7 @@ export function meihuaReport(cast: MeihuaCast, questionType: QuestionType, postu
     }
     const d1 = TRIGRAMS[yong].direction
     const d2 = TRIGRAMS[bianT].direction
-    if (OPPOSITE[d1] === d2) conflicts.push({ a: 'MH-FX-01', b: 'MH-FX-02', note: `用卦在${d1}，变卦在${d2}，方向正相反` })
+    if (OPPOSITE[d1] === d2) conflicts.push({ a: 'MH-FX-01', b: 'MH-FX-02', note: '用卦和变卦的方位正相反' })
   }
 
   const good = rel === 'tiOvercomes' || rel === 'yongGenerates' || rel === 'same'

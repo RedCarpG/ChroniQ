@@ -3,7 +3,7 @@ export const ORACLE: Record<string, string> = {
   问事: 'Ask the Yi',
   占: 'Divination',
   占卜: 'Divination',
-  '用《周易》起一卦，读卦辞爻辞': 'Cast a hexagram of the Yijing and read its words',
+  '起一卦问事：周易、梅花': 'Cast a hexagram to ask about a matter: 周易, 梅花',
   想问的事: 'Your question',
   起卦方式: 'How to cast',
   揲蓍: 'Yarrow stalks',

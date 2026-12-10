@@ -498,3 +498,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   }
   return api
 }
+
+// The props come with the scene's chunk, so the page gets them from the same import
+export { coinProps } from './coinProps'
+export { rodProps, type RodProps } from './rodProps'
