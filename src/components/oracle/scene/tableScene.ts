@@ -59,6 +59,10 @@ export interface TableSceneOptions {
 export interface SceneLayout {
   panel: 'side' | 'bottom'
   size: number
+  /** Shares of the height the page's own words take at the top (title, question) and, before the
+   *  result, at the bottom (the cast button and its inputs): props with a frame are kept between */
+  top?: number
+  act?: number
 }
 
 export interface TableScene {
@@ -327,19 +331,36 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     pitch += (tpitch - pitch) * ease
     shift += (tshift - shift) * (reduce ? 1 : 0.04)
     const side = layout.panel === 'side'
-    const dist = 15.6 * (asp < 1 ? 1 + (1 - asp) * 1.4 : asp < 1.3 ? 1.12 : 1) * (1 + (side ? 0.16 : 0.08) * shift)
+    let dist = 15.6 * (asp < 1 ? 1 + (1 - asp) * 1.4 : asp < 1.3 ? 1.12 : 1) * (1 + (side ? 0.16 : 0.08) * shift)
+    // props wider or deeper than the coins, on a tall screen: step back until they fit, side to side
+    // and between the words above and the panel (or the inputs) below, and aim at the middle of that
+    const f = props.frame
+    const fit = !!f && asp < 1 && !side
+    let fitY = 0
+    if (fit) {
+      const top = layout.top ?? 0.2
+      const bottom = (layout.act ?? 0.35) + (layout.size - (layout.act ?? 0.35)) * shift
+      const strip = Math.max(0.12, 1 - top - bottom)
+      const half = Math.tan((cam.fov * Math.PI) / 360)
+      const across = f.width / 2 / (half * asp)
+      const deep = (f.depth * Math.sin(0.84) + 0.6) / (2 * half * strip)
+      // perspective makes the near half larger than this flat estimate: more room, and aim a little nearer
+      dist = Math.max(dist, across * 1.06, deep * 1.3)
+      fitY = H / 2 - ((top + 1 - bottom) / 2) * H
+    }
+    const lz = f && fit ? f.z + 1.2 : look.z
     const tb = calmAt >= 0 ? calmAt : t
     const breath = reduce ? 0 : Math.sin(tb * 0.42) * 0.16
     const sway = reduce ? 0 : Math.sin(tb * 0.23) * 0.018
     const el = 0.84 + pitch
     const az = yaw + sway
     const d = dist + breath
-    cam.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d)
-    cam.lookAt(look.x, look.y, look.z)
+    cam.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, lz + Math.cos(az) * Math.cos(el) * d)
+    cam.lookAt(look.x, look.y, lz)
     // the table steps aside for the result panel, towards the middle of the room left (not all the
     // way: the six lines lie along the left)
     const sx = side ? shift * layout.size * 0.32 * W : 0
-    const oy = (asp < 1 ? -0.06 * H : 0) + (side ? 0 : shift * layout.size * 0.5 * H)
+    const oy = fit ? fitY : (asp < 1 ? -0.06 * H : 0) + (side ? 0 : shift * layout.size * 0.5 * H)
     if (Math.abs(sx) + Math.abs(oy) > 0.01) cam.setViewOffset(W, H, sx, oy, W, H)
     else cam.clearViewOffset()
     return Math.abs(tshift - shift) > 0.001 || Math.abs(tyaw - yaw) > 0.0005 || Math.abs(tpitch - pitch) > 0.0005

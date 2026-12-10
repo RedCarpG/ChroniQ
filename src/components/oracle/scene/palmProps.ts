@@ -89,6 +89,7 @@ export function palmProps(names: string[]): PalmProps {
 
   const api: PalmProps = {
     kind: 'palm',
+    frame: { width: 8.2, depth: 4.4, z: 0.5 },
     mount(c) {
       ctx = c
       c.scene.add(group)
