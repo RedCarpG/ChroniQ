@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { hant, loadHant } from '../hant'
 import { HANT_FIXES } from '../hantFixes'
@@ -36,6 +38,14 @@ describe('hant', () => {
     expect(hant('帮扶占 62%')).toContain('佔')
     expect(hant('截路空亡按年干起，占相邻两宫')).toContain('佔相鄰')
     expect(hant('人数占 30%')).toContain('佔')
+  })
+
+  it('has no lookbehind in its source', () => {
+    // hant.ts is in the entry chunk: Safari 16.3 and before (iOS 16.3) fail to parse a regex literal with
+    // a lookbehind, and the whole site would load blank
+    const src = readFileSync(join(__dirname, '../hant.ts'), 'utf8')
+    expect(src).not.toContain('(?<=')
+    expect(src).not.toContain('(?<!')
   })
 
   it('leaves text with no Chinese, and its slots, alone', () => {
