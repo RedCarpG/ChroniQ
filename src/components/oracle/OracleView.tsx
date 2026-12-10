@@ -996,7 +996,7 @@ export function OracleView() {
             <p>
               {t('{name}，三传 {chain}', { name: term(lrChart.chart.lessonName), chain: lrChart.chart.transmissions.map((s) => term(s.branch)).join(' → ') })}
             </p>
-            <p className="muted">{t('这一步只排盘，还没有《毕法赋》等规则断语。AI 只解释盘面，不另起课。')}</p>
+            <p className="muted">{t('毕法条目只收凭盘面能判定的；AI 只解释盘面和这些条目，不另起课。')}</p>
           </section>
         ) : !ruled && cast && done ? (
           <ReadingCard cast={cast} />

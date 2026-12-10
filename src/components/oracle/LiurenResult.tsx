@@ -3,6 +3,8 @@
 // came, and the settings. No rule findings yet (R3).
 import { useState } from 'react'
 import { BRANCHES, type LiurenChart } from '../../lib/oracle/liuren'
+import { liurenFindings } from '../../lib/oracle/liurenRules'
+import { FindingItem } from './MeihuaResult'
 import { useT, useTerm } from '../../settingsContext'
 
 export function LiurenResult({ chart, question, onAi, onAgain }: { chart: LiurenChart; question: string; onAi?: () => void; onAgain: () => void }) {
@@ -10,6 +12,10 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
   const term = useTerm()
   const [full, setFull] = useState(false)
   const c = chart
+  const findings = liurenFindings(c)
+  // where a school setting changes the result: 涉害 (how depth is counted), 庚日's 貴人 (two rhymes)
+  const shehai = c.gate === '涉害'
+  const geng = c.day.stem === '庚'
   return (
     <div className="o3-res o3-mh o3-lr">
       {question && (
@@ -21,11 +27,23 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
       <div className="o3-xl-palace">
         <strong className="o3-hexname">{term(c.lessonName)}</strong>
         <span className="o3-xl-luck good">{term(c.gate)}</span>
+        {shehai && (
+          <span className="o3-lr-bang" title={t('涉害比深浅的细算法各家有分歧（B），见流派说明')}>
+            !
+          </span>
+        )}
       </div>
       <p className="o3-changing o3-later">
         {t('{day}日 {hour}时，{general}将加{hour}', { day: term(`${c.day.stem}${c.day.branch}`), hour: term(c.hour), general: term(c.general.branch) })}
       </p>
-      <h3 className="o3-res-h o3-later">{t('三传')}</h3>
+      <h3 className="o3-res-h o3-later">
+        {t('三传')}
+        {geng && (
+          <span className="o3-lr-bang" title={t('庚日的贵人有两种口诀（庚取丑未或午寅），天将随之不同，见流派说明')}>
+            !
+          </span>
+        )}
+      </h3>
       <ol className="o3-lr-chain o3-later">
         {c.transmissions.map((s, i) => (
           <li key={i} className={s.void ? 'void' : ''}>
@@ -61,6 +79,19 @@ export function LiurenResult({ chart, question, onAi, onAgain }: { chart: Liuren
         </tbody>
       </table>
       <p className="o3-note o3-later2">{t('四课自右向左：一课在右，四课在左。取传据《六壬大全》卷一，已和书中课例核对。')}</p>
+      <section className="o3-mh-topic o3-later3">
+        <h3 className="o3-res-h">{t('毕法')}</h3>
+        {findings.length ? (
+          <ul>
+            {findings.map((f) => (
+              <FindingItem key={f.ruleId} f={f} conflicted={false} />
+            ))}
+          </ul>
+        ) : (
+          <p className="o3-note">{t('这一课没有程序能直接判定的毕法条目。')}</p>
+        )}
+        <p className="o3-note">{t('只收《毕法赋》里凭盘面就能判定的条目；要看年命、要看所问之事的，交给 AI 解读。')}</p>
+      </section>
       <div className="o3-res-actions o3-later3">
         <button type="button" className="o3-btn" aria-expanded={full} onClick={() => setFull(!full)}>
           {full ? t('收起全盘') : t('看全盘')}

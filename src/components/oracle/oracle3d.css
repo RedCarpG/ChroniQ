@@ -310,6 +310,7 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-lr-plate th, .o3-lr-plate td { padding: 2px 3px; text-align: center; font-size: 13px; font-weight: 400; }
 .o3-lr-plate th { color: var(--o3-gold); }
 .o3-lr-plate { display: block; overflow-x: auto; max-width: 100%; }
+.o3-lr-bang { display: inline-block; min-width: 1.4em; margin-left: 8px; padding: 0 4px; font: 600 13px var(--o3-serif); text-align: center; color: var(--o3-gold); border: 1px solid var(--o3-goldl); cursor: help; }
 
 @media (min-width: 1360px) {
   :root.right-open:not(.right-full) .o3-backdrop { right: calc(var(--right-w) * var(--ui-zoom)); }
