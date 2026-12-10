@@ -51,8 +51,8 @@
    a film lights its subject (电影感 A, 2026-12-10): a warm light pooled where the page's subject stands
    (--key-at, the day on 今日, the dial on 八字) and the edges of the night darkened, the words and the
    chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
-.ts-atmos { --key-at: 50% 46%; --key-r: 44vmin; --key: rgb(255 196 132 / 0.36); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
-.ts-west { --key: rgb(214 220 255 / 0.26); --veil: rgb(3 3 12 / 0.48); --lamp: 214 222 255; }
+.ts-atmos { --key-at: 50% 46%; --key-r: 44vmin; --key: rgb(255 196 132 / 0.3); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
+.ts-west { --key: rgb(214 220 255 / 0.22); --veil: rgb(3 3 12 / 0.48); --lamp: 214 222 255; }
 .ts-atmos::after {
   content: ''; position: absolute; inset: 0;
   background:
@@ -501,7 +501,7 @@
 .ts-cast { display: flex; justify-content: center; align-items: baseline; gap: 14px; min-height: 1.8em; margin: 10px 0 0; font-size: 13px; letter-spacing: 0.14em; color: var(--muted); }
 .ts-cast-line { color: var(--text); animation: ts-cast-in 0.7s ease both; }
 @keyframes ts-cast-in { from { opacity: 0; transform: translateY(4px); } }
-.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.78; }
+.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.86; }
 .ts-cast button:hover { color: var(--accent); opacity: 1; }
 /* 跳过 / 重看起盘 are small words: on a touch screen the place to tap reaches round them (44px tall) */
 .ts-cast button { position: relative; }
