@@ -48,5 +48,10 @@ export default {
   ignore: [
     '.bz-ink', '.tl-ink', '.birth-sky', '.splash', '#splash',
     'spill:.star-wheel', 'under:.page-nav', 'small:.foot-sep',
+    // 星盘: the ring's words are drawn to the wheel's scale (12px and up on a wide screen), and the Latin
+    // labels (SOL, IGNIS…) are engraving, not words to read (DESIGN.md L1, 2026-12-10)
+    'small:.star-wheel text', 'small:.st-light i', 'small:.sa-el i', 'small:.st-motto',
+    // Each page's motto, faint by design: decoration, never content, only on a wide screen (L2)
+    'low:.bz-note', 'low:.zw-motto', 'low:.td-hou', 'low:.st-motto',
   ],
 }

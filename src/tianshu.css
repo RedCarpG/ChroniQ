@@ -324,7 +324,7 @@
 /* The four pillars, and the 刑冲合会 */
 .bz-pillars { display: flex; gap: 26px; margin-top: 18px; }
 .bz-pillars > div { display: grid; justify-items: center; }
-.bz-pillars small { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); }
+.bz-pillars small { font-size: 12px; letter-spacing: 0.3em; color: var(--muted); }
 .bz-pillars .dm { position: relative; }
 .bz-pillars .dm small { color: var(--accent); }
 .bz-pillars .dm::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg); background: var(--accent); box-shadow: 0 0 10px var(--accent); }
