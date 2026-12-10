@@ -181,11 +181,12 @@ export function threeTransmissions(
   if (fuyin) {
     const hasKe = ke(raws[0].lowerEl, BRANCH_EL[ganUp]) || ke(BRANCH_EL[ganUp], raws[0].lowerEl)
     const first = hasKe || yangDay ? ganUp : zhiUp
+    // 《六壬大全》卷一「伏吟法」: 迤邐刑之作中末; 若也自刑為發用，次傳顛倒日辰併 (陽日用辰，陰日用日);
+    // 次傳更復自刑者，冲取末傳不論刑
     let mid = punish(first)
-    // 初傳自刑: the middle from the other of 干上神 and 支上神
-    if (mid === first) mid = first === ganUp ? zhiUp : ganUp
+    if (mid === first) mid = yangDay ? zhiUp : ganUp
     let last = punish(mid)
-    if (last === mid || last === first) last = m12(mid + 6)
+    if (last === mid) last = m12(mid + 6)
     const name = hasKe ? '伏吟·有克' : yangDay ? '自任' : '自信'
     return { gate: '伏吟', name, chain: [first, mid, last] }
   }
@@ -200,7 +201,8 @@ export function threeTransmissions(
     if (!ke1.length) {
       // 返吟無克 (無依): 驛馬 first, then 支上神, 干上神
       const horse = [2, 11, 8, 5][dayBranch % 4]
-      return { gate: '返吟', name: '无依', chain: [horse, zhiUp, ganUp] }
+      // 《六壬大全》卷一「返吟法」: 無尅别有井欄名…丑日登明未太乙，辰上作申日上作未
+      return { gate: '返吟', name: '井栏', chain: [horse, zhiUp, ganUp] }
     }
   }
 

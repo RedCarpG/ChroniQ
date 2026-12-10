@@ -1,5 +1,6 @@
 import { SolarTerm } from 'tyme4ts'
 import { describe, expect, it } from 'vitest'
+import { LIUREN_BOOK_CASES } from './liurenBookCases'
 import { BRANCHES, castLiuren, DEFAULT_LIUREN_SCHOOLS, JI_GONG, liurenChart, nobleOf, punish, STEMS, TIANJIANG, type LiurenChart } from '../liuren'
 
 const S = DEFAULT_LIUREN_SCHOOLS
@@ -24,18 +25,24 @@ describe('大六壬 by hand', () => {
     expect(c.noble).toEqual({ branch: '未', forward: false })
   })
 
-  it('丁丑日返吟無克 (無依): 驛馬亥，支上神未，干上神丑', () => {
+  it('丁丑日返吟無克 (井欄): 驛馬亥，支上神未，干上神丑', () => {
     const c = liurenChart(3, 1, 6, 0, S)
     expect(c.gate).toBe('返吟')
-    expect(c.lessonName).toBe('无依')
+    expect(c.lessonName).toBe('井栏')
     expect(c.transmissions.map((t) => t.branch)).toEqual(['亥', '未', '丑'])
   })
 
-  it('伏吟: 甲子日自任 寅巳申; 乙丑日有克 辰自刑，中取支上神丑，末戌', () => {
+  it('伏吟 (《六壬大全》卷一): 甲子日 寅巳申; 乙丑日有克 辰自刑，陰日用日 辰又自刑，冲取末 戌; 丁卯日 卯子卯 (末不論歸初)', () => {
     expect(liurenChart(0, 0, 0, 0, S).transmissions.map((t) => t.branch)).toEqual(['寅', '巳', '申'])
     expect(liurenChart(0, 0, 0, 0, S).lessonName).toBe('自任')
-    const yi = liurenChart(1, 1, 0, 0, S)
-    expect(yi.transmissions.map((t) => t.branch)).toEqual(['辰', '丑', '戌'])
+    expect(liurenChart(1, 1, 0, 0, S).transmissions.map((t) => t.branch)).toEqual(['辰', '辰', '戌'])
+    expect(liurenChart(3, 3, 0, 0, S).transmissions.map((t) => t.branch)).toEqual(['卯', '子', '卯'])
+  })
+
+  it('別責 is exactly the nine 課 of 《六壬大全》卷一: 戊午 戊辰 丙辰 各一，辛丑 辛未 各二，丁酉 辛酉 各一', () => {
+    const days: string[] = []
+    for (const { chart } of all()) if (chart.gate === '别责') days.push(`${chart.day.stem}${chart.day.branch}`)
+    expect(days.sort()).toEqual(['丁酉', '丙辰', '戊午', '戊辰', '辛丑', '辛丑', '辛未', '辛未', '辛酉'].sort())
   })
 })
 
@@ -67,7 +74,7 @@ describe('720 課', () => {
       const g = JI_GONG[stem]
       expect(chart.lessons.map((l) => b(l.upper))).toEqual([up(g), up(up(g)), up(branch), up(up(branch))])
       const t = chart.transmissions.map((x) => b(x.branch))
-      if (['贼克', '比用', '涉害', '遥克'].includes(chart.gate) || (chart.gate === '返吟' && chart.lessonName !== '无依')) {
+      if (['贼克', '比用', '涉害', '遥克'].includes(chart.gate) || (chart.gate === '返吟' && chart.lessonName !== '井栏')) {
         expect(t[1]).toBe(up(t[0]))
         expect(t[2]).toBe(up(t[1]))
       }
@@ -128,5 +135,16 @@ describe('月將 and the moment', () => {
     const a = castLiuren({ year: 2025, month: 1, day: 16, hour: 23, minute: 30 }, S).day
     const b2 = castLiuren({ year: 2025, month: 1, day: 16, hour: 23, minute: 30 }, { ...S, lateZi: 'sameDay' }).day
     expect(`${a.stem}${a.branch}`).not.toBe(`${b2.stem}${b2.branch}`)
+  })
+})
+
+describe('《六壬大全》課經的課例', () => {
+  it('every worked example gives the book’s 三傳 (or first transmission)', () => {
+    for (const e of LIUREN_BOOK_CASES) {
+      const c = liurenChart(STEMS.indexOf(e.day[0] as never), b(e.day[1]), b(e.general), b(e.hour), S)
+      const mine = c.transmissions.map((t) => t.branch).join('')
+      if (e.chain) expect(mine, `卷${e.vol} ${e.section} ${e.day}日${e.hour}時${e.general}將`).toBe(e.chain)
+      else expect(mine[0], `卷${e.vol} ${e.section}`).toBe(e.first)
+    }
   })
 })
