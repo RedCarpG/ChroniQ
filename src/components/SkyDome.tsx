@@ -20,6 +20,7 @@ import { MAP_LOOK, milkyWayMap } from './milkyWayMap'
 import { DOME_CLOUD_STEP, domeClouds, type CloudSky } from './skyClouds'
 import { starColour } from './skyPaint'
 import { PSF, mixWhite } from './starLight'
+import { addBloomStops } from './bloom'
 
 const RAD = Math.PI / 180
 
@@ -720,6 +721,15 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
         ctx.fill()
       }
       ctx.globalCompositeOperation = 'lighter'
+      // and the bloom close round the disc (bloom.ts, as on 观月), a few pixels at the least
+      const reach = r + Math.max(0.45 * r, 5)
+      const bloom = ctx.createRadialGradient(at[0], at[1], r, at[0], at[1], reach)
+      addBloomStops(bloom, b.key === 'sun' ? '255,240,214' : '226,232,255', b.key === 'sun' ? 0.6 : 0.2 + 0.3 * b.lit)
+      ctx.fillStyle = bloom
+      ctx.beginPath()
+      ctx.arc(at[0], at[1], reach, 0, Math.PI * 2)
+      ctx.arc(at[0], at[1], r, 0, Math.PI * 2, true)
+      ctx.fill()
     } else {
       const r = Math.max(1.6, (3 - 0.4 * b.mag) * zoom)
       const g = ctx.createRadialGradient(at[0], at[1], 0, at[0], at[1], r * 3)

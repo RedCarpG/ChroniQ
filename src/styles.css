@@ -2463,6 +2463,16 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .moon-title .moon-name strong { font-family: var(--font-title); font-size: clamp(34px, 4.6vw, 56px); font-weight: 700; letter-spacing: 0.1em; line-height: 1.05; color: #f3ead2; }
 .moon-title .moon-name span { font-family: var(--font-title); font-size: 17px; letter-spacing: 0.08em; color: var(--accent); }
 .moon-title-sub { font-size: 13px; color: #b6bccc; }
+/* The panel folded (电影感 B): its gist under the Moon's name, as a film's subtitles; the bar and the strip of
+   days without their glass, the days not chosen fainter; the height curve is in the panel, opened */
+.moon-caption { display: grid; gap: 2px; margin-top: 4px; }
+.moon-caption p { margin: 0; font-size: 16px; line-height: 1.8; letter-spacing: 0.12em; color: var(--text); }
+.moon-caption p + p { font-size: 13px; letter-spacing: 0.16em; color: #b6bccc; }
+:root[lang='en'] .moon-caption p { letter-spacing: 0.03em; }
+:root .app.immersive .moon-page.calm .imm-toolbar > .imm-glass.moon-bar { background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.moon-page.calm .moon-strip { padding: 0 14px 4px; }
+.moon-page.calm .moon-day:not(.on) { opacity: 0.62; }
+.moon-page.calm .moon-day:hover { opacity: 1; }
 .moon-page .imm-panel .moon-month-title { margin: 0 0 6px; }
 .moon-page .moon-place { margin-top: 0; }
 .moon-poster-button { align-self: flex-start; height: 30px; margin: 0; padding: 0 4px; font-size: 13px; }

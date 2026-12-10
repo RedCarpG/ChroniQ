@@ -183,6 +183,13 @@ export const CALENDAR: Record<string, string> = {
   '{from}–{to}': '{from}–{to}',
   '{time} 最佳，{direction} · 高 {altitude}°': 'Best at {time}, {direction} · {altitude}° up',
   '今晚这里看不到月亮和行星。': 'No Moon or planets to see from here tonight.',
+  // 今日's subtitle at the foot of the scene (电影感 B)
+  '{name}整夜': '{name} all night',
+  '{name} {time} 前': '{name} until {time}',
+  '{name} {time} 起': '{name} from {time}',
+  '今夜　{bodies}': 'Tonight: {bodies}',
+  '{when}　{what}': '{when}: {what}',
+  '往下 · 今晚的天空': 'Below · tonight’s sky',
   '这里这几天没有日落或日出。': 'The Sun does not set or rise here these days.',
   接下来的天象: 'Coming up in the sky',
   今日与命盘: 'Today and your chart',

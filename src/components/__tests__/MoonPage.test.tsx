@@ -24,7 +24,9 @@ const setUp = () => {
     return dts.find((d) => d.textContent === name)?.nextElementSibling?.textContent
   }
   const time = () => container.querySelector<HTMLInputElement>('.moon-page input[type=time]')!.value
-  return { container, fact, time }
+  // 此刻的月亮, folded at first: its height curve is in the strip only while it is open
+  const openPanel = () => fireEvent.click(container.querySelector('.imm-panel-tab')!)
+  return { container, fact, time, openPanel }
 }
 
 describe('观月', () => {
@@ -40,8 +42,25 @@ describe('观月', () => {
     expect(document.querySelector('.moon-globe svg .moon-globe-lit')).not.toBeNull()
   })
 
+  it('folds its panel at first, saying the gist under the Moon’s name, and keeps it open once opened', () => {
+    const { container, openPanel } = setUp()
+    expect(container.querySelector('.moon-page.calm')).not.toBeNull()
+    const caption = container.querySelector('.moon-caption')!.textContent!
+    expect(caption).toMatch(/月出 1[78]:\d\d　中天 /)
+    expect(caption).toMatch(/距地球约 3\d\.\d 万公里/)
+    expect(container.querySelector('.imm-bottom .moon-heights')).toBeNull()
+    // The 月海's names are off at first
+    expect(container.querySelector('.moon-page [role=switch]')!.getAttribute('aria-checked')).toBe('false')
+    openPanel()
+    expect(container.querySelector('.moon-page.calm')).toBeNull()
+    expect(container.querySelector('.moon-caption')).toBeNull()
+    expect(container.querySelector('.imm-bottom .moon-heights')).not.toBeNull()
+    expect(localStorage.getItem('chroniq-moon-panel')).toBe('on')
+  })
+
   it('moves the time along the heights with the arrow keys', () => {
-    const { container, time } = setUp()
+    const { container, time, openPanel } = setUp()
+    openPanel()
     const slider = container.querySelector<SVGElement>('.moon-heights svg')!
     expect(time()).toBe('19:38')
     fireEvent.keyDown(slider, { key: 'ArrowRight' })
@@ -53,7 +72,8 @@ describe('观月', () => {
   it('keeps a drag within the day shown, where the keys go on into the next', () => {
     // A chart laid out 720 px wide (the test DOM lays nothing out)
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 720, 168))
-    const { container, time } = setUp()
+    const { container, time, openPanel } = setUp()
+    openPanel()
     const slider = container.querySelector<SVGElement>('.moon-heights svg')!
     const name = () => container.querySelector('.moon-name')!.textContent
     fireEvent.pointerDown(slider, { pointerId: 1, clientX: 300 })
