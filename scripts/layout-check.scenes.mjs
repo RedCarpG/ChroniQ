@@ -68,5 +68,8 @@ export default {
     'small:.star-wheel text', 'small:.st-light i', 'small:.sa-el i', 'small:.st-motto',
     // Each page's motto, faint by design: decoration, never content, only on a wide screen (L2)
     'low:.bz-note', 'low:.zw-motto', 'low:.td-hou', 'low:.st-motto',
+    // The 穹顶 (the phone's first view of 天象) is a window on a sky that goes on past the screen:
+    // a name half past its edge is cut as a star there is
+    'off:canvas.sky-dome',
   ],
 }

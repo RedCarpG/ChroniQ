@@ -29,10 +29,17 @@ export interface MapLook {
   gamma: number
   /** How much of the map's colour is kept (1 all of it) */
   saturation: number
+  /** Holds the bright star clouds back (x / (1 + shoulder·x) above black), leaving the faint light as it is */
+  shoulder: number
 }
 
-/** How the map is shown, by default: the sky between the stars dark, the band's colour softened */
-export const MAP_LOOK: Omit<MapLook, 'strength'> = { black: 0.022, white: 0.75, gamma: 0.62, saturation: 0.55 }
+/** How the map is shown under the 穹顶: the sky between the stars dark, the band's colour softened,
+ *  the bright star clouds of Sagittarius held back so they do not blaze */
+export const MAP_LOOK: Omit<MapLook, 'strength'> = { black: 0.022, white: 0.75, gamma: 0.62, saturation: 0.5, shoulder: 1.2 }
+/** On the flat chart and behind the 太阳系, where the stars, names and planets come first: greyer,
+ *  and with `QUIET` times the light */
+export const CHART_LOOK: Omit<MapLook, 'strength'> = { ...MAP_LOOK, saturation: 0.45 }
+export const QUIET = 0.75
 
 const VERTEX = `#version 300 es
 in vec2 at;
@@ -60,6 +67,7 @@ uniform float black;
 uniform float white;
 uniform float gamma;
 uniform float saturation;
+uniform float shoulder;
 out vec4 colour;
 const float PI = 3.14159265;
 void main() {
@@ -99,7 +107,8 @@ void main() {
   vec3 c = textureGrad(map, uv, dx, dy).rgb;
   // Stored as the square root of light / 0.7 (so the faint light keeps its steps)
   vec3 light = c * c * 0.7;
-  vec3 t = pow(clamp((light - black) / (white - black), 0.0, 1.0), vec3(gamma));
+  vec3 x = clamp((light - black) / (white - black), 0.0, 1.0);
+  vec3 t = pow(x / (1.0 + shoulder * x), vec3(gamma));
   float grey = dot(t, vec3(0.2126, 0.7152, 0.0722));
   t = mix(vec3(grey), t, saturation) * strength;
   // Premultiplied: as opaque as it is bright, so it lays over the sky like light
@@ -151,7 +160,7 @@ function setUp(): State | null {
   const at = gl.getAttribLocation(program, 'at')
   gl.enableVertexAttribArray(at)
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0)
-  const names = ['map', 'kind', 'size', 'dpr', 'centre', 'k', 'flip', 'radius', 'toJ2000', 'scale', 'centreL', 'tilt', 'camR', 'camU', 'camF', 'strength', 'black', 'white', 'gamma', 'saturation']
+  const names = ['map', 'kind', 'size', 'dpr', 'centre', 'k', 'flip', 'radius', 'toJ2000', 'scale', 'centreL', 'tilt', 'camR', 'camU', 'camF', 'strength', 'black', 'white', 'gamma', 'saturation', 'shoulder']
   const uniforms = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)]))
   return { canvas, gl, program, texture: null, uniforms }
 }
@@ -234,6 +243,7 @@ export function milkyWayMap(width: number, height: number, dpr: number, projecti
   gl.uniform1f(u.white, look.white)
   gl.uniform1f(u.gamma, look.gamma)
   gl.uniform1f(u.saturation, look.saturation)
+  gl.uniform1f(u.shoulder, look.shoulder)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   return canvas
 }

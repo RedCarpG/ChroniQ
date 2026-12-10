@@ -82,6 +82,7 @@ SET=plain node <fv>/scripts/layout-check.mjs --config scripts/layout-check.scene
 | `small:.foot-sep` | 页脚里的「✦」分隔符 |
 | `small:.star-wheel text` `small:.st-light i` `small:.sa-el i` `small:.st-motto` | 星盘环上的字按盘的比例画（检查脚本量的是缩放前的字号）；拉丁小标是装饰（见「本项目的例外」） |
 | `low:.bz-note` `low:.zw-motto` `low:.td-hou` `low:.st-motto` | 各页的题词，有意画得淡 |
+| `off:canvas.sky-dome` | 天象的穹顶（手机上打开天象页默认就是它）是看向一片延伸到屏幕外的天空，名字画到屏幕边外和星一样是正常的 |
 
 古风清单里能静态查的几条：
 

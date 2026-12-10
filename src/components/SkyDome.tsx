@@ -607,7 +607,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
       ctx.beginPath()
       traceLine(ctx, sky, grid.decs.find((d) => d.dec === 0)!.v, w, h)
       ctx.stroke()
-      ctx.font = '10px system-ui, sans-serif'
+      ctx.font = '12px system-ui, sans-serif'
       ctx.fillStyle = 'rgba(150,190,255,0.8)'
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
@@ -766,7 +766,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   }
   // The Messier objects' numbers (with their names zoomed in), the brighter first, none over another
   if (dsos.length) {
-    ctx.font = '11px system-ui, sans-serif'
+    ctx.font = '12px system-ui, sans-serif'
     const placed: [number, number][] = []
     for (const { m, v } of [...dsos].sort((a, b) => a.m.mag - b.m.mag)) {
       if (!(view.fov <= 67 || m.mag <= 4.6) || !projectDir(sky, v, at)) continue
@@ -967,7 +967,7 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
       ctx.fill()
     }
     if (p.lit) {
-      ctx.font = '11px system-ui, sans-serif'
+      ctx.font = '12px system-ui, sans-serif'
       ctx.globalAlpha = 0.9
       const here = p.line[p.now]
       const now: [number, number] = [0, 0]
@@ -989,7 +989,7 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
     ctx.beginPath()
     traceAzAlt(ctx, cam, hist.line, w, h)
     ctx.stroke()
-    ctx.font = '11px system-ui, sans-serif'
+    ctx.font = '12px system-ui, sans-serif'
     for (const tick of hist.ticks) {
       if (!projectDir(cam, dirOf(tick.az, tick.alt), at)) continue
       ctx.globalAlpha = 0.9

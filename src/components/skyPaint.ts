@@ -3,7 +3,7 @@
 // can be pointed at (the bodies, the named stars, the figures). Drawn in screen pixels, so however
 // far the map is zoomed the Milky Way's blur stays a few pixels and a star stays a point of light.
 
-import { MAP_LOOK, milkyWayMap } from './milkyWayMap'
+import { CHART_LOOK, QUIET, milkyWayMap } from './milkyWayMap'
 import { C, R } from './skyGeometry'
 export { C, R } from './skyGeometry'
 
@@ -247,7 +247,7 @@ export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: 
   // clouds the real ones); until it has loaded, or without WebGL 2, the drawn one below
   const map =
     mw > 0 && s.horizon
-      ? milkyWayMap(w, h, dpr, { kind: 'flat', cx, cy, k, flip: flip as 1 | -1, radius: R * scale, horizon: s.horizon }, { ...MAP_LOOK, strength: mw }, s.mapReady ?? (() => {}))
+      ? milkyWayMap(w, h, dpr, { kind: 'flat', cx, cy, k, flip: flip as 1 | -1, radius: R * scale, horizon: s.horizon }, { ...CHART_LOOK, strength: mw * QUIET }, s.mapReady ?? (() => {}))
       : null
   if (map) {
     ctx.drawImage(map, 0, 0, w, h)
