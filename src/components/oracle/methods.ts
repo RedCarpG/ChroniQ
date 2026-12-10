@@ -13,7 +13,7 @@ export const METHODS: { method: CastMethod; short: string; note: string }[] = [
 export type OracleSystem = 'yijing' | 'meihua'
 
 export const SYSTEMS: { system: OracleSystem; short: string; note: string }[] = [
-  { system: 'yijing', short: '周易', note: '三枚铜钱六掷成卦，按朱熹的考变占读卦辞爻辞。' },
+  { system: 'yijing', short: '周易', note: '三枚铜钱六掷成卦，按朱熹《易学启蒙》的规则读卦辞爻辞。' },
   { system: 'meihua', short: '梅花', note: '梅花易数：按此刻或报数起卦，看本卦、互卦、变卦和体用，给出何时、何方、何处的候选。' },
 ]
 

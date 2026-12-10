@@ -202,6 +202,6 @@ describe('确定性 (O-07)', () => {
     const a = meihuaReport(castMeihua({ method: 'time', at }, S), 'traveler', 'sit')
     const b = meihuaReport(castMeihua({ method: 'time', at }, S), 'traveler', 'sit')
     expect(a).toEqual(b)
-    expect(a.notes).toContain('静占：未计外应')
+    expect(a.notes).toContain('静室占卜：未计外应')
   })
 })

@@ -532,14 +532,15 @@ export function OracleView() {
             aria-expanded={systemsOpen}
             onClick={() => (systemsOpen ? closeSystems() : setSystemsOpen(true))}
           >
-            <span>{t('占法')}</span>
+            {/* 占 and 法 are the same in 繁體; kept from the page's OpenCC pass, which would write 佔法 */}
+            <span data-no-hant>{t('占法')}</span>
             {t(SYSTEMS.find((x) => x.system === system)!.short)}
           </button>
           {systemsOpen && (
             <div ref={systemsRef} className="o3-methods" role="dialog" aria-label={t('占法')}>
               {switchingSystem ? (
-                <div className="o3-switch" role="alertdialog" aria-label={t('换占法')}>
-                  <p>{t('换占法会清掉已起的 {n} 爻。', { n })}</p>
+                <div className="o3-switch" role="alertdialog" aria-label={t('换一种占卜')}>
+                  <p>{t('换占卜方式会清掉已起的 {n} 爻。', { n })}</p>
                   <div>
                     <button type="button" className="o3-btn" autoFocus onClick={() => pickSystem(switchingSystem)}>
                       {t('换成{way}', { way: t(SYSTEMS.find((x) => x.system === switchingSystem)!.short) })}

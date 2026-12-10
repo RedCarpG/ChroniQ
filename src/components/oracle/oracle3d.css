@@ -98,7 +98,8 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 
 /* 掷, what it gave, and what comes next */
 .o3-act {
-  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: min(460px, calc(100% - 32px));
+  /* centred by margins, not translate: the reduced-motion rule below turns every translate off */
+  position: absolute; left: 0; right: 0; margin: 0 auto; bottom: 14px; width: min(460px, calc(100% - 32px));
   display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
 }
 .o3-say { margin: 0; min-height: 1.3em; font: 20px / 1.3 var(--o3-xw); letter-spacing: 0.16em; color: var(--o3-ink); }
@@ -228,7 +229,7 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 
 /* 梅花: the question's kind, the time (and the numbers), how the asker was, then 起卦 */
 .o3-mh-in { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.o3-mh-types { display: flex; gap: 6px; }
+.o3-mh-types { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .o3-mh-types button {
   height: 32px; padding: 0 12px; font: 14px / 1 var(--o3-xw); letter-spacing: 0.12em; color: var(--o3-dim); background: rgb(16 11 8 / 0.55);
   border: 1px solid var(--o3-hair); border-radius: 0; cursor: pointer;

@@ -242,7 +242,7 @@ export function MeihuaReadingCard({ report }: { report: OracleReport }) {
           ))}
       </ul>
       {report.conflicts.length > 0 && <p className="muted">{t('有 {n} 处互相矛盾，两边都列在结果面板里。', { n: report.conflicts.length })}</p>}
-      <p className="muted">{t('程序看不到起卦时的外应，按「静占」只以五行衰旺、体用断。AI 只解释这些断语，不改卦。')}</p>
+      <p className="muted">{t('程序看不到起卦时的外应，按原书「静室占卜」之法，只以五行衰旺、体用断。AI 只解释这些断语，不改卦。')}</p>
     </section>
   )
 }

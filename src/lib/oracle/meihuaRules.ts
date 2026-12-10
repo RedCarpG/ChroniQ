@@ -421,10 +421,10 @@ export function meihuaReport(cast: MeihuaCast, questionType: QuestionType, postu
 
     // 矛盾
     if (move === 'unlikely' && xr && (xr.ruleId === 'MH-XR-04' || xr.ruleId === 'MH-XR-05')) {
-      conflicts.push({ a: 'MH-CX-01', b: xr.ruleId, note: '卦中坤艮多主不动，行人占却说即将归来' })
+      conflicts.push({ a: 'MH-CX-01', b: xr.ruleId, note: '卦中坤艮多主不动，行人一节却说即将归来' })
     }
     if (move === 'likely' && xr && xr.ruleId === 'MH-XR-02') {
-      conflicts.push({ a: 'MH-CX-01', b: xr.ruleId, note: '卦中乾震多主动，行人占却说不归' })
+      conflicts.push({ a: 'MH-CX-01', b: xr.ruleId, note: '卦中乾震多主动，行人一节却说不归' })
     }
     const d1 = TRIGRAMS[yong].direction
     const d2 = TRIGRAMS[bianT].direction
@@ -442,14 +442,14 @@ export function meihuaReport(cast: MeihuaCast, questionType: QuestionType, postu
   findings.push({
     ruleId: 'MH-JZ-01',
     topic: 'note',
-    says: '程序看不到起卦时的外应，按「静占」只以五行衰旺、体用断',
-    evidence: { text: '静占', params: {} },
+    says: '程序看不到起卦时的外应，按原书「静室占卜」之法，只以五行衰旺、体用断',
+    evidence: { text: '静室占卜', params: {} },
     kind: '原文',
     grade: 'A',
     source: `${V2}「靜占」`,
     quote: '凡占在靜室，無所聞見，則無外卦……但以全卦年月日值五行衰旺之氣，以體用決之',
   })
-  notes.push('静占：未计外应')
+  notes.push('静室占卜：未计外应')
   if (cast.huFromBian) notes.push('乾坤无互：互卦取自变卦')
 
   return {

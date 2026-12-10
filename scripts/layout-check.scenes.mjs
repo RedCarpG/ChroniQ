@@ -16,6 +16,15 @@ for (const p of pages) {
 }
 // 问事 is a table at night whatever the setting (RFC-oracle-3d, decision H)
 if (plainSet) scenes.oracle.themes = ['dark']
+// 梅花 on the same table (RFC-oracle-lab §3): cast by this moment, laid at once (reduced motion), the
+// result open. Which hexagram comes out moves with the clock, like the 天象 page's star names
+const meihua = async (p) => {
+  await steps(p)
+  await p.waitFor('!!document.querySelector(".o3-mh-in .o3-toss") && !document.querySelector(".o3-mh-in .o3-toss").disabled', 20000)
+  await p.click('.o3-mh-in .o3-toss')
+  await p.waitFor('!!document.querySelector(".o3.done")', 15000)
+}
+if (plainSet) scenes['oracle-梅花'] = { url: '?p=oracle&full=off&lang=zh&sys=meihua', steps: meihua, themes: ['dark'] }
 if (!plainSet) scenes['bazi-简洁-en'] = { url: '?p=bazi&full=off&lang=en', steps }
 // The 解读 drawer open: on a wide screen the page moves left for it, and 一幕一屏 must still hold
 const drawer = async (p) => {
@@ -40,6 +49,7 @@ export default {
     localStorage.setItem('chroniq-chart-full', q.get('full') || 'off')
     localStorage.setItem('chroniq-ai-drawer-width', q.get('w') || 'half')
     localStorage.setItem('chroniq-settings', JSON.stringify({ language: q.get('lang') || 'zh', theme: '${theme}', sound: 'off' }))
+    if (q.get('sys')) localStorage.setItem('chroniq.oracleSystem', q.get('sys'))
     localStorage.setItem('chroniq-bazi-last', JSON.stringify({ year: 1990, month: 5, day: 15, hour: 22, minute: 30, gender: 1 }))
   })()`,
   scenes,
