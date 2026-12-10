@@ -79,8 +79,10 @@ export interface LiurenChart {
   noble: { branch: Branch; forward: boolean }
   lessons: [Lesson, Lesson, Lesson, Lesson]
   gate: NineGate
-  /** 課名: 元首, 重審, 知一, 涉害, 蒿矢, 彈射, 虎視, 冬蛇掩目, 別責, 八專, 自任, 自信, 無依… */
+  /** 課名: 元首, 重審, 知一, 涉害, 蒿矢, 彈射, 虎視, 冬蛇掩目, 別責, 八專, 自任, 自信, 井欄… */
   lessonName: string
+  /** For 返吟 with 克: which of 賊克, 比用, 涉害 chose the first transmission */
+  via?: NineGate
   transmissions: [Step, Step, Step]
   void: [Branch, Branch]
 }
@@ -162,7 +164,7 @@ export function threeTransmissions(
   dayBranch: number,
   up: (b: number) => number,
   shehai: LiurenSchoolSettings['shehai'],
-): { gate: NineGate; name: string; chain: [number, number, number] } {
+): { gate: NineGate; name: string; chain: [number, number, number]; via?: NineGate } {
   const g = JI_GONG[dayStem]
   const yangDay = dayStem % 2 === 0
   const raws: Raw[] = [
@@ -209,9 +211,9 @@ export function threeTransmissions(
   if (ke1.length) {
     const cands = distinct(ke1)
     const kind = below.length ? '重审' : '元首'
-    if (cands.length === 1) return { gate: fanyin ? '返吟' : '贼克', name: fanyin ? '返吟' : kind, chain: chain(cands[0].upper) }
+    if (cands.length === 1) return { gate: fanyin ? '返吟' : '贼克', name: fanyin ? '返吟' : kind, chain: chain(cands[0].upper), ...(fanyin ? { via: '贼克' as const } : {}) }
     const same = cands.filter((r) => r.upper % 2 === dayStem % 2)
-    if (same.length === 1) return { gate: fanyin ? '返吟' : '比用', name: fanyin ? '返吟' : '知一', chain: chain(same[0].upper) }
+    if (same.length === 1) return { gate: fanyin ? '返吟' : '比用', name: fanyin ? '返吟' : '知一', chain: chain(same[0].upper), ...(fanyin ? { via: '比用' as const } : {}) }
     const pool = same.length ? same : cands
     let pick: Raw[] = pool
     if (shehai === 'depth') {
@@ -230,7 +232,7 @@ export function threeTransmissions(
       const prefer = yangDay ? ganUp : zhiUp
       first = pick.some((r) => r.upper === prefer) ? prefer : pick[0].upper
     }
-    return { gate: fanyin ? '返吟' : '涉害', name: fanyin ? '返吟' : '涉害', chain: chain(first) }
+    return { gate: fanyin ? '返吟' : '涉害', name: fanyin ? '返吟' : '涉害', chain: chain(first), ...(fanyin ? { via: '涉害' as const } : {}) }
   }
 
   // 八專: 干支同位, no 克
@@ -312,6 +314,7 @@ export function liurenChart(dayStem: number, dayBranch: number, generalBranch: n
     lessons,
     gate: t.gate,
     lessonName: t.name,
+    ...(t.via ? { via: t.via } : {}),
     transmissions: t.chain.map(step) as [Step, Step, Step],
     void: [BRANCHES[m12(xunBranch + 10)], BRANCHES[m12(xunBranch + 11)]],
   }

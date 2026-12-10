@@ -19,15 +19,17 @@ import { createPortal } from 'react-dom'
 import { meihuaPrompt } from '../../ai/meihuaPrompt'
 import { xiaoliurenPrompt } from '../../ai/xiaoliurenPrompt'
 import { liurenPrompt } from '../../ai/liurenPrompt'
-import { BRANCHES, castLiuren, DEFAULT_LIUREN_SCHOOLS, type LiurenChart } from '../../lib/oracle/liuren'
-import { castXiaoliuren, PALACES } from '../../lib/oracle/xiaoliuren'
+import { BRANCHES, DEFAULT_LIUREN_SCHOOLS, type LiurenChart, type LiurenSchoolSettings } from '../../lib/oracle/liuren'
+import { liurenReport, type LiurenInput, type LiurenReport } from '../../lib/oracle/liurenReport'
+import { castXiaoliuren, PALACES, type XiaoliurenInput } from '../../lib/oracle/xiaoliuren'
+import type { CastTimeSchools } from '../../lib/oracle/castTime'
 import { xiaoliurenReport, type XiaoliurenReport } from '../../lib/oracle/xiaoliurenRules'
 import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
 import { yijingPrompt } from '../../ai/yijingPrompt'
 import { castMeihua, type MeihuaInput } from '../../lib/oracle/meihua'
 import { meihuaReport, type OracleReport, type Posture, type QuestionType } from '../../lib/oracle/meihuaRules'
 import { loadMeihuaSchools } from '../../lib/oracle/meihuaSchools'
-import { addEntry, loadOracleLog, lockOf, lockOfXiaoliuren, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
+import { addEntry, loadOracleLog, lockOf, lockOfLiuren, lockOfXiaoliuren, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
 import { castFromValues, tossCoins, tossYarrow, type LineValue, type Random } from '../../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../../lib/oracle/yijingLog'
 import { seeded } from '../../lib/oracle/tossPlan'
@@ -114,6 +116,8 @@ function useLayer(open: boolean, close: () => void, layer: RefObject<HTMLElement
 type SceneState = 'loading' | 'ready' | 'flat'
 
 /** How far the 天盤 is turned: 月將 − 占時 */
+const p2 = (n: number) => String(n).padStart(2, '0')
+const clockLabel = (c: { year: number; month: number; day: number; hour: number; minute: number }) => `${c.year}-${p2(c.month)}-${p2(c.day)} ${p2(c.hour)}:${p2(c.minute)}`
 const lrShift = (c: LiurenChart) => (BRANCHES.indexOf(c.general.branch) - BRANCHES.indexOf(c.hour) + 12) % 12
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -169,7 +173,7 @@ export function OracleView() {
   const lr = system === 'liuren'
   /** The ways read by rules (梅花, 小六壬, 六壬): cast at once from a time or numbers, then a report */
   const ruled = mh || xl || lr
-  const [lrChart, setLrChart] = useState<{ chart: LiurenChart; at: string } | null>(null)
+  const [lrChart, setLrChart] = useState<{ chart: LiurenChart; at: string; report: LiurenReport } | null>(null)
   const [xlReport, setXlReport] = useState<XiaoliurenReport | null>(null)
   const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   const wide = useWideWindow()
@@ -453,17 +457,18 @@ export function OracleView() {
   }
   // 六壬: worked out first, then the 天盤 turns till the 月將 sits on the hour
   const castLr = async (clock: { year: number; month: number; day: number; hour: number; minute: number }) => {
-    let chart: LiurenChart
+    let report: LiurenReport
     try {
-      chart = castLiuren(clock, DEFAULT_LIUREN_SCHOOLS)
+      report = liurenReport({ method: 'time', at: clock }, DEFAULT_LIUREN_SCHOOLS, qType)
     } catch {
       return
     }
-    const at = `${clock.year}-${String(clock.month).padStart(2, '0')}-${String(clock.day).padStart(2, '0')} ${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`
+    const chart = report.chart
+    const at = clockLabel(clock)
     setBusy(true)
     setAsked(true)
     setSaid('')
-    setLrChart({ chart, at })
+    setLrChart({ chart, at, report })
     const props = sceneRef.current?.props()
     const pan = props?.kind === 'shipan' ? (props as ShiPanProps) : null
     if (pan) await pan.turn(lrShift(chart))
@@ -498,7 +503,7 @@ export function OracleView() {
   }
   /** 记入占验: lock the cast shown with the asker's guess */
   const lockReport = async (guess: string) => {
-    const locked = xl ? xlReport && lockOfXiaoliuren(xlReport, question, guess) : report && lockOf(report, question, guess)
+    const locked = lr ? lrChart && lockOfLiuren(lrChart.report, question, guess) : xl ? xlReport && lockOfXiaoliuren(xlReport, question, guess) : report && lockOf(report, question, guess)
     if (!locked || loggedId || openedLog) return
     try {
       const { log: next, entry } = await addEntry(locked)
@@ -512,8 +517,10 @@ export function OracleView() {
   const openLog = (e: LogEntry) => {
     let r: OracleReport | null = null
     let x: XiaoliurenReport | null = null
+    let l: LiurenReport | null = null
     try {
-      if (e.locked.system === 'xiaoliuren') x = xiaoliurenReport(castXiaoliuren(e.locked.input, e.locked.schools), e.locked.questionType)
+      if (e.locked.system === 'liuren') l = liurenReport(e.locked.input as LiurenInput, e.locked.schools as LiurenSchoolSettings, e.locked.questionType)
+      else if (e.locked.system === 'xiaoliuren') x = xiaoliurenReport(castXiaoliuren(e.locked.input as XiaoliurenInput, e.locked.schools as CastTimeSchools), e.locked.questionType)
       else r = meihuaReport(castMeihua(e.locked.input, e.locked.schools as MeihuaSchoolSettings), e.locked.questionType, e.locked.posture)
     } catch {
       return
@@ -524,6 +531,7 @@ export function OracleView() {
       saveSystem(e.locked.system)
     }
     setXlReport(x)
+    setLrChart(l && { chart: l.chart, report: l, at: clockLabel((e.locked.input as LiurenInput).at) })
     setLines([])
     setOpened(null)
     setReport(r)
@@ -537,6 +545,7 @@ export function OracleView() {
     setRecordsOpen(false)
     const props = sceneRef.current?.props()
     if (x && props?.kind === 'palm') (props as PalmProps).settle(x.cast.counts)
+    if (l && props?.kind === 'shipan') (props as ShiPanProps).settle(lrShift(l.chart))
     if (!r) return
     const c = r.cast
     if (props?.kind === 'rods') (props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
@@ -584,7 +593,7 @@ export function OracleView() {
             : null
           : lr
             ? lrChart && done
-              ? liurenPrompt(question.trim(), lrChart.chart, lrChart.at)
+              ? liurenPrompt(question.trim(), lrChart.report, lrChart.at)
               : null
             : cast && done
             ? yijingPrompt(shownQuestion, cast, shownMethod)
@@ -903,7 +912,17 @@ export function OracleView() {
 
       <section ref={panelRef} className="o3-result" aria-label={ruled ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
         {lr ? (
-          lrChart && <LiurenResult chart={lrChart.chart} question={question.trim()} onAi={() => setDrawerOpen(true)} onAgain={again} />
+          lrChart && (
+            <LiurenResult
+              report={lrChart.report}
+              question={question.trim()}
+              savedAt={openedLog?.locked.at}
+              logged={!!loggedId}
+              onLog={openedLog ? undefined : (g) => void lockReport(g)}
+              onAi={() => setDrawerOpen(true)}
+              onAgain={again}
+            />
+          )
         ) : xl ? (
           xlReport && (
             <XiaoliurenResult
@@ -996,7 +1015,7 @@ export function OracleView() {
             <p>
               {t('{name}，三传 {chain}', { name: term(lrChart.chart.lessonName), chain: lrChart.chart.transmissions.map((s) => term(s.branch)).join(' → ') })}
             </p>
-            <p className="muted">{t('这一步只排盘，还没有《毕法赋》等规则断语。AI 只解释盘面，不另起课。')}</p>
+            <p className="muted">{t('毕法条目只收凭盘面能判定的；AI 只解释盘面和这些条目，不另起课。')}</p>
           </section>
         ) : !ruled && cast && done ? (
           <ReadingCard cast={cast} />

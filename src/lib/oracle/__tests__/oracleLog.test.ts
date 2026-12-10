@@ -11,6 +11,7 @@ import {
   intact,
   loadOracleLog,
   lockOf,
+  lockOfLiuren,
   ORACLE_LOG_KEY,
   planOracleImport,
   removeEntry,
@@ -19,6 +20,8 @@ import {
   type Outcome,
 } from '../oracleLog'
 import { LOG_KEY } from '../yijingLog'
+import { DEFAULT_LIUREN_SCHOOLS } from '../liuren'
+import { liurenReport } from '../liurenReport'
 
 function memory(): Storage {
   const m = new Map<string, string>()
@@ -129,5 +132,23 @@ describe('导出导入', () => {
     expect(planOracleImport('nope', loadOracleLog(b))).toEqual({ error: 'notJson' })
     expect(planOracleImport('{"kind":"chroniq-yijing","casts":[]}', loadOracleLog(b))).toEqual({ error: 'foreign' })
     expect(planOracleImport('{"kind":"chroniq-oracle-log","schemaVersion":9,"entries":[]}', loadOracleLog(b))).toEqual({ error: 'newer' })
+  })
+})
+
+describe('六壬 in 占验记录', () => {
+  it('locks a 六壬 課 with its candidates, and counts it apart', async () => {
+    const s = memory()
+    const lr = liurenReport({ method: 'time', at: { year: 2025, month: 1, day: 1, hour: 1, minute: 0 } }, DEFAULT_LIUREN_SCHOOLS, 'traveler')
+    const { entry } = await addEntry(lockOfLiuren(lr, 'q', 'g', 1000), s)
+    expect(entry.locked).toMatchObject({ system: 'liuren', engine: 'liuren@1', rulesVersion: 'liuren-rules@1', input: { method: 'time' } })
+    expect(loadOracleLog(s).entries).toHaveLength(1)
+    setOutcome(entry.id, outcome({ time: '02:00', direction: '西南' }), s)
+    const m = await addEntry(lockOf(report, 'q', 'g', 2000), s)
+    setOutcome(m.entry.id, outcome({ time: '02:00' }), s)
+    const log = loadOracleLog(s)
+    expect(hitsOf(log.entries[0])).toEqual({ hour: true, direction: true })
+    expect(statsOf(log, 'liuren')).toMatchObject({ filledIn: 1, hour: { filled: 1, hits: 1 } })
+    expect(statsOf(log, 'meihua').filledIn).toBe(1)
+    expect(statsOf(log).filledIn).toBe(2)
   })
 })
