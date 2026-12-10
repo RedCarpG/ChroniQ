@@ -15,6 +15,7 @@ import {
   ORACLE_LOG_KEY,
   planOracleImport,
   removeEntry,
+  replaceOracleLog,
   setOutcome,
   statsOf,
   type Outcome,
@@ -150,5 +151,23 @@ describe('六壬 in 占验记录', () => {
     expect(statsOf(log, 'liuren')).toMatchObject({ filledIn: 1, hour: { filled: 1, hits: 1 } })
     expect(statsOf(log, 'meihua').filledIn).toBe(1)
     expect(statsOf(log).filledIn).toBe(2)
+  })
+})
+
+describe('another version in another tab (预览 and 正式 share storage)', () => {
+  it('keeps a 占法 it does not know (system qimen) and unknown fields when adding, filling in, deleting, importing', async () => {
+    const s = memory()
+    const qimen = { id: 'q', digest: 'x', locked: { system: 'qimen', at: 1 } }
+    s.setItem(ORACLE_LOG_KEY, JSON.stringify({ entries: [qimen], deleted: 0, future: { a: 1 } }))
+    const { entry } = await addEntry(lockOf(report, 'q', 'g', 1000), s)
+    expect(loadOracleLog(s).entries).toHaveLength(1)
+    let raw = JSON.parse(s.getItem(ORACLE_LOG_KEY)!)
+    expect(raw.entries).toEqual([qimen, expect.objectContaining({ id: entry.id })])
+    expect(raw.future).toEqual({ a: 1 })
+    setOutcome(entry.id, outcome({ time: '12:00' }), s)
+    removeEntry(entry.id, s)
+    replaceOracleLog({ entries: [], deleted: 3 }, s)
+    raw = JSON.parse(s.getItem(ORACLE_LOG_KEY)!)
+    expect(raw).toEqual({ entries: [qimen], deleted: 3, future: { a: 1 } })
   })
 })

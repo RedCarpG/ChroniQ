@@ -150,9 +150,25 @@ export function loadOracleLog(storage: Pick<Storage, 'getItem'> = localStorage):
   }
 }
 
-function store(log: OracleLog, storage: Pick<Storage, 'setItem'>): boolean {
+/** What is stored that this version does not read: entries it does not know (a 占法 added by a newer
+ *  version, open in another tab: the 预览 and 正式 sites share storage) or that fail its checks, and
+ *  fields it does not know. Kept as they are when writing back, so an older tab does not wipe them. */
+function unread(storage: Pick<Storage, 'getItem'>): { entries: unknown[]; rest: Record<string, unknown> } {
   try {
-    storage.setItem(ORACLE_LOG_KEY, JSON.stringify({ entries: log.entries.slice(-ORACLE_LOG_LIMIT), deleted: log.deleted }))
+    const raw = JSON.parse(storage.getItem(ORACLE_LOG_KEY) ?? 'null') as Record<string, unknown> | null
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { entries: [], rest: {} }
+    const { entries, deleted: _, ...rest } = raw
+    return { entries: Array.isArray(entries) ? entries.filter((e) => !isLogEntry(e)) : [], rest }
+  } catch {
+    return { entries: [], rest: {} }
+  }
+}
+
+function store(log: OracleLog, storage: Pick<Storage, 'getItem' | 'setItem'>): boolean {
+  try {
+    const kept = unread(storage)
+    // the limit counts only the entries this version knows
+    storage.setItem(ORACLE_LOG_KEY, JSON.stringify({ ...kept.rest, entries: [...kept.entries, ...log.entries.slice(-ORACLE_LOG_LIMIT)], deleted: log.deleted }))
     return true
   } catch {
     return false
@@ -235,7 +251,7 @@ export function removeEntry(id: string, storage: Storage = localStorage): Oracle
   return next
 }
 
-export function replaceOracleLog(log: OracleLog, storage: Pick<Storage, 'setItem'> = localStorage): boolean {
+export function replaceOracleLog(log: OracleLog, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): boolean {
   return store(log, storage)
 }
 
