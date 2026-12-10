@@ -4,6 +4,8 @@
 // against the asker's own guesses at the top; export and import at the foot.
 import { useEffect, useRef, useState } from 'react'
 import { castMeihua } from '../../lib/oracle/meihua'
+import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
+import { castXiaoliuren } from '../../lib/oracle/xiaoliuren'
 import { PLACE_CATEGORIES, type PlaceCategory } from '../../lib/oracle/meihuaRules'
 import {
   DIRECTIONS,
@@ -30,9 +32,11 @@ const FILE_ERRORS: Record<OracleLogFileError, string> = {
   newer: '这个文件来自更新版本的星曆，请先刷新页面再导入。',
 }
 
-function hexNames(e: LogEntry): [string, string] | null {
+/** What the entry came to: 本卦 → 变卦 for 梅花, the palace for 小六壬 (worked out again) */
+function entryNames(e: LogEntry): string[] | null {
   try {
-    const c = castMeihua(e.locked.input, e.locked.schools)
+    if (e.locked.system === 'xiaoliuren') return [castXiaoliuren(e.locked.input, e.locked.schools).palace]
+    const c = castMeihua(e.locked.input, e.locked.schools as MeihuaSchoolSettings)
     return [c.ben.name, c.bian.name]
   } catch {
     return null
@@ -226,7 +230,7 @@ export function OracleLogList({
       {log.entries.length > 0 && (
         <ul>
           {[...log.entries].reverse().map((e) => {
-            const names = hexNames(e)
+            const names = entryNames(e)
             return (
               <li key={e.id} className={e.id === openedId ? 'on' : ''}>
                 <button type="button" className="ghost oracle-saved-open" onClick={() => onOpen(e)}>
@@ -234,7 +238,7 @@ export function OracleLogList({
                     {shortDate(e.locked.at)} · {e.digest.slice(0, 8)}
                     {broken.has(e.id) && <em className="oracle-broken"> {t('记录被改动')}</em>}
                   </span>
-                  <strong>{names ? `${term(names[0])} → ${term(names[1])}` : '—'}</strong>
+                  <strong>{names ? names.map((n) => term(n)).join(' → ') : '—'}</strong>
                   <span className="muted">{e.locked.question || t('（没写问题）')}</span>
                   <span className="muted">{e.outcome ? t('已回填') : t('待回填')}</span>
                 </button>

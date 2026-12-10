@@ -29,6 +29,7 @@ vi.mock('../oracle/scene/tableScene', () => ({
   createTableScene: (...args: unknown[]) => createTableScene(...args),
   coinProps: () => ({ kind: 'coins' }),
   rodProps: () => ({ kind: 'rods', lay: () => Promise.resolve() }),
+  palmProps: () => ({ kind: 'palm', count: () => Promise.resolve() }),
 }))
 
 const { OracleView, backsOf } = await import('../oracle/OracleView')
@@ -357,6 +358,26 @@ describe('问事 as a scene: 梅花 (RFC-oracle-lab §3.1)', () => {
     expect(within(panel).queryByText('记入占验')).toBeNull()
     expect(panel.textContent).toContain('记于')
     localStorage.removeItem('chroniq.oracleLog.v1')
+  })
+
+  it('小六壬: the board instead of the coins, three numbers counted, the palace and its findings', async () => {
+    const { container } = render(<OracleView />)
+    await ready(container)
+    await pickSystem(container, '小六壬')
+    expect(scene.setProps).toHaveBeenCalledWith(expect.objectContaining({ kind: 'palm' }))
+    expect(container.querySelector('.o3-rec')).toBeNull()
+    expect(container.querySelector('.o3-mh-in select')).toBeNull()
+    await pickWay(container, '报三个数')
+    scene.props.mockReturnValue({ kind: 'palm', count: vi.fn(() => Promise.resolve()) } as never)
+    fireEvent.change(container.querySelector('.o3-mh-nums')!, { target: { value: '3 5 7' } })
+    await press(container.querySelector<HTMLButtonElement>('.o3-mh-in .o3-toss')!)
+    await isDone(container)
+    const panel = container.querySelector('.o3-result')!
+    // 3 → 速喜, +4 → 大安, +6 → 大安
+    expect(panel.querySelector('.o3-xl-palace')!.textContent).toContain('大安')
+    expect(panel.textContent).toContain('XL-SH-01')
+    expect(panel.textContent).toContain('XL-XR-01')
+    scene.props.mockReturnValue({ kind: 'coins' } as never)
   })
 
   it('says what is wrong with the numbers, and comes back as 周易', async () => {

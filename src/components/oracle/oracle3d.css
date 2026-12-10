@@ -290,6 +290,14 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-mh-lock .o3-btn { justify-self: start; }
 .o3 select { font-family: var(--o3-serif); }
 
+/* 小六壬: the palace in large, its luck, the three counts */
+.o3-xl-palace { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+.o3-xl .o3-hexname { font-size: 64px; }
+.o3-xl-luck { padding: 2px 8px; font-size: 14px; letter-spacing: 0.2em; border: 1px solid currentColor; }
+.o3-xl-luck.good { color: var(--o3-gold); }
+.o3-xl-luck.bad { color: var(--o3-red); }
+.o3-xl-steps { margin: 0 0 6px; padding-left: 1.4em; font-size: 15px; line-height: 1.8; color: var(--o3-dim); }
+
 @media (min-width: 1360px) {
   :root.right-open:not(.right-full) .o3-backdrop { right: calc(var(--right-w) * var(--ui-zoom)); }
 }

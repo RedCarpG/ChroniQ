@@ -22,7 +22,7 @@ const TOPICS: { topic: Topic; title: string }[] = [
 
 const MOVE: Record<string, string> = { likely: '主动', unlikely: '不动', mixed: '动静未定' }
 
-function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean }) {
+export function FindingItem({ f, conflicted }: { f: Finding; conflicted: boolean }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   return (
@@ -226,7 +226,7 @@ export function MeihuaResult({
 }
 
 /** In the 解读 drawer, above AI 解读: the rules' findings in short, offline */
-export function MeihuaReadingCard({ report }: { report: OracleReport }) {
+export function MeihuaReadingCard({ report, rough }: { report: Pick<OracleReport, 'findings' | 'conflicts'>; rough?: boolean }) {
   const t = useT()
   return (
     <section className="card chart-reading">
@@ -242,7 +242,9 @@ export function MeihuaReadingCard({ report }: { report: OracleReport }) {
           ))}
       </ul>
       {report.conflicts.length > 0 && <p className="muted">{t('有 {n} 处互相矛盾，两边都列在结果面板里。', { n: report.conflicts.length })}</p>}
-      <p className="muted">{t('程序看不到起卦时的外应，按原书「静室占卜」之法，只以五行衰旺、体用断。AI 只解释这些断语，不改卦。')}</p>
+      <p className="muted">
+        {rough ? t('小六壬只看月、日、时，结果很粗。AI 只解释这些断语，不另起课。') : t('程序看不到起卦时的外应，按原书「静室占卜」之法，只以五行衰旺、体用断。AI 只解释这些断语，不改卦。')}
+      </p>
     </section>
   )
 }

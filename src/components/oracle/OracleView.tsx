@@ -17,24 +17,29 @@ import '@fontsource/zcool-xiaowei/400.css'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { meihuaPrompt } from '../../ai/meihuaPrompt'
+import { xiaoliurenPrompt } from '../../ai/xiaoliurenPrompt'
+import { castXiaoliuren, PALACES } from '../../lib/oracle/xiaoliuren'
+import { xiaoliurenReport, type XiaoliurenReport } from '../../lib/oracle/xiaoliurenRules'
+import type { MeihuaSchoolSettings } from '../../lib/oracle/meihuaSchools'
 import { yijingPrompt } from '../../ai/yijingPrompt'
 import { castMeihua, type MeihuaInput } from '../../lib/oracle/meihua'
 import { meihuaReport, type OracleReport, type Posture, type QuestionType } from '../../lib/oracle/meihuaRules'
 import { loadMeihuaSchools } from '../../lib/oracle/meihuaSchools'
-import { addEntry, loadOracleLog, lockOf, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
+import { addEntry, loadOracleLog, lockOf, lockOfXiaoliuren, removeEntry, setOutcome, type LogEntry, type OracleLog } from '../../lib/oracle/oracleLog'
 import { castFromValues, tossCoins, tossYarrow, type LineValue, type Random } from '../../lib/oracle/yijing'
 import { addCast, loadLog, removeCast, setNote, type CastMethod, type SavedCast } from '../../lib/oracle/yijingLog'
 import { seeded } from '../../lib/oracle/tossPlan'
-import { useSettings, useT } from '../../settingsContext'
+import { useSettings, useT, useTerm, useZhOut } from '../../settingsContext'
 import { AiAnalysis } from '../AiAnalysis'
 import { RightDrawer, useDrawerWidth } from '../RightDrawer'
-import { loadSystem, MEIHUA_METHODS, METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
+import { loadSystem, MEIHUA_METHODS, METHODS, XL_METHODS, POSTURES, QUESTION_TYPES, saveSystem, SYSTEMS, type MeihuaWay, type OracleSystem } from './methods'
 import { MeihuaReadingCard, MeihuaResult } from './MeihuaResult'
 import { OracleLogList } from './OracleLog'
+import { XiaoliurenResult } from './XiaoliurenResult'
 import { OracleResult } from './OracleResult'
 import { ReadingCard } from './ReadingCard'
 import { SavedList } from './SavedCasts'
-import type { Backs, RodProps, TableScene } from './scene/tableScene'
+import type { Backs, PalmProps, RodProps, TableScene } from './scene/tableScene'
 import './oracle3d.css'
 
 interface Line {
@@ -114,6 +119,9 @@ function nowLocal(): string {
 
 export function OracleView() {
   const t = useT()
+  const term = useTerm()
+  // words drawn on the 3D board are not on the page, so the page's 繁體 pass does not reach them
+  const zhOut = useZhOut()
   // the record's coin marks are one letter in English (heads, tails do not fit a coin)
   const english = useSettings().language === 'en'
   const [question, setQuestion] = useState('')
@@ -151,6 +159,10 @@ export function OracleView() {
   const [openedLog, setOpenedLog] = useState<LogEntry | null>(null)
   const [recordsTab, setRecordsTab] = useState<'saved' | 'log'>(() => (loadSystem() === 'meihua' ? 'log' : 'saved'))
   const mh = system === 'meihua'
+  const xl = system === 'xiaoliuren'
+  /** The ways read by rules (梅花, 小六壬): cast at once from a time or numbers, then a report */
+  const ruled = mh || xl
+  const [xlReport, setXlReport] = useState<XiaoliurenReport | null>(null)
   const [drawerWidth, setDrawerWidth] = useDrawerWidth()
   const wide = useWideWindow()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -237,16 +249,17 @@ export function OracleView() {
     const scene = sceneRef.current
     const mod = sceneMod.current
     if (!scene || !mod) return
-    const want = system === 'meihua' ? 'rods' : 'coins'
+    const want = system === 'meihua' ? 'rods' : system === 'xiaoliuren' ? 'palm' : 'coins'
     if (scene.props().kind === want) return
-    scene.setProps(want === 'rods' ? mod.rodProps() : mod.coinProps())
+    scene.setProps(want === 'rods' ? mod.rodProps() : want === 'palm' ? mod.palmProps(PALACES.map((p) => zhOut(term(p)))) : mod.coinProps())
     // a 梅花 record opened from 周易: its rods laid at once
     const props = scene.props()
     if (want === 'rods' && report && done && props.kind === 'rods') {
       const c = report.cast
       ;(props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
     }
-  }, [system, state, report, done])
+    if (want === 'palm' && xlReport && done && props.kind === 'palm') (props as PalmProps).settle(xlReport.cast.counts)
+  }, [system, state, report, xlReport, done, term, zhOut])
 
   // the 解读 drawer over the whole page (full width, or any width on a narrower window): nothing to draw
   const covered = drawerOpen && (drawerWidth === 'full' || !wide)
@@ -344,6 +357,7 @@ export function OracleView() {
     setSavedId(null)
     setOpened(null)
     setReport(null)
+    setXlReport(null)
     setLoggedId(null)
     setOpenedLog(null)
     sceneRef.current?.reset()
@@ -356,10 +370,10 @@ export function OracleView() {
   }
   const pickSystem = (s: OracleSystem) => {
     if (s === system) return closeSystems()
-    if (!mh && lines.length > 0 && !done && !opened && !switchingSystem) return setSwitchingSystem(s)
+    if (!ruled && lines.length > 0 && !done && !opened && !switchingSystem) return setSwitchingSystem(s)
     setSystem(s)
     saveSystem(s)
-    setRecordsTab(s === 'meihua' ? 'log' : 'saved')
+    setRecordsTab(s === 'yijing' ? 'saved' : 'log')
     clear()
     setMhWhen(nowLocal())
     closeSystems()
@@ -379,6 +393,7 @@ export function OracleView() {
     const n0 = nowLocal()
     const at = (m ?? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(n0))!
     const clock = { year: +at[1], month: +at[2], day: +at[3], hour: +at[4], minute: +at[5] }
+    if (xl) return void castXl(clock)
     const input: MeihuaInput = mhWay === 'numbers' ? { method: 'numbers', at: clock, numbers: (mhNumbers.match(/\d+/g) ?? []).map(Number) } : { method: 'time', at: clock }
     let r: OracleReport
     try {
@@ -402,11 +417,35 @@ export function OracleView() {
       setBusy(false)
     }, reduce || !rods ? 300 : 900)
   }
+  // 小六壬: counted first, then the counter hops the board
+  const castXl = async (clock: { year: number; month: number; day: number; hour: number; minute: number }) => {
+    let r: XiaoliurenReport
+    try {
+      const input = mhWay === 'numbers' ? { method: 'numbers' as const, at: clock, numbers: (mhNumbers.match(/\d+/g) ?? []).map(Number) } : { method: 'time' as const, at: clock }
+      r = xiaoliurenReport(castXiaoliuren(input, loadMeihuaSchools()), qType)
+    } catch {
+      setSaid(t('报三个正整数'))
+      return
+    }
+    setBusy(true)
+    setAsked(true)
+    setSaid('')
+    setXlReport(r)
+    const props = sceneRef.current?.props()
+    const palm = props?.kind === 'palm' ? (props as PalmProps) : null
+    if (palm) await palm.count(r.cast.counts)
+    setSaid(t('落{palace}', { palace: term(r.cast.palace) }))
+    timer.current = window.setTimeout(() => {
+      setDone(true)
+      setBusy(false)
+    }, reduce || !palm ? 300 : 700)
+  }
   /** 记入占验: lock the cast shown with the asker's guess */
   const lockReport = async (guess: string) => {
-    if (!report || loggedId || openedLog) return
+    const locked = xl ? xlReport && lockOfXiaoliuren(xlReport, question, guess) : report && lockOf(report, question, guess)
+    if (!locked || loggedId || openedLog) return
     try {
-      const { log: next, entry } = await addEntry(lockOf(report, question, guess))
+      const { log: next, entry } = await addEntry(locked)
       setOracleLog(next)
       setLoggedId(entry.id)
     } catch {
@@ -415,17 +454,20 @@ export function OracleView() {
   }
   /** One opened from 占验记录: worked out again from what was locked, laid out without the rods' play */
   const openLog = (e: LogEntry) => {
-    let r: OracleReport
+    let r: OracleReport | null = null
+    let x: XiaoliurenReport | null = null
     try {
-      r = meihuaReport(castMeihua(e.locked.input, e.locked.schools), e.locked.questionType, e.locked.posture)
+      if (e.locked.system === 'xiaoliuren') x = xiaoliurenReport(castXiaoliuren(e.locked.input, e.locked.schools), e.locked.questionType)
+      else r = meihuaReport(castMeihua(e.locked.input, e.locked.schools as MeihuaSchoolSettings), e.locked.questionType, e.locked.posture)
     } catch {
       return
     }
     clearTimeout(timer.current)
-    if (!mh) {
-      setSystem('meihua')
-      saveSystem('meihua')
+    if (system !== e.locked.system) {
+      setSystem(e.locked.system)
+      saveSystem(e.locked.system)
     }
+    setXlReport(x)
     setLines([])
     setOpened(null)
     setReport(r)
@@ -438,6 +480,8 @@ export function OracleView() {
     setDone(true)
     setRecordsOpen(false)
     const props = sceneRef.current?.props()
+    if (x && props?.kind === 'palm') (props as PalmProps).settle(x.cast.counts)
+    if (!r) return
     const c = r.cast
     if (props?.kind === 'rods') (props as RodProps).settle({ sums: [c.upperStep.sum, c.lowerStep.sum, c.movingStep.sum], ben: c.ben.bits, hu: c.hu.bits, bian: c.bian.bits, moving: c.moving })
   }
@@ -473,8 +517,19 @@ export function OracleView() {
   const shownQuestion = opened ? opened.question : question.trim()
   const shownMethod = opened ? opened.method : method
   const aiPrompt = useMemo(
-    () => (mh ? (report && done ? meihuaPrompt(question.trim(), report) : null) : cast && done ? yijingPrompt(shownQuestion, cast, shownMethod) : null),
-    [mh, report, question, cast, done, shownQuestion, shownMethod],
+    () =>
+      mh
+        ? report && done
+          ? meihuaPrompt(question.trim(), report)
+          : null
+        : xl
+          ? xlReport && done
+            ? xiaoliurenPrompt(question.trim(), xlReport)
+            : null
+          : cast && done
+            ? yijingPrompt(shownQuestion, cast, shownMethod)
+            : null,
+    [mh, xl, report, xlReport, question, cast, done, shownQuestion, shownMethod],
   )
   const n = lines.length
   const current = METHODS.find((m) => m.method === method)!
@@ -482,6 +537,10 @@ export function OracleView() {
   const hint =
     state === 'loading'
       ? t('点灯中')
+      : xl
+        ? mhWay === 'time'
+          ? t('默念所问，按此刻起课（时间可改）')
+          : t('报三个正整数，空格隔开')
       : mh
         ? mhWay === 'time'
           ? t('默念所问，按此刻起卦（时间可改）')
@@ -499,7 +558,7 @@ export function OracleView() {
             : ''
 
   return (
-    <div className={`o3${mh ? ' mh' : ''}${done ? ' done' : ''}${state === 'flat' ? ' flat' : ''}${recordsOpen ? ' records' : ''}`}>
+    <div className={`o3${ruled ? ' mh' : ''}${done ? ' done' : ''}${state === 'flat' ? ' flat' : ''}${recordsOpen ? ' records' : ''}`}>
       {createPortal(
         <div ref={backdropRef} className="o3-backdrop" aria-hidden="true">
           <canvas ref={canvasRef} className="o3-canvas" />
@@ -519,10 +578,10 @@ export function OracleView() {
             onClick={() => setRecordsOpen(!recordsOpen)}
           >
             {t('记录')}
-            {(mh ? oracleLog.entries.length : log.length) > 0 && <span className="o3-count">{mh ? oracleLog.entries.length : log.length}</span>}
+            {(ruled ? oracleLog.entries.length : log.length) > 0 && <span className="o3-count">{ruled ? oracleLog.entries.length : log.length}</span>}
           </button>
         </div>
-        <p className="o3-sub">{mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
+        <p className="o3-sub">{xl ? t('掌上六宫，数月日时') : mh ? t('按时或报数起卦，看体用与何时何方') : t('三枚铜钱，六掷成卦')}</p>
         <div className="o3-way o3-systems-way">
           <button
             ref={systemsButton}
@@ -581,7 +640,7 @@ export function OracleView() {
             onClick={() => (methodsOpen ? closeMethods() : setMethodsOpen(true))}
           >
             <span>{t('起卦方式')}</span>
-            {t(mh ? MEIHUA_METHODS.find((m) => m.method === mhWay)!.short : current.short)}
+            {t(ruled ? (xl ? XL_METHODS : MEIHUA_METHODS).find((m) => m.method === mhWay)!.short : current.short)}
           </button>
           {methodsOpen && (
             <div ref={methodsRef} className="o3-methods" role="dialog" aria-label={t('起卦方式')}>
@@ -597,9 +656,9 @@ export function OracleView() {
                     </button>
                   </div>
                 </div>
-              ) : mh ? (
+              ) : ruled ? (
                 <div role="radiogroup" aria-label={t('起卦方式')}>
-                  {MEIHUA_METHODS.map((m) => (
+                  {(xl ? XL_METHODS : MEIHUA_METHODS).map((m) => (
                     <button
                       key={m.method}
                       type="button"
@@ -646,7 +705,7 @@ export function OracleView() {
             autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault()
-              if (mh) void castMh()
+              if (ruled) void castMh()
               else if (method === 'coins') void toss()
               else if (method === 'yarrow') yarrow()
             }}
@@ -657,7 +716,7 @@ export function OracleView() {
         <p className="o3-caution">{t('仅供参考，不要用它推测或打听别人的行踪。')}</p>
       </header>
 
-      {!mh && (
+      {!ruled && (
         <ol className="o3-rec" aria-label={t('六爻记录，初爻在下')}>
           {POSITIONS.map((pos, i) => {
             const l = lines[i]
@@ -693,7 +752,7 @@ export function OracleView() {
         </ol>
       )}
 
-      {!mh && (
+      {!ruled && (
         <div className="o3-legend">
           {n > 0 && n < 6 && !opened && (
             <button type="button" className="o3-chip o3-restart" onClick={clear}>
@@ -712,7 +771,7 @@ export function OracleView() {
         <p className="o3-say" aria-live="polite">
           {said}
         </p>
-        {mh ? (
+        {ruled ? (
           <form
             className="o3-mh-in"
             autoComplete="off"
@@ -731,19 +790,21 @@ export function OracleView() {
             <div className="o3-mh-row">
               <input type="datetime-local" value={mhWhen} aria-label={t('起卦时间')} onChange={(e) => setMhWhen(e.target.value)} />
               {mhWay === 'numbers' && (
-                <input className="o3-mh-nums" value={mhNumbers} inputMode="numeric" maxLength={40} aria-label={t('报数')} placeholder={t('如 7 8')} onChange={(e) => setMhNumbers(e.target.value)} />
+                <input className="o3-mh-nums" value={mhNumbers} inputMode="numeric" maxLength={40} aria-label={t('报数')} placeholder={xl ? t('如 3 5 7') : t('如 7 8')} onChange={(e) => setMhNumbers(e.target.value)} />
               )}
-              <select value={posture} aria-label={t('起卦时你在')} onChange={(e) => setPosture(e.target.value as Posture | '')}>
-                <option value="">{t('起卦时你在…（可不选）')}</option>
-                {POSTURES.map((p) => (
-                  <option key={p.posture} value={p.posture}>
-                    {t(p.short)}
-                  </option>
-                ))}
-              </select>
+              {mh && (
+                <select value={posture} aria-label={t('起卦时你在')} onChange={(e) => setPosture(e.target.value as Posture | '')}>
+                  <option value="">{t('起卦时你在…（可不选）')}</option>
+                  {POSTURES.map((p) => (
+                    <option key={p.posture} value={p.posture}>
+                      {t(p.short)}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <button type="submit" className="o3-toss" disabled={busy || state === 'loading' || done}>
-              {t('起卦')}
+              {xl ? t('起课') : t('起卦')}
             </button>
           </form>
         ) : method === 'coinsByHand' ? (
@@ -778,8 +839,20 @@ export function OracleView() {
         {state === 'flat' && <p className="o3-flat-note">{t('这台设备画不了三维画面，照样可以起卦。')}</p>}
       </div>
 
-      <section ref={panelRef} className="o3-result" aria-label={mh ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
-        {mh ? (
+      <section ref={panelRef} className="o3-result" aria-label={ruled ? t('卦象和断语') : t('卦象和经文')} aria-hidden={!done} inert={!done}>
+        {xl ? (
+          xlReport && (
+            <XiaoliurenResult
+              report={xlReport}
+              question={question.trim()}
+              savedAt={openedLog?.locked.at}
+              logged={!!loggedId}
+              onLog={openedLog ? undefined : (g) => void lockReport(g)}
+              onAi={() => setDrawerOpen(true)}
+              onAgain={again}
+            />
+          )
+        ) : mh ? (
           report && (
             <MeihuaResult
               report={report}
@@ -851,14 +924,16 @@ export function OracleView() {
       <RightDrawer label={t('解读')} open={drawerOpen} onOpenChange={setDrawerOpen} width={drawerWidth} onWidthChange={setDrawerWidth}>
         {mh && report && done ? (
           <MeihuaReadingCard report={report} />
-        ) : !mh && cast && done ? (
+        ) : xl && xlReport && done ? (
+          <MeihuaReadingCard report={xlReport} rough />
+        ) : !ruled && cast && done ? (
           <ReadingCard cast={cast} />
         ) : (
           <section className="card chart-reading">
             <p className="muted">{t('起好一卦后，这里会说明该读哪几句经文，也可以请 AI 解读。')}</p>
           </section>
         )}
-        <AiAnalysis id={mh ? 'oracle-meihua-ai' : 'oracle-ai'} prompt={aiPrompt} />
+        <AiAnalysis id={mh ? 'oracle-meihua-ai' : xl ? 'oracle-xiaoliuren-ai' : 'oracle-ai'} prompt={aiPrompt} />
       </RightDrawer>
     </div>
   )

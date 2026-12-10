@@ -482,6 +482,16 @@ M1→M2 和 M3 可以先后任意；M4 之后 M5、M6 互不依赖；M7 收尾�
 
 ### 13.4 任务（问事占法开发会话的第 2 步）
 
+**做了**（2026-12-10，`feature/oracle-divination`）：`xiaoliuren.ts`（起法，12×30×12 穷举，和 tyme4ts 的 `getMinorRen()` 按时核对 400 个时刻，五行、吉凶和 tyme4ts 的 `MinorRen` 一致）、`xiaoliurenRules.ts`（XL-JX、SH、XR、WX、FX、JZ 六条）、`palmPlan.ts` + `palmProps.ts`（六格木盘、棋子按段跳）、`XiaoliurenResult.tsx`、`src/ai/xiaoliurenPrompt.ts`；「占法」第三项、占验记录支持小六壬（`system: 'xiaoliuren'`）；菜单说明加上小六壬；schools.md 新增「小六壬」；features.md、SPEC 中英。
+
+**和上面不一样的地方：**
+
+- 诀文没核对到刊本（维基文库的搜索这次被限流，也没找到收录的本子），所以 XL-SH、XL-XR 写成白话大意、标 C、没有「原文」引文；13.2 节表里的「原文」改为「流派 C」。核对到以后再把原文短摘补进去、改级。
+- 「求财」「失物」方位和五行方位的矛盾（13.2 XL-FX-01）没做：诀文没核对，不好列。
+- 棋子跳的步数很多时（报数上千）只演最后几圈，落点一样。
+- 盘上的宫名在 `term()` 下：「留连」的「连」不在繁體字表里（字表由 `scripts/terms.ts` 收集的专有名词生成），简体界面里专有名词默认繁體时会显示「留连」。要把六宫名加进 `scripts/terms.ts` 再跑 `gen:trad`，不在这次的写入范围。
+
+
 | # | 任务 | 验收 |
 |---|---|---|
 | X1 | 核对诀文出处；`xiaoliuren.ts`、`xiaoliurenRules.ts`、测试；schools.md 补小六壬 | 穷举、规则用例、`npm test` |

@@ -11,12 +11,16 @@ import type { MeihuaInput } from './meihua'
 import type { Move, OracleReport, PlaceCategory, Posture, QuestionType } from './meihuaRules'
 import { PLACE_CATEGORIES } from './meihuaRules'
 import type { MeihuaSchoolSettings } from './meihuaSchools'
+import type { CastTimeSchools } from './castTime'
+import type { XiaoliurenInput } from './xiaoliuren'
+import type { XiaoliurenReport } from './xiaoliurenRules'
 import { BRANCHES, type Branch } from './trigrams'
 
 export const ORACLE_LOG_KEY = 'chroniq.oracleLog.v1'
 export const ORACLE_LOG_LIMIT = 500
 
-export type LogSystem = 'meihua'
+export type LogSystem = 'meihua' | 'xiaoliuren'
+const SYSTEMS: LogSystem[] = ['meihua', 'xiaoliuren']
 export const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] as const
 export type Direction = (typeof DIRECTIONS)[number]
 
@@ -28,12 +32,13 @@ export interface Locked {
   questionType: QuestionType
   /** The asker's own guess before casting (the common-sense baseline) */
   guess: string
-  input: MeihuaInput
-  schools: MeihuaSchoolSettings
+  input: MeihuaInput | XiaoliurenInput
+  /** 梅花's settings; 小六壬 keeps only the time ones */
+  schools: MeihuaSchoolSettings | CastTimeSchools
   posture?: Posture
   engine: string
   rulesVersion: string
-  candidates: OracleReport['candidates']
+  candidates: OracleReport['candidates'] | XiaoliurenReport['candidates']
 }
 
 export interface Outcome {
@@ -114,7 +119,7 @@ export function isLogEntry(v: unknown): v is LogEntry {
     isStr(e.digest) &&
     !!l &&
     typeof l === 'object' &&
-    l.system === 'meihua' &&
+    SYSTEMS.includes(l.system as LogSystem) &&
     typeof l.at === 'number' &&
     isStr(l.question) &&
     isStr(l.guess) &&
@@ -172,6 +177,23 @@ export function lockOf(report: OracleReport, question: string, guess: string, at
   }
 }
 
+/** What to lock for a 小六壬 count */
+export function lockOfXiaoliuren(report: XiaoliurenReport, question: string, guess: string, at = Date.now()): Locked {
+  const c = report.cast
+  return {
+    system: 'xiaoliuren',
+    at,
+    question: question.trim(),
+    questionType: report.questionType,
+    guess: guess.trim(),
+    input: c.input,
+    schools: c.schools,
+    engine: c.engine,
+    rulesVersion: report.rulesVersion,
+    candidates: report.candidates,
+  }
+}
+
 export async function addEntry(locked: Locked, storage: Storage = localStorage): Promise<{ log: OracleLog; entry: LogEntry }> {
   const entry: LogEntry = { id: newId(), locked, digest: await digestOf(locked) }
   const log = loadOracleLog(storage)
@@ -223,7 +245,7 @@ export function hitsOf(entry: LogEntry): Hits {
   if (o.time && c.hours.length) h.hour = c.hours.some((x) => x.branch === branchOfTime(o.time!))
   if (o.direction && o.direction !== '不确定' && c.directions.length) h.direction = c.directions.some((d) => d.dir === o.direction)
   if (o.place && c.places.length) h.place = c.places.some((p) => p.category === o.place)
-  if (o.moved !== null && c.move && c.move !== 'mixed') h.move = (c.move as Move) === (o.moved ? 'likely' : 'unlikely')
+  if (o.moved !== null && 'move' in c && c.move && c.move !== 'mixed') h.move = (c.move as Move) === (o.moved ? 'likely' : 'unlikely')
   return h
 }
 
