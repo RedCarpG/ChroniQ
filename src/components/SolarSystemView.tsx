@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SIGN_ELEMENT, SIGN_GLYPHS, SIGNS } from '../lib/astrology'
+import { SIGN_GLYPHS, SIGNS } from '../lib/astrology'
 import { enDate } from '../lib/calendar'
 import { zodiacStars } from '../lib/eclipticStars'
 import { PLANETS, lightTime, orbits, planetEvents, planetsAt, retroSpans, seenTrail, type PlanetEvent, type PlanetEventKind, type PlanetKey, type PlanetPosition } from '../lib/solarSystem'
@@ -8,6 +8,7 @@ import { useSettings, useT } from '../settingsContext'
 import { DateParts } from './BirthForm'
 import { TitleMark } from './Logo'
 import { BODY_COLOUR } from './bodyColours'
+import { paintSpace } from './spaceBackdrop'
 import { Immersive, useNarrow, WhenButton, type Frame } from './Immersive'
 
 const C = 200
@@ -52,6 +53,12 @@ const GRID = [0.25, 0.5, 1, 1.5, 2, 3, 5, 10, 20, 30, 40, 50]
 const SPEEDS = [1, 7, 30, 365]
 
 const pad = (n: number) => String(n).padStart(2, '0')
+/** A colour ('#rrggbb') in less light: towards the dark of space by `light` (1 the colour itself) */
+const dim = (hex: string, light: number) => {
+  const n = parseInt(hex.slice(1), 16)
+  const mix = (c: number, dark: number) => Math.round(dark + (c - dark) * light).toString(16).padStart(2, '0')
+  return `#${mix(n >> 16, 5)}${mix((n >> 8) & 255, 7)}${mix(n & 255, 13)}`
+}
 
 /**
  * 太阳系: the planets on their orbits, seen from above the ecliptic (north up out of the page, so they
@@ -316,26 +323,34 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
           onPointerCancel={gestures.onPointerUp}
         >
           <defs>
+            {/* The Sun as a photograph shows it: white, a little warmer and darker at its edge,
+                and a tight glow falling off fast, not an orange ball */}
             <radialGradient id="orrery-sun-core">
-              <stop offset="0" stopColor="#fffbea" />
-              <stop offset="0.55" stopColor="#ffd34d" />
-              <stop offset="1" stopColor="#ff9d2e" />
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.6" stopColor="#fff8e8" />
+              <stop offset="0.88" stopColor="#ffe9bd" />
+              <stop offset="1" stopColor="#f7d08a" />
             </radialGradient>
             <radialGradient id="orrery-sun-glow">
-              <stop offset="0" stopColor="#ffcf4a" stopOpacity="0.5" />
-              <stop offset="0.35" stopColor="#ff9d2e" stopOpacity="0.16" />
-              <stop offset="1" stopColor="#ff9d2e" stopOpacity="0" />
+              <stop offset="0" stopColor="#fff4dc" stopOpacity="0.55" />
+              <stop offset="0.22" stopColor="#ffe8c0" stopOpacity="0.2" />
+              <stop offset="0.5" stopColor="#ffdca6" stopOpacity="0.06" />
+              <stop offset="1" stopColor="#ffdca6" stopOpacity="0" />
             </radialGradient>
             <radialGradient id="orrery-space">
-              <stop offset="0" stopColor="#0d1326" stopOpacity="0.85" />
-              <stop offset="0.82" stopColor="#0b1022" stopOpacity="0.55" />
-              <stop offset="1" stopColor="#0b1022" stopOpacity="0" />
+              <stop offset="0" stopColor="#04060b" stopOpacity="0.8" />
+              <stop offset="0.82" stopColor="#04060b" stopOpacity="0.55" />
+              <stop offset="1" stopColor="#04060b" stopOpacity="0" />
             </radialGradient>
-            {PLANETS.map((p) => (
-              <radialGradient key={p.key} id={`orrery-glow-${p.key}`}>
-                <stop offset="0" stopColor={BODY_COLOUR[p.key]} stopOpacity="0.45" />
-                <stop offset="1" stopColor={BODY_COLOUR[p.key]} stopOpacity="0" />
-              </radialGradient>
+            {/* Each planet lit from the Sun: its colour on the near side, shading off across the
+                terminator to its night side (turned towards the Sun as it goes round) */}
+            {shown.map((p) => (
+              <linearGradient key={p.key} id={`orrery-shade-${p.key}`} gradientTransform={`rotate(${(-p.lon).toFixed(1)} 0.5 0.5)`}>
+                <stop offset="0" stopColor={BODY_COLOUR[p.key]} />
+                <stop offset="0.42" stopColor={BODY_COLOUR[p.key]} />
+                <stop offset="0.62" stopColor={dim(BODY_COLOUR[p.key], 0.42)} />
+                <stop offset="1" stopColor={dim(BODY_COLOUR[p.key], 0.16)} />
+              </linearGradient>
             ))}
           </defs>
           <ellipse className="orrery-bg" cx={C} cy={C} rx={R_Z2 + 14} ry={(R_Z2 + 14) * sq} fill="url(#orrery-space)" />
@@ -345,7 +360,7 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               const [gx, gy] = polar(i * 30 + 15, R_ZMID)
               const on = focused && Math.floor(focused.geo / 30) === i
               return (
-                <g key={name} className={`orrery-sign ${SIGN_ELEMENT[i]}${on ? ' on' : ''}`}>
+                <g key={name} className={`orrery-sign${on ? ' on' : ''}`}>
                   <path d={sector(i * 30, i * 30 + 30)} />
                   <text x={gx} y={gy} textAnchor="middle" dominantBaseline="central">
                     {SIGN_GLYPHS[i]}
@@ -389,7 +404,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               key={p.key}
               className={`orrery-orbit${focus === p.key ? ' on' : ''}`}
               points={orbitPoints[p.key]}
-              stroke={BODY_COLOUR[p.key]}
+              // Each orbit a fine grey line; the chosen one in its planet's colour
+              stroke={focus === p.key ? BODY_COLOUR[p.key] : undefined}
               pathLength={1}
             />
           ))}
@@ -458,14 +474,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
                   {` · ${seenText(p)}`}
                 </title>
                 <circle cx={x} cy={y} r={11} className="orrery-hit" />
-                <circle cx={x} cy={y} r={12} fill={`url(#orrery-glow-${p.key})`} className="orrery-glow" />
-                <circle cx={x} cy={y} r={size(p)} fill={BODY_COLOUR[p.key]} />
                 {/* Seen from above, each is lit on the side toward the Sun */}
-                <path
-                  className="orrery-night"
-                  d={`M0 ${-size(p)}A${size(p)} ${size(p)} 0 0 1 0 ${size(p)}Z`}
-                  transform={`translate(${x} ${y}) rotate(${(-p.lon).toFixed(1)})`}
-                />
+                <circle cx={x} cy={y} r={size(p)} fill={`url(#orrery-shade-${p.key})`} />
                 {p.key === 'saturn' && <ellipse cx={x} cy={y} rx={9} ry={3} className="orrery-ring" />}
                 {named && (
                   <text x={x} y={y - 9} textAnchor="middle" className="orrery-name">
@@ -731,8 +741,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
 }
 
 /**
- * Deep space behind the map: stars scattered by a fixed seed (the same every time), a faint band of
- * the Milky Way across. Drawn again only when the window changes size.
+ * Deep space behind the map: a stretch of the real sky, the Milky Way across it with the stars where
+ * they are (spaceBackdrop). Drawn again only when the window changes size.
  */
 function SpaceStars() {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -748,41 +758,7 @@ function SpaceStars() {
       canvas.height = Math.round(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const bg = ctx.createRadialGradient(w * 0.45, h * 0.5, 0, w * 0.45, h * 0.5, Math.max(w, h) * 0.75)
-      bg.addColorStop(0, '#111830')
-      bg.addColorStop(0.55, '#0a0f20')
-      bg.addColorStop(1, '#04060d')
-      ctx.fillStyle = bg
-      ctx.fillRect(0, 0, w, h)
-      // The Milky Way: a soft band from the upper left down to the lower right
-      ctx.save()
-      ctx.translate(w / 2, h / 2)
-      ctx.rotate(0.42)
-      const band = ctx.createLinearGradient(0, -h * 0.22, 0, h * 0.22)
-      band.addColorStop(0, 'rgba(139,131,197,0)')
-      band.addColorStop(0.5, 'rgba(170,160,220,0.09)')
-      band.addColorStop(1, 'rgba(139,131,197,0)')
-      ctx.fillStyle = band
-      ctx.fillRect(-w, -h * 0.22, w * 2, h * 0.44)
-      ctx.restore()
-      let seed = 23
-      const rnd = () => {
-        seed = (seed * 16807) % 2147483647
-        return seed / 2147483647
-      }
-      const count = Math.round((w * h) / 2600)
-      for (let i = 0; i < count; i++) {
-        const x = rnd() * w
-        const y = rnd() * h
-        const r = 0.3 + rnd() ** 4 * 1.5
-        ctx.globalAlpha = 0.12 + rnd() ** 2 * 0.7
-        ctx.fillStyle = rnd() < 0.15 ? '#ffe2bd' : rnd() < 0.3 ? '#c8d6ff' : '#f4efe2'
-        ctx.beginPath()
-        ctx.arc(x, y, r, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.globalAlpha = 1
+      paintSpace(ctx, w, h, dpr)
     }
     draw()
     window.addEventListener('resize', draw)

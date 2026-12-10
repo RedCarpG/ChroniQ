@@ -8,38 +8,12 @@ export { C, R } from './skyGeometry'
 
 import { CLOUD_CELL, cloudLight } from '../lib/sky'
 
-/** The stars' colours by B−V, soft as the eye sees them: blue-white to pale orange */
-export const PALETTE = ['#bccdff', '#d6e1ff', '#f2f4ff', '#fff6e8', '#ffe9cf', '#ffd9b3', '#ffc79a']
-export const colourIndex = (bv: number) =>
-  bv < -0.1 ? 0 : bv < 0.15 ? 1 : bv < 0.45 ? 2 : bv < 0.75 ? 3 : bv < 1.1 ? 4 : bv < 1.5 ? 5 : 6
-export const starColour = (bv: number) => PALETTE[colourIndex(bv)]
-/**
- * A star as a point of light rather than a disc: brightest at the centre and falling off into a
- * glow, as a star looks through the air (the eye's, or a lens's, spread of a point). As gradient
- * stops: offset, how much white in the colour, opacity. The SVG's named stars use the same.
- */
-export const PSF: [number, number, number][] = [
-  [0, 1, 1],
-  [0.1, 0.6, 1],
-  [0.2, 0.25, 0.75],
-  [0.34, 0, 0.3],
-  [0.55, 0, 0.09],
-  [0.8, 0, 0.025],
-  [1, 0, 0],
-]
+export { PALETTE, colourIndex, starColour, PSF, mixWhite } from './starLight'
+import { PALETTE, PSF, colourIndex, mixWhite } from './starLight'
+
 /** A star's light: the radius its glow reaches (map units at the full view) and its strength, by magnitude */
 export const glowRadius = (mag: number) => 2.2 * Math.max(0.42, 3.2 - 0.5 * mag)
 export const starAlpha = (mag: number) => Math.min(1, Math.max(0.2, 1.12 - 0.14 * mag))
-
-/** A colour ('#rrggbb') mixed with an amount of white */
-export function mixWhite(hex: string, white: number) {
-  const n = parseInt(hex.slice(1), 16)
-  const mix = (c: number) =>
-    Math.round(c + (255 - c) * white)
-      .toString(16)
-      .padStart(2, '0')
-  return `#${mix(n >> 16)}${mix((n >> 8) & 255)}${mix(n & 255)}`
-}
 
 /** A star's picture in a colour at a size (device pixels across, odd, so its centre is a pixel's),
  *  drawn once: copied to the canvas as it is, much quicker than scaling a picture for every star */
@@ -119,10 +93,10 @@ export interface SkyCanvasScene {
 const Q = 4
 const DPR_MAX = 2
 const RAD = Math.PI / 180
-const BAND_COLOUR = { haze: '#7f8fc8', body: '#aab6e0', core: '#efe6d2' }
+const BAND_COLOUR = { haze: '#8a8f9e', body: '#b7bac4', core: '#efe6d2' }
 /** The star clouds' points: their brightness levels, and colours (bluish, and warm towards the bulge) */
 const LEVELS = 4
-const CLOUD_COLOUR = ['#cdd7ff', '#ffe3bf']
+const CLOUD_COLOUR = ['#d6dbea', '#ffe3bf']
 const FIELD_COLOUR = ['#e6ebff', '#fff0de']
 
 const scratch = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
