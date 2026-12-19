@@ -4,7 +4,7 @@
   --surface-2: #f2eee5;
   --card: rgb(251 249 244 / 0.86);
   --text: #2a2f3f;
-  --muted: #7f7d86;
+  --muted: #6f6d76;
   --border: #e1d9ca;
   --accent: #9a7536;
   --on-accent: #fff;
@@ -2257,7 +2257,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .qz-body .qz-dot { fill: currentColor; }
 .qz-body .qz-char { font-size: 22px; fill: currentColor; }
 .qz-body.four .qz-char { font-size: 18px; }
-.qz-body .qz-retro { font-size: 10px; fill: currentColor; opacity: 0.8; }
+.qz-body .qz-retro { font-size: 10px; fill: currentColor; }
 .qz-wheel .qz-heart { fill: var(--surface, transparent); stroke: var(--accent); stroke-width: 1; }
 .qz-wheel .qz-heart-name { font-size: 26px; letter-spacing: 8px; fill: var(--text); }
 .qz-table { width: 100%; border-collapse: collapse; font-size: 14px; }
