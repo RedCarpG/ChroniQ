@@ -5,7 +5,7 @@
 
 :root[data-style='east'], :root[data-style='west'] {
   --text: #ebe3cf;
-  --muted: rgb(235 227 207 / 0.55);
+  --muted: rgb(235 227 207 / 0.72);
   --border: rgb(235 227 207 / 0.12);
   --accent: #dcbc7c;
   --accent-soft: rgb(220 188 124 / 0.12);
@@ -425,7 +425,7 @@
 .tl-s-yun path, .tl-s-xian path { fill: none; stroke-width: 0.8; }
 .tl-s-yun path { stroke: rgb(220 188 124 / 0.32); }
 .tl-s-xian path { stroke: rgb(185 155 232 / 0.32); }
-.tl-scroll-svg :is(.tl-s-yun, .tl-s-xian) text { font-size: 18px; letter-spacing: 0.12em; fill: rgb(235 227 207 / 0.72); }
+.tl-scroll-svg :is(.tl-s-yun, .tl-s-xian) text { font-size: 18px; letter-spacing: 0.12em; fill: rgb(235 227 207 / 0.8); }
 .tl-scroll-svg .tl-s-xian text { font-size: 15px; }
 .tl-s-yun .child path { stroke-dasharray: 2 3; }
 .tl-scroll-svg .tl-s-yun .child text { font-size: 12px; fill: var(--muted); }
@@ -503,7 +503,7 @@
 .ts-cast { display: flex; justify-content: center; align-items: baseline; gap: 14px; min-height: 1.8em; margin: 10px 0 0; font-size: 13px; letter-spacing: 0.14em; color: var(--muted); }
 .ts-cast-line { color: var(--text); animation: ts-cast-in 0.7s ease both; }
 @keyframes ts-cast-in { from { opacity: 0; transform: translateY(4px); } }
-.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.86; }
+.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; }
 .ts-cast button:hover { color: var(--accent); opacity: 1; }
 /* 跳过 / 重看起盘 are small words: on a touch screen the place to tap reaches round them (44px tall) */
 .ts-cast button { position: relative; }
@@ -553,6 +553,7 @@
 .zw-mut.wm-科 { color: var(--water); } .zw-mut.wm-科 rect { fill: var(--water); }
 .zw-mut.wm-忌 { color: var(--bad); } .zw-mut.wm-忌 rect { fill: var(--bad); }
 .zw-star .zw-mut text { fill: #fff; filter: none; }
+.zw-star .zw-mut:is(.wm-禄, .wm-科, .wm-忌) text { fill: var(--on-accent); }
 .zw-wheel .zw-empty { font-size: 12px; letter-spacing: 2px; fill: var(--muted); opacity: 0.6; }
 /* 三方四正 as light, and the pole at the heart */
 .zw-sf polygon, .zw-sf line { fill: rgb(220 188 124 / 0.05); stroke: #f0d9a6; stroke-opacity: 0.85; stroke-width: 1.2; filter: drop-shadow(0 0 5px rgb(220 188 124 / 0.75)); }
@@ -584,7 +585,8 @@
 }
 :root[data-style] .palace-name { letter-spacing: 0.12em; }
 :root[data-style] .mutagen { border-radius: 2px; box-shadow: 0 0 8px currentColor; }
-:root[data-style] .m-禄 { color: #fff; background: #3d8d5a; }
+:root[data-style] .m-禄 { color: var(--on-accent); background: #3d8d5a; }
+:root[data-style] .m-忌 { color: var(--on-accent); }
 /* The heart of the board: a ring sized to the space it has, the chart's particulars inside it */
 :root[data-style] .ziwei-center {
   position: relative; background: none; isolation: isolate; container-type: size;
@@ -772,7 +774,7 @@
 .sa-el.none svg { filter: none; }
 .sign-alchemy-verdict { margin: 18px 8px 0; text-align: center; font-size: 13.5px; line-height: 1.9; color: var(--muted); }
 .sign-alchemy-verdict b { color: var(--text); font-weight: 600; }
-.sign-alchemy-note { display: block; margin-top: 8px; text-align: center; font-size: 11px; opacity: 0.7; }
+.sign-alchemy-note { display: block; margin-top: 8px; text-align: center; font-size: 11px; }
 
 /* ---------- 今日 (TodayScene): the day as one page of the almanac ---------- */
 .today-page.scene { row-gap: 26px; }

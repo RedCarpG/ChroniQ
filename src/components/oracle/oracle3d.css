@@ -14,7 +14,7 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 46%, transparent 45%, rgb(4 3 2 / 0.62) 100%); }
 
 .o3 {
-  --o3-ink: #ebe3cf; --o3-dim: rgb(235 227 207 / 0.66); --o3-faint: rgb(235 227 207 / 0.5); --o3-hair: rgb(235 227 207 / 0.14);
+  --o3-ink: #ebe3cf; --o3-dim: rgb(235 227 207 / 0.66); --o3-faint: rgb(235 227 207 / 0.56); --o3-hair: rgb(235 227 207 / 0.14);
   --o3-gold: #dcbc7c; --o3-goldl: rgb(220 188 124 / 0.42); --o3-red: #e8604a; --o3-panel: rgb(14 10 8 / 0.94);
   --o3-xw: 'ZCOOL XiaoWei', 'Noto Serif SC', serif; --o3-serif: 'Noto Serif SC', 'Songti SC', serif;
   position: relative; height: calc(100dvh / var(--ui-zoom) - 32px - var(--foot-nav-h, 0px)); min-height: 460px;
