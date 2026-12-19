@@ -71,6 +71,11 @@ export default {
     // 八字 dial: 「相冲」 and the other link names sit on a 3.2px dark stroke (paint-order: stroke), which the
     // checker does not see; it measures them against the lit dial behind the stroke
     'low:.bd-link-name',
+    // Faint on purpose, so the eye skips them (user, 2026-12-19): 日历's days of the next and last month,
+    // 紫微's palaces outside the lit 三方四正 (the 命宫's by default in the 一幕) or 格局, and 星盘's element with
+    // no planet in it
+    'low:.day.out', 'low:.zw-wheel.sf-on .zw-sector:not(.sf-self, .sf-opposite, .sf-trine)',
+    'low:.zw-wheel.pt-on .zw-sector:not(.lit)', 'low:.sa-el.none',
     // The 穹顶 (the phone's first view of 天象) is a window on a sky that goes on past the screen:
     // a name half past its edge is cut as a star there is
     'off:canvas.sky-dome',
