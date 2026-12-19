@@ -5,7 +5,7 @@
 
 :root[data-style='east'], :root[data-style='west'] {
   --text: #ebe3cf;
-  --muted: rgb(235 227 207 / 0.55);
+  --muted: rgb(235 227 207 / 0.68);
   --border: rgb(235 227 207 / 0.12);
   --accent: #dcbc7c;
   --accent-soft: rgb(220 188 124 / 0.12);
@@ -503,7 +503,7 @@
 .ts-cast { display: flex; justify-content: center; align-items: baseline; gap: 14px; min-height: 1.8em; margin: 10px 0 0; font-size: 13px; letter-spacing: 0.14em; color: var(--muted); }
 .ts-cast-line { color: var(--text); animation: ts-cast-in 0.7s ease both; }
 @keyframes ts-cast-in { from { opacity: 0; transform: translateY(4px); } }
-.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; opacity: 0.86; }
+.ts-cast button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.1em; cursor: pointer; }
 .ts-cast button:hover { color: var(--accent); opacity: 1; }
 /* 跳过 / 重看起盘 are small words: on a touch screen the place to tap reaches round them (44px tall) */
 .ts-cast button { position: relative; }
@@ -772,7 +772,7 @@
 .sa-el.none svg { filter: none; }
 .sign-alchemy-verdict { margin: 18px 8px 0; text-align: center; font-size: 13.5px; line-height: 1.9; color: var(--muted); }
 .sign-alchemy-verdict b { color: var(--text); font-weight: 600; }
-.sign-alchemy-note { display: block; margin-top: 8px; text-align: center; font-size: 11px; opacity: 0.7; }
+.sign-alchemy-note { display: block; margin-top: 8px; text-align: center; font-size: 11px; }
 
 /* ---------- 今日 (TodayScene): the day as one page of the almanac ---------- */
 .today-page.scene { row-gap: 26px; }

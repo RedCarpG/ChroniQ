@@ -492,7 +492,7 @@ footer .about-badges { margin-left: 0; }
 .day .sub.festival, .day .sub.month { color: var(--festive); }
 .day .sub.term { color: var(--good); }
 /* The calendar's small words at 12px, the floor in DESIGN.md (L1); a phone's cells keep theirs (max-width: 480px) */
-.day .gz { font-size: 12px; line-height: 1.2; color: var(--muted); opacity: 0.8; letter-spacing: 1px; }
+.day .gz { font-size: 12px; line-height: 1.2; color: var(--muted); letter-spacing: 1px; }
 .day.weekend:not(.selected) { background: var(--weekend); }
 .day.weekend:not(.selected):hover { background: var(--surface-2); }
 .day.weekend .num { color: var(--accent); }
@@ -2246,7 +2246,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .qz-wheel .qz-ci .ming text { fill: var(--accent); opacity: 1; }
 .qz-mansion path { fill: transparent; transition: fill 0.4s ease; }
 .qz-mansion line { stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.5; }
-.qz-mansion text { font-size: 15px; fill: var(--muted); opacity: 0.7; }
+.qz-mansion text { font-size: 15px; fill: var(--muted); }
 .qz-mansion.z-east { color: var(--z-east); } .qz-mansion.z-south { color: var(--z-south); }
 .qz-mansion.z-west { color: var(--z-west); } .qz-mansion.z-north { color: var(--z-north); }
 .qz-mansion.lit path { fill: currentColor; fill-opacity: 0.16; }
@@ -2471,8 +2471,8 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 :root[lang='en'] .moon-caption p { letter-spacing: 0.03em; }
 :root .app.immersive .moon-page.calm .imm-toolbar > .imm-glass.moon-bar { background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .moon-page.calm .moon-strip { padding: 0 14px 4px; }
-.moon-page.calm .moon-day:not(.on) { opacity: 0.62; }
-.moon-page.calm .moon-day:hover { opacity: 1; }
+.moon-page.calm .moon-day:not(.on) .moon { opacity: 0.62; }
+.moon-page.calm .moon-day:hover .moon { opacity: 1; }
 .moon-page .imm-panel .moon-month-title { margin: 0 0 6px; }
 .moon-page .moon-place { margin-top: 0; }
 .moon-poster-button { align-self: flex-start; height: 30px; margin: 0; padding: 0 4px; font-size: 13px; }
