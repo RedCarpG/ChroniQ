@@ -58,6 +58,8 @@ export default {
   scenes,
   // 一幕一屏's three screens (docs/development.md), and a phone
   sizes: ['1440x900', '1440x780', '1536x730', '390x844'],
+  // layout-check's default for body text is 4.5:1; this project's bar is 3:1 (docs/DESIGN.md「截图检查」)
+  minContrast: 3,
   themes: plainSet ? ['light', 'dark'] : ['dark'],
   // Meant to be there; why each one, in docs/DESIGN.md「截图检查」
   ignore: [
