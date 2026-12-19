@@ -39,7 +39,7 @@ export const PAGE_GROUPS: {
   {
     title: '占',
     full: '占卜',
-    pages: [{ page: 'oracle', name: '问事', desc: '用《周易》起一卦，读卦辞爻辞' }],
+    pages: [{ page: 'oracle', name: '问事', desc: '起一卦问事：周易、梅花、六壬、小六壬' }],
   },
 ]
 /**

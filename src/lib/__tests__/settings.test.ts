@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { languageFromSearch, loadSettings, searchWithoutLanguage } from '../settings'
+import { applyStyle, languageFromSearch, loadSettings, searchWithoutLanguage } from '../settings'
 
 describe('天书 as the default style', () => {
   beforeEach(() => localStorage.clear())
@@ -91,3 +91,28 @@ describe('the language a link asks for (?lang=)', () => {
     expect(searchWithoutLanguage('')).toBe('')
   })
 })
+
+describe('applyStyle', () => {
+  const root = document.documentElement
+  beforeEach(() => {
+    delete root.dataset.theme
+    delete root.dataset.style
+  })
+
+  it('draws 天书’s pages by night, and leaves the others to the colour mode', () => {
+    applyStyle('tianshu', 'bazi', 'light')
+    expect([root.dataset.style, root.dataset.theme]).toEqual(['east', 'dark'])
+    applyStyle('tianshu', 'oracle', 'light')
+    expect([root.dataset.style, root.dataset.theme]).toEqual([undefined, 'light'])
+    applyStyle('tianshu', 'oracle', 'system')
+    expect(root.dataset.theme).toBeUndefined()
+  })
+
+  it('keeps a night page (问事 as the 3D table) dark in either style, without 天书’s realm', () => {
+    for (const style of ['tianshu', 'classic'] as const) {
+      applyStyle(style, 'oracle', 'light', true)
+      expect([root.dataset.style, root.dataset.theme]).toEqual([undefined, 'dark'])
+    }
+  })
+})
+

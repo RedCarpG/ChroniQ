@@ -57,3 +57,20 @@ describe('the cast as text (for AI 解读)', () => {
     expect(text).toContain('之卦比全文：')
   })
 })
+
+describe('another version in another tab (预览 and 正式 share storage)', () => {
+  it('keeps casts it cannot read when writing back, and caps only its own', () => {
+    const s = memory()
+    const future = { id: 'f', at: 1, question: '', method: 'someNewWay', values: [1] }
+    s.setItem(LOG_KEY, JSON.stringify([future]))
+    const [a] = addCast({ at: 2, question: '问', method: 'coins', values: [7, 8, 9, 6, 7, 8] }, s)
+    setNote(a.id, 'n', s)
+    removeCast('nope', s)
+    expect(loadLog(s)).toHaveLength(1)
+    expect(JSON.parse(s.getItem(LOG_KEY)!)).toEqual([future, expect.objectContaining({ id: a.id, note: 'n' })])
+    for (let i = 0; i < LOG_LIMIT + 5; i++) addCast({ at: 3 + i, question: '', method: 'coins', values: [7, 7, 7, 7, 7, 7] }, s)
+    const raw = JSON.parse(s.getItem(LOG_KEY)!)
+    expect(raw[0]).toEqual(future)
+    expect(raw).toHaveLength(LOG_LIMIT + 1)
+  })
+})
