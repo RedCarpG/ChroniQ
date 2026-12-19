@@ -5,7 +5,7 @@
 ## 先读什么
 
 - [`docs/development.md`](docs/development.md)：技术栈、目录、本地命令，以及几条硬规矩（英文界面词典、繁體专有名词、命理页「简洁 / 详细」与「一幕就是一屏」、PWA 更新）。动界面前必读。
-- [`docs/DESIGN.md`](docs/DESIGN.md)：界面设计约定（风格、颜色和字号在哪、例外、截图检查的命令、已知要改的）。改界面前先读它；有 `ui-rules` skill 就一起用（`immersive-cultural-ui` skill 已停用，古风页的做法以 DESIGN.md 为准）。
+- [`docs/DESIGN.md`](docs/DESIGN.md)：界面设计约定（风格、颜色和字号在哪、例外、截图检查的命令、已知要改的）。改界面前先读它（`immersive-cultural-ui` skill 已停用，古风页的做法以 DESIGN.md 为准）。
 - [`docs/features.md`](docs/features.md)：每个页面现在做什么，改功能前先对一下。
 - [`docs/schools.md`](docs/schools.md)：命理流派差异和出处可信度。改排盘规则、神煞、起运等先看这里，新增流派选项也要写进去。
 - [`docs/SPEC.zh-CN.md`](docs/SPEC.zh-CN.md)（英文版 `SPEC.en.md`）：产品范围、输入与时间契约。
