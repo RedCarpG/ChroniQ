@@ -2,7 +2,7 @@
 
 [← 开发指南](development.md)
 
-改界面前先读这一页。它只指路：规矩写在哪就指到哪，这里不重写。跨项目的界面底线在 `ui-baseline` skill，古风沉浸页的具体做法在 `immersive-cultural-ui` skill，装了就一起用。
+改界面前先读这一页。它只指路：规矩写在哪就指到哪，这里不重写。跨项目的界面底线在 `ui-rules` skill，古风沉浸页的具体做法在 `immersive-cultural-ui` skill，装了就一起用。
 
 ## 风格家族
 
@@ -23,8 +23,8 @@
 
 - **颜色变量：** `src/styles.css` 开头的 `:root`（浅色）和 `:root[data-theme='dark']` / `prefers-color-scheme: dark`（深色）；天书两套夜色在 `src/tianshu.css` 开头的 `:root[data-style='east']`、`:root[data-style='west']`。五行色 `--wood --fire --earth --metal --water`，强调色 `--accent`，朱砂 `--ts-vermilion`，细线 `--ts-hair`。新样式用变量，不写死颜色（观月等处还有写死的 `#f3ead2`，碰到就顺手换掉）。
 - **字体：** 正文用系统字体；题字 `--font-title`（Cormorant Garamond + 思源宋体，`src/main.tsx` 引入）；天书的一幕里加站酷小薇，书法批注和水印大字用马善政（`BaziHero.tsx` 等处引入）。都由 `@fontsource` 打包，离线可用。马善政只给短句和水印。
-- **字号：** 没有统一的字号刻度变量，各处直接写 px；显示大小由 `--ui-zoom` 整体放大（`.app` 上的 `zoom`，宽 ≥1500px 时 1.15，≥1800px 时 1.3）。正文最小 12px 是 `ui-baseline` 的底线，现在很多地方没达到，见「已知要改的」。
-- **可点区域：** 最小 32px（`ui-baseline` 给沉浸型定的下限）。
+- **字号：** 没有统一的字号刻度变量，各处直接写 px；显示大小由 `--ui-zoom` 整体放大（`.app` 上的 `zoom`，宽 ≥1500px 时 1.15，≥1800px 时 1.3）。正文最小 12px 是 `ui-rules` 的底线，现在很多地方没达到，见「已知要改的」。
+- **可点区域：** 最小 32px（`ui-rules` 给沉浸型定的下限）。
 
 ## 方向五档色（AI 解读）
 
