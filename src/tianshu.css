@@ -789,7 +789,7 @@
 .td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text);
   /* lit: a fine bright rim, a warm bloom, and the light spilling wide round it (电影感) */
   text-shadow: 0 0 2px rgb(255 238 214 / 0.55), 0 0 40px rgb(255 214 160 / 0.48), 0 0 120px rgb(255 196 132 / 0.3); }
-.td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; }
+.td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; word-break: keep-all; }
 .td-moon { display: grid; justify-items: center; gap: 8px; margin-top: 46px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .td-moon svg { width: 76px; height: 76px; overflow: visible; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.22)); }
 .td-moon .moon-glow { fill: rgb(255 244 222); opacity: 0.75; }
