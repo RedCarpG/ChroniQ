@@ -156,6 +156,33 @@ describe('SkyView panels', () => {
     expect(twinkles()).toBe(0)
     localStorage.removeItem('chroniq-sky-quality')
   })
+
+  it('opens under the 穹顶 on a phone until a view is chosen, then as last chosen', () => {
+    localStorage.removeItem('chroniq-sky-view')
+    const phone = vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q.includes('max-width: 600px'), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+    setUp()
+    const dome = () => document.querySelector('.sky-dome') !== null
+    const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[aria-label=视角] button')].find((b) => b.textContent === label)!
+    expect(dome()).toBe(true)
+    expect(button('穹顶').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button('头顶'))
+    expect(dome()).toBe(false)
+    expect(localStorage.getItem('chroniq-sky-view')).toBe('up')
+    cleanup()
+    setUp()
+    expect(dome()).toBe(false)
+    // A wide screen opens from 头顶, until 穹顶 is chosen there
+    phone.mockRestore()
+    localStorage.removeItem('chroniq-sky-view')
+    cleanup()
+    setUp()
+    expect(dome()).toBe(false)
+    fireEvent.click(button('穹顶'))
+    cleanup()
+    setUp()
+    expect(dome()).toBe(true)
+    localStorage.removeItem('chroniq-sky-view')
+  })
 })
 
 describe('SkyView choosing a body or star', () => {

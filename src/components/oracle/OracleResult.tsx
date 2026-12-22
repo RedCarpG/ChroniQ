@@ -28,7 +28,7 @@ function HexLines({ hex, changing }: { hex: Hexagram; changing: number[] }) {
   )
 }
 
-function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
+export function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
   const t = useT()
   const term = useTerm()
   return (
@@ -108,7 +108,7 @@ export function OracleResult({
         {r.grade === 'B' && <p className="o3-note">{t('原文只说「前十卦主贞，后十卦主悔」；按朱熹卦变图，前十卦正是变爻含初爻的那十个。')}</p>}
       </div>
       <h3 className="o3-res-h o3-later3">{t('要读的经文')}</h3>
-      <ol className="o3-pass o3-later3" data-no-hant>
+      <ol className="o3-pass o3-later3">
         {r.passages.map((p, i) => {
           const hex = p.hex === 'ben' ? cast.ben : cast.zhi
           const { label, text } = passageText(cast, p, script)
@@ -118,7 +118,10 @@ export function OracleResult({
                 {p.hex === 'ben' ? t('本卦') : t('之卦')} {term(hex.name)} · {term(label)}
                 {i === 0 && r.passages.length > 1 && <em>{t('为主')}</em>}
               </h4>
-              <p lang={lang}>{text}</p>
+              {/* the words as the chosen script has them; only they are kept from the page's 繁體 conversion */}
+              <p lang={lang} data-no-hant>
+                {text}
+              </p>
             </li>
           )
         })}

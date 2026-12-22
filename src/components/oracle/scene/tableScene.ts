@@ -39,11 +39,14 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
-import { coinPose, flipPose, planFlip, planSettle, planToss, restsAfter, startRest, MAT_Y, type FlipPlan, type Rest, type TossPlan } from '../../../lib/oracle/tossPlan'
-import { coinGeometry, coinMaterials } from './coin'
+import { MAT_Y } from '../../../lib/oracle/tossPlan'
+import { coinProps, type CoinProps } from './coinProps'
+import type { StageContext, TableProps } from './props'
+import { frameGuard } from './frameGuard'
 import { COIN_FONT, COIN_WORDS, feltCanvas, grain, smokeCanvas, softCanvas, texture, woodCanvas } from './textures'
 
-export type Backs = [boolean, boolean, boolean]
+export type { Backs } from './coinProps'
+import type { Backs } from './coinProps'
 
 export interface TableSceneOptions {
   /** prefers-reduced-motion: no toss played (the coins are simply down), no breathing camera, still flame and smoke */
@@ -56,6 +59,10 @@ export interface TableSceneOptions {
 export interface SceneLayout {
   panel: 'side' | 'bottom'
   size: number
+  /** Shares of the height the page's own words take at the top (title, question) and, before the
+   *  result, at the bottom (the cast button and its inputs): props with a frame are kept between */
+  top?: number
+  act?: number
 }
 
 export interface TableScene {
@@ -72,6 +79,11 @@ export interface TableScene {
   setLayout(layout: SceneLayout): void
   /** The coins back where they lay when the page opened, the table in the middle */
   reset(): void
+  /** Put another set of props on the felt (the coins go when another way of asking is chosen); the
+   *  coins come back with coinProps(). toss / settle / flip act only while the coins are out */
+  setProps(props: TableProps): void
+  /** The props now on the felt */
+  props(): TableProps
   /** Stop drawing while the page is covered (the 解读 drawer over it); resume() draws again. Apart from
    *  the tab being hidden, which the scene watches itself */
   pause(): void
@@ -86,6 +98,12 @@ ColorManagement.enabled = false
 /** Throws if WebGL cannot be had: the page then shows its HTML on a dark ground */
 export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneOptions): TableScene {
   const reduce = options.reducedMotion
+  // 掉帧保护 (frameGuard): on a machine too slow for the table, the candle, the smoke and the breathing
+  // camera stand still from that moment (calmAt, in seconds), and a frame is drawn only when something
+  // moves, as with reduced motion; the toss and the camera's turns still play. The canvas is marked
+  // (data-calm) for the page's checks.
+  let calmAt = -1
+  const guard = frameGuard()
   const coarse = typeof matchMedia === 'function' && (matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches)
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.75))
@@ -241,39 +259,27 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     scene.add(b)
   }
 
-  // the three coins
-  const coinGeo = keep(coinGeometry())
-  let mats = coinMaterials(R)
-  const coins = [0, 1, 2].map(() => {
-    const m = new Mesh(coinGeo, mats)
-    m.castShadow = m.receiveShadow = true
-    scene.add(m)
-    return m
-  })
-  let rests: [Rest, Rest, Rest] = startRest()
-  const place = (rs: [Rest, Rest, Rest]) =>
-    rs.forEach((r, i) => {
-      coins[i].position.set(...r.p)
-      coins[i].quaternion.set(...r.q)
-    })
-  place(rests)
-
   // the inscription waits for its font (two seconds at most)
   const fontLoad = typeof document !== 'undefined' && document.fonts ? document.fonts.load(COIN_FONT, COIN_WORDS).catch(() => undefined) : Promise.resolve()
-  const ready = Promise.race([fontLoad, new Promise((r) => setTimeout(r, 2000))]).then(() => {
-    if (disposed) return
-    const old = mats
-    mats = coinMaterials(grain(11))
-    coins.forEach((c) => (c.material = mats))
-    disposeMaterials(old)
-    dirty = true
-  })
+  const ready: Promise<void> = Promise.race([fontLoad, new Promise((r) => setTimeout(r, 2000))]).then(() => undefined)
 
-  // a toss in play
-  let playing: { plan: TossPlan; start: number; done: () => void; resolved: boolean } | null = null
-  // a flip in play (手里掷)
-  let flipping: { plan: FlipPlan; start: number; done: () => void } | null = null
   const now = () => performance.now() / 1000
+
+  // the props on the felt: the coins to begin with
+  const stage: StageContext = {
+    scene,
+    reducedMotion: reduce,
+    still: () => reduce || stopped(),
+    now,
+    requestFrame: () => {
+      dirty = true
+      start()
+    },
+    fontReady: ready,
+  }
+  let props: TableProps = coinProps()
+  props.mount(stage)
+  const coins = () => (props.kind === 'coins' ? (props as CoinProps) : null)
 
   // the camera: breathing slowly, turned a little by a drag, stepped aside for the result
   const look = { x: 0, y: 0.2, z: 0.2 }
@@ -325,18 +331,39 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     pitch += (tpitch - pitch) * ease
     shift += (tshift - shift) * (reduce ? 1 : 0.04)
     const side = layout.panel === 'side'
-    const dist = 15.6 * (asp < 1 ? 1 + (1 - asp) * 1.4 : asp < 1.3 ? 1.12 : 1) * (1 + (side ? 0.16 : 0.08) * shift)
-    const breath = reduce ? 0 : Math.sin(t * 0.42) * 0.16
-    const sway = reduce ? 0 : Math.sin(t * 0.23) * 0.018
+    let dist = 15.6 * (asp < 1 ? 1 + (1 - asp) * 1.4 : asp < 1.3 ? 1.12 : 1) * (1 + (side ? 0.16 : 0.08) * shift)
+    // props wider or deeper than the coins, on a tall screen: step back until they fit, side to side
+    // and between the words above and the panel (or the inputs) below, and aim at the middle of that
+    const f = props.frame
+    const fit = !!f && asp < 1 && !side
+    let fitY = 0
+    const d0 = (x: number) => Math.max(18, x)
+    if (fit) {
+      const top = layout.top ?? 0.2
+      const bottom = (layout.act ?? 0.35) + (layout.size - (layout.act ?? 0.35)) * shift
+      const strip = Math.max(0.12, 1 - top - bottom)
+      const half = Math.tan((cam.fov * Math.PI) / 360)
+      const across = f.width / 2 / (half * asp)
+      const deep = (f.depth * Math.sin(0.84) + 0.6) / (2 * half * strip)
+      // perspective makes the near half larger than this flat estimate: more room, and aim a little nearer
+      dist = Math.min(60, Math.max(dist, across * 1.06, deep * 1.3))
+      fitY = H / 2 - ((top + 1 - bottom) / 2) * H
+    }
+    const lz = f && fit ? f.z + 1.2 : look.z
+    // stepped back, the room's fog would swallow the props: thin it as far as the camera went
+    ;(scene.fog as FogExp2).density = 0.034 * Math.min(1, 18 / d0(dist))
+    const tb = calmAt >= 0 ? calmAt : t
+    const breath = reduce ? 0 : Math.sin(tb * 0.42) * 0.16
+    const sway = reduce ? 0 : Math.sin(tb * 0.23) * 0.018
     const el = 0.84 + pitch
     const az = yaw + sway
     const d = dist + breath
-    cam.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d)
-    cam.lookAt(look.x, look.y, look.z)
+    cam.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, lz + Math.cos(az) * Math.cos(el) * d)
+    cam.lookAt(look.x, look.y, lz)
     // the table steps aside for the result panel, towards the middle of the room left (not all the
     // way: the six lines lie along the left)
     const sx = side ? shift * layout.size * 0.32 * W : 0
-    const oy = (asp < 1 ? -0.06 * H : 0) + (side ? 0 : shift * layout.size * 0.5 * H)
+    const oy = fit ? fitY : (asp < 1 ? -0.06 * H : 0) + (side ? 0 : shift * layout.size * 0.5 * H)
     if (Math.abs(sx) + Math.abs(oy) > 0.01) cam.setViewOffset(W, H, sx, oy, W, H)
     else cam.clearViewOffset()
     return Math.abs(tshift - shift) > 0.001 || Math.abs(tyaw - yaw) > 0.0005 || Math.abs(tpitch - pitch) > 0.0005
@@ -350,48 +377,27 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
     if (disposed || stopped()) return
     raf = requestAnimationFrame(frame)
     const t = now()
+    if (!reduce && calmAt < 0 && guard(t - last)) {
+      calmAt = t
+      canvas.dataset.calm = ''
+      dirty = true
+    }
     const dt = Math.min(0.05, t - last)
     last = t
-    let moving = !reduce
-    if (playing) {
-      const s = t - playing.start
-      coins.forEach((c, i) => {
-        const pose = coinPose(playing!.plan, i, s)
-        c.position.set(...pose.p)
-        c.quaternion.set(...pose.q)
-      })
-      if (!playing.resolved && s >= playing.plan.doneAt) {
-        playing.resolved = true
-        playing.done()
-      }
-      if (s >= playing.plan.duration) playing = null
-      moving = true
-    }
-    if (flipping) {
-      const s = t - flipping.start
-      coins.forEach((c, i) => {
-        const pose = flipPose(flipping!.plan, i, s)
-        c.position.set(...pose.p)
-        c.quaternion.set(...pose.q)
-      })
-      if (s >= flipping.plan.duration) {
-        const f = flipping
-        flipping = null
-        f.done()
-      }
-      moving = true
-    }
-    const tf = reduce ? STILL : t
+    const lively = !reduce && calmAt < 0
+    let moving = lively
+    if (props.tick(t)) moving = true
+    const tf = reduce ? STILL : calmAt >= 0 ? calmAt : t
     const fl = 1 + Math.sin(tf * 7.3) * 0.04 + Math.sin(tf * 13.1 + 1) * 0.03 + Math.sin(tf * 2.1) * 0.05
     lamp.intensity = LAMP * fl
     lampFill.intensity = FILL * fl
     flameCore.scale.set(0.2 * (2 - fl), 0.5 * fl, 1)
     flameGlow.material.opacity = 0.5 * fl
     flameCore.position.x = cx + Math.sin(tf * 3.1) * 0.015
-    if (!reduce || dirty) {
+    if (lively || dirty) {
       for (const p of puffs) {
         const u = p.userData
-        if (!reduce) {
+        if (lively) {
           u.age += dt
           if (u.age > u.life) {
             u.age -= u.life
@@ -439,29 +445,8 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   }
   document.addEventListener('visibilitychange', onVisible)
 
-  function disposeMaterials(ms: Material[]) {
-    for (const m of ms) {
-      const sm = m as MeshStandardMaterial
-      sm.map?.dispose()
-      sm.bumpMap?.dispose()
-      m.dispose()
-    }
-  }
-
-  /** Finish a toss or a flip still in play at once (a new one, a reset, the page covered) */
-  const cut = () => {
-    if (flipping) {
-      const f = flipping
-      flipping = null
-      place(f.plan.to)
-      f.done()
-    }
-    if (!playing) return
-    const p = playing
-    playing = null
-    place(restsAfter(p.plan))
-    if (!p.resolved) p.done()
-  }
+  /** Finish whatever the props have in play at once (a new act, a reset, the page covered) */
+  const cut = () => props.cut()
   const halt = () => {
     if (!stopped()) return
     // nothing is left half done while nothing is drawn: a toss waited on would never end
@@ -473,38 +458,25 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   const api: TableScene = {
     ready,
     toss(backs, seed) {
-      cut()
-      if (reduce || stopped()) {
-        api.settle(backs, seed)
-        return new Promise((r) => setTimeout(r, 300))
-      }
-      const plan = planToss(backs, seed, rests)
-      rests = restsAfter(plan)
-      return new Promise<void>((done) => {
-        playing = { plan, start: now(), done, resolved: false }
-        start()
-      })
+      const c = coins()
+      return c ? c.toss(backs, seed) : Promise.resolve()
     },
     settle(backs, seed) {
-      cut()
-      rests = planSettle(backs, seed)
-      place(rests)
-      dirty = true
+      coins()?.settle(backs, seed)
     },
     flip(backs, seed) {
-      cut()
-      const plan = planFlip(rests, backs, seed)
-      rests = plan.to
-      if (reduce || stopped() || plan.duration === 0) {
-        place(rests)
-        dirty = true
-        return Promise.resolve()
-      }
-      return new Promise<void>((done) => {
-        flipping = { plan, start: now(), done }
-        start()
-      })
+      const c = coins()
+      return c ? c.flip(backs, seed) : Promise.resolve()
     },
+    setProps(next) {
+      if (next === props) return
+      props.unmount()
+      props = next
+      if (!disposed) props.mount(stage)
+      dirty = true
+      start()
+    },
+    props: () => props,
     showResult(on) {
       tshift = on ? 1 : 0
       dirty = true
@@ -514,9 +486,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       dirty = true
     },
     reset() {
-      cut()
-      rests = startRest()
-      place(rests)
+      props.reset()
       tshift = 0
       dirty = true
     },
@@ -541,7 +511,7 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
       canvas.removeEventListener('pointercancel', onUp)
       canvas.removeEventListener('webglcontextlost', onLost)
       document.removeEventListener('visibilitychange', onVisible)
-      disposeMaterials(mats)
+      props.unmount()
       for (const x of owned) x.dispose()
       scene.traverse((o: Object3D) => {
         const l = o as PointLight
@@ -552,3 +522,9 @@ export function createTableScene(canvas: HTMLCanvasElement, options: TableSceneO
   }
   return api
 }
+
+// The props come with the scene's chunk, so the page gets them from the same import
+export { coinProps } from './coinProps'
+export { rodProps, type RodProps } from './rodProps'
+export { palmProps, type PalmProps } from './palmProps'
+export { shiPanProps, type ShiPanProps } from './shiPanProps'

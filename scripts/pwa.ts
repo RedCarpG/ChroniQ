@@ -8,10 +8,11 @@ import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
 /** Large files only some need, not precached but cached when first fetched like any other: the 观月
- *  page's 2K and 4K colour maps, for a large Moon (offline, the page makes do with the 1K map), and the slices
+ *  page's 2K and 4K colour maps, for a large Moon (offline, the page makes do with the 1K map), the 天象 and
+ *  太阳系 pages' Milky Way map (1.6 MB; until it is fetched they draw their own Milky Way), and the slices
  *  of the titles' 思源宋体 and of 天书 八字's 站酷小薇, of which a page needs a few (offline, a slice not
  *  yet fetched falls back to a system serif) */
-const ON_DEMAND = [/^assets\/lroc_color_2k-/, /^assets\/lroc_color_4k-/, /^assets\/noto-serif-sc-/, /^assets\/zcool-xiaowei-/, /^assets\/ma-shan-zheng-/, /^assets\/cn2t-/]
+const ON_DEMAND = [/^assets\/lroc_color_2k-/, /^assets\/milkyway_2020_4k-/, /^assets\/lroc_color_4k-/, /^assets\/noto-serif-sc-/, /^assets\/zcool-xiaowei-/, /^assets\/ma-shan-zheng-/, /^assets\/cn2t-/]
 
 /** `preview`: the build for dev/ (vite.config.ts), whose caches are kept apart from the release's (sw-template.js) */
 export function serviceWorker({ preview = false } = {}): Plugin {

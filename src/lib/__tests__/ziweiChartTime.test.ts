@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LunarDay, LunarMonth } from 'tyme4ts'
-import { buildZiwei, daysInMonth } from '../ziwei'
+import { buildHoroscope, buildZiwei, daysInMonth, yearGanzhi, yearStart } from '../ziwei'
 import { findPatterns } from '../ziweiPatterns'
 import { DEFAULT_ZIWEI_SCHOOLS } from '../ziweiSchools'
 import { goToOfLayer, goToOfSteps, ziweiPicksAt } from '../chartTime'
@@ -101,5 +101,44 @@ describe('紫微 steps: each layer has its 公历 days', () => {
     // a year asked about: the conclusion goes to the 流年
     expect(goToOfSteps(stepsOf({ kind: 'year', year: 2027 }))).toMatchObject({ level: 'year', key: 'zy:2027', label: '2027 丁未年' })
     expect(goToOfSteps(stepsOf({ kind: 'natal' }))).toBeNull()
+  })
+})
+
+describe('a 流年 picked with no month: the board and the steps read the same year', () => {
+  const LICHUN = { ...DEFAULT_ZIWEI_SCHOOLS, horoscopeDivide: 'exact' as const }
+  /** The board's 流年 for a year gone to (ZiweiView: a year other than this one, from yearStart) */
+  const boardYear = (schools: typeof DEFAULT_ZIWEI_SCHOOLS, year: number) => {
+    const g = goToOfSteps(ziweiStepsFor(chart, patterns, INPUT, schools, { aspect: '事业', when: { kind: 'year', year } }, new Date(2026, 11, 7)))!
+    const p = ziweiPicksAt(chart, g.at, g.level)
+    expect(p).toMatchObject({ year, month: null, depth: 'yearly' })
+    const { month, day } = yearStart(p.year!, schools.horoscopeDivide)
+    const y = buildHoroscope(INPUT, schools, { year: p.year!, month, day, hour: 0 }).yearly
+    return `${y.stem}${y.branch}`
+  }
+  const stepsYear = (schools: typeof DEFAULT_ZIWEI_SCHOOLS, year: number) =>
+    ziweiStepsFor(chart, patterns, INPUT, schools, { aspect: '事业', when: { kind: 'year', year } }, new Date(2026, 11, 7)).layers.find((l) => l.kind === '流年')!.ganzhi
+
+  it('with 立春: a year whose 正月初一 is before 立春 starts on the 立春 day', () => {
+    // 2028 正月初一 is 1 月 26 日, 立春 2 月 4 日 (正月初十); 2031 正月初一 1 月 23 日, 立春 2 月 4 日 (正月十三)
+    expect(yearStart(2028, 'exact')).toEqual({ month: 1, day: 10 })
+    expect(yearStart(2031, 'exact')).toEqual({ month: 1, day: 13 })
+    // on 正月初一 the board would still show the year before
+    const eve = buildHoroscope(INPUT, LICHUN, { year: 2028, month: 1, day: 1, hour: 0 }).yearly
+    expect(`${eve.stem}${eve.branch}`).toBe(yearGanzhi(2027))
+    for (const year of [2028, 2031]) {
+      expect(boardYear(LICHUN, year)).toBe(yearGanzhi(year))
+      expect(stepsYear(LICHUN, year)).toBe(yearGanzhi(year))
+    }
+  })
+
+  it('with 立春 before 正月初一 (in the 腊月 before), and with 正月初一: from 正月初一 as before', () => {
+    // 2027: 立春 2 月 4 日 is 丙午年腊月廿八, 正月初一 2 月 6 日
+    expect(yearStart(2027, 'exact')).toEqual({ month: 1, day: 1 })
+    expect(boardYear(LICHUN, 2027)).toBe(yearGanzhi(2027))
+    for (const year of [2027, 2028, 2031]) {
+      expect(yearStart(year, 'normal')).toEqual({ month: 1, day: 1 })
+      expect(boardYear(DEFAULT_ZIWEI_SCHOOLS, year)).toBe(yearGanzhi(year))
+      expect(stepsYear(DEFAULT_ZIWEI_SCHOOLS, year)).toBe(yearGanzhi(year))
+    }
   })
 })

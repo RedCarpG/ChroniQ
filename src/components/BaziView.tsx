@@ -598,7 +598,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
 
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')} {...follow.drawer}>
-        <BaziReadingCard chart={chart} />
+        <BaziReadingCard chart={chart} schools={schools} />
         <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo: follow.goTo, shown: follow.shown }} />
       </RightDrawer>
       {/* The drawer folded to show a time on the page beneath it: back to it, or to the picks before */}

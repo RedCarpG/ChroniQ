@@ -21,6 +21,9 @@ export function TianshuAtmosphere({ realm, page }: { realm: 'east' | 'west'; pag
   useParallax(true)
   const dots = useMemo(() => (realm === 'east' ? motes(7, ['#f2d6a8', '#e0503a', '#ebe3cf'], 110) : motes(13, ['#ffffff', '#c8d6ff', '#ffe2bd'], 150)), [realm])
   const meteor = useMeteors()
+  // ⑩ On a switch from one page to another (not on the first one): the lamp lit again (.ts-lamp)
+  const [lamp, setLamp] = useState({ page, n: 0 })
+  if (lamp.page !== page) setLamp({ page, n: lamp.n + 1 })
   return (
     <>
     <div className={`ts-atmos ts-${realm} ts-page-${page}`} aria-hidden="true">
@@ -63,6 +66,7 @@ export function TianshuAtmosphere({ realm, page }: { realm: 'east' | 'west'; pag
         </filter>
         <rect width="100%" height="100%" filter="url(#ts-grain)" />
       </svg>
+      {lamp.n > 0 && <div key={lamp.n} className="ts-lamp" />}
     </div>
     {/* over the night, under the page */}
     {/* ⑧ a soft light under the pointer, as a candle over the page (moved by useParallax) */}

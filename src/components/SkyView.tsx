@@ -24,6 +24,7 @@ import {
   bodyFaces,
   gridAt,
   STAR_NAMES,
+  horizonMatrix,
   trackOf,
   tracksAt,
   type SkyBody,
@@ -118,6 +119,8 @@ const RED_KEY = 'chroniq-sky-red'
 /** Whether the 显示 drawer's 专业设置 are open */
 const MORE_OPTIONS_KEY = 'chroniq-sky-more-options'
 const HINT_KEY = 'chroniq-sky-hint'
+/** 头顶 / 脚下 / 穹顶, as last chosen in 显示 */
+const VIEW_KEY = 'chroniq-sky-view'
 
 /** 时间流动: how fast the time runs, in minutes of sky per second (negative: backwards) */
 const SPEEDS = [-360, -60, -10, -1, 0, 1, 10, 60, 360]
@@ -270,12 +273,23 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   const flowing = Math.abs(speed) >= 10
   // 头顶 / 脚下: the half of the sky above the horizon, or the half beneath one's feet, seen as if
   // through the Earth: the nadir in the middle, and east and west swapped (looking down, east is right).
-  const [below, setBelow] = useState(false)
+  // Opens as last chosen in this browser; until one is chosen, under the 穹顶 on a phone (the whole
+  // sky's disc is too small there to read) and from 头顶 elsewhere
+  const [startView] = useState(() => {
+    try {
+      const v = localStorage.getItem(VIEW_KEY)
+      if (v === 'up' || v === 'down' || v === 'dome') return v
+    } catch {
+      // no storage: the default
+    }
+    return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 600px)').matches ? 'dome' : 'up'
+  })
+  const [below, setBelow] = useState(startView === 'down')
   /** The bodies under the horizon in the table too */
   const [allBodies, setAllBodies] = useState(false)
   // 穹顶视角 (SkyDome): the sky as one stands under it, looking one way, the ground see-through; chosen
   // in 显示, and always while the phone is pointed at the sky (对准天空)
-  const [dome, setDome] = useState(false)
+  const [dome, setDome] = useState(startView === 'dome')
   const domeView = useRef<DomeView>({ az: 180, alt: 35, fov: 100 })
   const shown = (alt: number) => (below ? alt < 0 : alt >= 0)
   const at = (az: number, alt: number) => projectSky(az, alt, below)
@@ -306,6 +320,21 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   const frame = pointingOn ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } : measuredFrame
   const frameRef = useRef(frame)
   frameRef.current = frame
+  // The dome fills the screen, but on a phone the window the page leaves for the sky ends where the
+  // table starts, well below the middle: the first time it shows there, it looks low enough that its
+  // horizon, and the compass under it, sits just inside the window rather than behind the table
+  const domeFitted = useRef(false)
+  useLayoutEffect(() => {
+    if (!domeOn || pointingOn || domeFitted.current || !frame) return
+    domeFitted.current = true
+    const [w, h] = [window.innerWidth, window.innerHeight]
+    if (w > 600 || h < w) return
+    const v = domeView.current
+    const scale = Math.min(w, h) / 2 / (2 * Math.tan((v.fov * Math.PI) / 720))
+    // How far below the screen's middle the horizon should be, in pixels
+    const drop = frame.top - window.scrollY + frame.height - 44 - h / 2
+    domeView.current = { ...v, alt: Math.max(0, Math.min(v.alt, (2 * Math.atan(drop / (2 * scale)) * 180) / Math.PI)) }
+  }, [domeOn, pointingOn, frame])
   useLayoutEffect(() => {
     const el = windowRef.current
     if (!el) return
@@ -342,6 +371,9 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   const kRef = useRef(k)
   kRef.current = k
   const dot = Math.round((1 / Math.sqrt(view.z)) * 100) / 100
+  // A small disc (a phone's, before zooming in) names less: the first-magnitude stars, the
+  // best-known figures, no Messier objects; and the paths go without their hour dots
+  const crowded = 2 * R * scale < 460
   // A planet is a point of light far out (glowing as bright as it is), and opens into its face once
   // zoomed in: the face's radius in screen pixels, 0 until then
   const faceSize = (key: string) => (PLANET_SIZE[key] ?? 0) * fit * 4.2 * Math.max(0, view.z - 1.4)
@@ -1171,13 +1203,19 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
     const placed: [number, number][] = []
     for (const d of [...shownDsos].sort((a, b) => a.m.mag - b.m.mag)) {
       if (!(view.z >= 1.8 || d.m.mag <= 4.6)) continue
+      if (crowded && `dso${d.m.n}` !== chosen) continue
       const [x, y] = at(d.az, d.alt)
       if (placed.some(([px, py]) => Math.abs(px - x) < 40 * k && Math.abs(py - y) < 10 * k)) continue
       placed.push([x, y])
       dsoNamed.add(d.m.n)
     }
   }
-  const { milkyWay, deepSky } = useSkyBackdrop(flatUtc, place.latitude, place.longitude, below, view.z, smooth, dragging || moving)
+  // The turn from J2000 to the horizon here and now, for the Milky Way's map; and once the map has
+  // loaded, a paint with it
+  const skyTurn = useMemo(() => horizonMatrix(flatUtc, place.latitude, place.longitude), [flatUtc, place.latitude, place.longitude])
+  const [mapLoaded, setMapLoaded] = useState(false)
+  const [mapReady] = useState(() => () => setMapLoaded(true))
+  const { milkyWay, deepSky, nebulae } = useSkyBackdrop(flatUtc, place.latitude, place.longitude, below, view.z, smooth, dragging || moving)
   // Figure outlines: their path data once per sky; the layer again only when the choice changes.
   // Keyed by the figure (and which part of it: Serpens comes in two with the same id), not by its
   // place in the list, which shifts as figures rise and set: a remount would draw the chosen one in again
@@ -1250,21 +1288,21 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
             return { key: b.key, text: t(b.name), x, y, r: bodySize(b), kind: 'body' as const }
           }),
         ...sky.stars
-          .filter((st) => st.name)
+          .filter((st) => st.name && (!crowded || st.mag < 1.5 || `hip${st.hip}` === chosen))
           .map((st) => {
             const [x, y] = at(st.az, st.alt)
             return { key: `hip${st.hip}`, text: t(st.name!), x, y, r: starRadius(st.mag) * dot, kind: 'star' as const }
           }),
         // The best-known figures (rank 1–2) are named, where there is room
         ...figureViews
-          .filter((c) => c.rank <= 2 && `fig${c.id}` !== chosen && (below ? c.label.alt < -3 : c.label.alt > 3))
+          .filter((c) => c.rank <= (crowded ? 1 : 2) && `fig${c.id}` !== chosen && (below ? c.label.alt < -3 : c.label.alt > 3))
           .map((c) => {
             const [x, y] = at(c.label.az, c.label.alt)
             return { key: `fig${c.id}`, text: figureName(c), x, y, r: 0, kind: 'figure' as const }
           }),
       ], k),
     // t is new each render but changes only with the settings
-    [sky, figureViews, language, script, below, k, dot, pickFigure?.id, domeOn],
+    [sky, figureViews, language, script, below, k, dot, pickFigure?.id, domeOn, crowded, chosen],
   )
 
 
@@ -1555,6 +1593,9 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
       below,
       band: milkyWay,
       cloud: deepSky?.cloud ?? null,
+      nebulae,
+      horizon: skyTurn,
+      mapReady,
       stars: plainStars,
       faint: deepSky?.faint ?? null,
       field: deepSky?.field ?? null,
@@ -1579,7 +1620,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   // centre, scale and fit follow frame and view; canvasLight follows light and the Moon
   useLayoutEffect(
     () => paint.current(),
-    [milkyWay, deepSky, plainStars, frame, view, below, light, moonLight, dragging, moving, smooth, bortle, cloudNow?.time, cover],
+    [milkyWay, deepSky, nebulae, skyTurn, mapLoaded, plainStars, frame, view, below, light, moonLight, dragging, moving, smooth, bortle, cloudNow?.time, cover],
   )
   // The canvas fills the screen: drawn again when the screen's size changes (a phone's address bar
   // folding away), which need not move the sky's window
@@ -1850,7 +1891,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
               <g key={p.key} className={`sky-path${litPaths.includes(p) ? ' on' : ''}${p.key === chosen && !smooth && !dragging ? ' pulsing' : ''}`} style={{ color: BODY_COLOUR[p.key] ?? colourOf(p.key) }}>
                 <path className="past" d={p.past} />
                 <path className="future" d={p.future} />
-                {p.hours.map((h, i) => {
+                {(!crowded || litPaths.includes(p)) && p.hours.map((h, i) => {
                   const [x, y] = at(h.az, h.alt)
                   // a 24-hour window has one hour twice
                   return <circle key={i} className="hour" cx={x} cy={y} r={1.6 * dot} />
@@ -2117,6 +2158,9 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
       {withSlots(t('来源：星表 {d3}（{xhip}）', { d3: '{d3}', xhip: '{xhip}' }), {
         d3: D3,
         xhip: sourceLink('https://cdsarc.cds.unistra.fr/viz-bin/cat/V/137D', t('XHIP 依巴谷星表')),
+      })}
+      {withSlots(t('；银河图 {nasa}（Gaia DR2：ESA/Gaia/DPAC）', { nasa: '{nasa}' }), {
+        nasa: sourceLink('https://svs.gsfc.nasa.gov/4851', t('NASA 戈达德航天中心科学可视化工作室')),
       })}
       {figures === 'west' && withSlots(t('；星座连线 {d3}', { d3: '{d3}' }), { d3: D3 })}
       {showDso && withSlots(t('；梅西耶天体 {d3}', { d3: '{d3}' }), { d3: D3 })}
@@ -2536,6 +2580,11 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
                 onClick={() => {
                   setDome(v === 'dome')
                   setBelow(v === 'down')
+                  try {
+                    localStorage.setItem(VIEW_KEY, v)
+                  } catch {
+                    // not remembered
+                  }
                 }}
               >
                 {label}
@@ -2544,7 +2593,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
           })}
         </div>
         {dome && (
-          <SkySwitch on={showGround} label={t('地面（半透明，看得到脚下的星空）')} onChange={toggleGround} />
+          <SkySwitch on={showGround} label={t('地面和山脊')} hint={t('晨昏和夜里不透明，白天半透明；关掉后看得到地平线以下的星空')} onChange={toggleGround} />
         )}
         <span className="sky-option-title">{t('星座')}</span>
         <div className="seg small" role="group" aria-label={t('星座')}>

@@ -12,6 +12,7 @@ import {
   monthInfo,
   sanFangSiZheng,
   yearGanzhi,
+  yearStart,
   type HoroscopeTarget,
   type LayerKind,
   type ZiweiFly,
@@ -160,9 +161,11 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   const decadeIndex = pickedDecade ?? currentDecade
   const decade = chart.decades[decadeIndex]
   const year = pickedYear ?? (decade.years.includes(today.year) ? today.year : decade.years[0])
-  const month = pickedMonth ?? (year === today.year ? today.month : 1)
+  // A year other than this one starts where the 流年 changes (正月初一, or 立春 with that 流派 setting)
+  const start = yearStart(year, schools.horoscopeDivide)
+  const month = pickedMonth ?? (year === today.year ? today.month : start.month)
   const isThisMonth = year === today.year && month === today.month
-  const day = Math.min(pickedDay ?? (isThisMonth ? today.day : 1), daysInMonth(year, month))
+  const day = Math.min(pickedDay ?? (isThisMonth ? today.day : pickedMonth === null ? start.day : 1), daysInMonth(year, month))
   const isToday = isThisMonth && day === today.day
   const hour = pickedHour ?? (isToday ? today.hour : 0)
   const horoscope = useMemo(

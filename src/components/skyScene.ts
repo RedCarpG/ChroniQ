@@ -50,8 +50,8 @@ export function buildMilkyWayBand(galaxy: ReturnType<typeof milkyWayAt>, below: 
   // Brightness runs about 0.2 (anticentre) to 1.6 (the centre, in Sagittarius)
   const band = strokes(galaxy.spine)
   return {
-    haze: layer(band, 3.4, (a) => Math.min(0.3, 0.08 + 0.13 * a)),
-    body: layer(band, 1.7, (a) => Math.min(0.5, 0.08 + 0.26 * a)),
+    haze: layer(band, 3.4, (a) => Math.min(0.3, 0.03 + 0.16 * a)),
+    body: layer(band, 1.7, (a) => Math.min(0.5, 0.025 + 0.29 * a)),
     core: layer(band, 0.75, (a) => (a > 0.55 ? Math.min(0.6, 0.5 * (a - 0.55)) : 0)),
     // The rift as continuous lines (separate strokes would bead): a thin one along its whole
     // length and a wider one where it is deepest, Aquila to Cygnus

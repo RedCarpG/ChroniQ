@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
@@ -62,9 +62,8 @@ const TimelinePage = lazy(() => loadTimeline().then((m) => ({ default: m.Timelin
 // 观月, with its maps of the Moon
 const loadMoon = () => import('./components/MoonPage')
 const MoonPage = lazy(() => loadMoon().then((m) => ({ default: m.MoonPage })))
-// 问事, with the text of the 周易
-// The preview build has 问事 as a scene (RFC-oracle-3d, until S5); the release, the 2D page
-const loadOracle = (): Promise<{ OracleView: () => ReactNode }> => (__ORACLE_3D__ ? import('./components/oracle/OracleView') : import('./components/OracleView'))
+// 问事, a low table at night drawn with three.js (RFC-oracle-3d), with the text of the 周易
+const loadOracle = () => import('./components/oracle/OracleView')
 const OracleView = lazy(() => loadOracle().then((m) => ({ default: m.OracleView })))
 const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { oracle: loadOracle, today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
 const loadedTabs = new Set<Tab>()
@@ -123,7 +122,17 @@ export function App() {
     setSolarPlanet(planet)
     goTab('solar')
   }
+  // The page asked for last: one still loading does not open over a page asked for after it.
+  const wanted = useRef(tab)
+  // Each page opened is a step in the browser's history, so Back (and a phone's back gesture) returns to
+  // the page before, not out of the site.
   const goTab = (next: Tab) => {
+    if (next === wanted.current) return
+    history.pushState({ tab: next }, '')
+    showTab(next)
+  }
+  const showTab = (next: Tab) => {
+    wanted.current = next
     if (next === tab) return
     if (next !== 'sky') setSkyMoment(null)
     if (next !== 'moon') {
@@ -144,14 +153,26 @@ export function App() {
       Promise.all([load(), sleep(SPLASH_FADE_IN_MS)])
         .then(() => {
           loadedTabs.add(next)
-          setTab(next)
+          if (wanted.current === next) setTab(next)
         })
-        .catch(() => setLoadError(true))
+        .catch(() => {
+          setLoadError(true)
+          if (wanted.current === next) wanted.current = tab
+        })
         .finally(release)
       return
     }
     smoothUpdate('page', () => setTab(next))
   }
+  useEffect(() => history.replaceState({ tab: wanted.current }, ''), [])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const page = (e.state as { tab?: Tab } | null)?.tab
+      if (page && TAB_ORDER.includes(page)) showTab(page)
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  })
   const [baziInput, setBaziInput] = useState<BaziInput>(() => {
     if (shared) return shared.input
     const last = loadLastInput()
@@ -259,8 +280,8 @@ export function App() {
     soundWas.current = settings.sound
   }, [settings.sound])
   // 天象, 观月 and 太阳系 are drawn over the whole screen, their controls laid over it (Immersive)
-  // (and 问事 as a scene, in the preview build)
-  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || (__ORACLE_3D__ && tab === 'oracle')
+  // (and 问事, a scene)
+  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || tab === 'oracle'
   // The decorative stars (starfield.ts) step aside on those pages, which draw a sky of their own,
   // and on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
   const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show')
@@ -269,7 +290,9 @@ export function App() {
   }, [realSky])
   // 界面风格: the 天书 look draws the 命理 pages by night, over an atmosphere of its own (TianshuAtmosphere)
   const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
-  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme), [settings.uiStyle, tab, settings.theme])
+  // 问事 as the 3D table is always night, whatever the colour mode (RFC-oracle-3d §4, decision H)
+  const nightPage = tab === 'oracle'
+  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme, nightPage), [settings.uiStyle, tab, settings.theme, nightPage])
   // 天书's sections settle into place, gliding, when the page comes to rest near the top of one
   useSectionSnap(!!realm)
   // The top bar, folded up on the full-screen pages (each visit starts folded): the mouse at the top of the
