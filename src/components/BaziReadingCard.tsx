@@ -1,16 +1,21 @@
 import { useMemo } from 'react'
 import type { BaziChart } from '../lib/bazi'
-import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_NOTE, baziReading } from '../lib/baziReading'
+import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_CAUTION, TEN_STAR_NOTE, baziReading } from '../lib/baziReading'
+import { decadeVerdict } from '../lib/baziSteps'
+import type { SchoolSettings } from '../lib/schools'
 import { useT, useTerm } from '../settingsContext'
 import { InfoTip } from './InfoTip'
 import { ReadingSection } from './ReadingSection'
 
 /** 白话解读: the chart read out in plain words, under the chart, how each was reached in its tip */
-export function BaziReadingCard({ chart }: { chart: BaziChart }) {
+export function BaziReadingCard({ chart, schools }: { chart: BaziChart; schools: SchoolSettings }) {
   const t = useT()
   const term = useTerm()
   const year = new Date().getFullYear()
   const r = useMemo(() => baziReading(chart, year), [chart, year])
+  // The decade is worded by the same 方向 the step reading below shows, so the two never disagree
+  const decade = r.decade?.ganzhi
+  const against = useMemo(() => !!decade && ['偏阻力', '阻力'].includes(decadeVerdict(chart, decade, schools)), [chart, decade, schools])
   const list = (items: string[]) => items.join(t('、'))
   const tendency = t('日主{band}', { band: t(r.band) })
   return (
@@ -96,7 +101,7 @@ export function BaziReadingCard({ chart }: { chart: BaziChart }) {
               {r.decade.tenStar && (
                 <span className="reading-line">
                   {t('天干是{star}。', { star: term(r.decade.tenStar) })}
-                  {t(TEN_STAR_NOTE[r.decade.tenStar])}
+                  {t((against ? TEN_STAR_CAUTION : TEN_STAR_NOTE)[r.decade.tenStar])}
                 </span>
               )}
             </dd>
