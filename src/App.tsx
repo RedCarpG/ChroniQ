@@ -122,7 +122,17 @@ export function App() {
     setSolarPlanet(planet)
     goTab('solar')
   }
+  // The page asked for last: one still loading does not open over a page asked for after it.
+  const wanted = useRef(tab)
+  // Each page opened is a step in the browser's history, so Back (and a phone's back gesture) returns to
+  // the page before, not out of the site.
   const goTab = (next: Tab) => {
+    if (next === wanted.current) return
+    history.pushState({ tab: next }, '')
+    showTab(next)
+  }
+  const showTab = (next: Tab) => {
+    wanted.current = next
     if (next === tab) return
     if (next !== 'sky') setSkyMoment(null)
     if (next !== 'moon') {
@@ -143,14 +153,26 @@ export function App() {
       Promise.all([load(), sleep(SPLASH_FADE_IN_MS)])
         .then(() => {
           loadedTabs.add(next)
-          setTab(next)
+          if (wanted.current === next) setTab(next)
         })
-        .catch(() => setLoadError(true))
+        .catch(() => {
+          setLoadError(true)
+          if (wanted.current === next) wanted.current = tab
+        })
         .finally(release)
       return
     }
     smoothUpdate('page', () => setTab(next))
   }
+  useEffect(() => history.replaceState({ tab: wanted.current }, ''), [])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const page = (e.state as { tab?: Tab } | null)?.tab
+      if (page && TAB_ORDER.includes(page)) showTab(page)
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  })
   const [baziInput, setBaziInput] = useState<BaziInput>(() => {
     if (shared) return shared.input
     const last = loadLastInput()
