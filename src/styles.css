@@ -999,6 +999,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .wd-list b { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: 4px; color: #fff; font-weight: 600; font-size: 11px; }
 .wd-list b.good { background: var(--good); }
 .wd-list b.bad { background: var(--bad); }
+.wd-more { color: var(--muted); white-space: nowrap; }
 
 .year-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 14px; }
 .mini-month { min-width: 0; }
