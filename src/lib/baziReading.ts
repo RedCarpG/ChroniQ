@@ -32,6 +32,20 @@ export const TEN_STAR_NOTE: Record<string, string> = {
   正印: '学习与支持：适合读书、向长辈请教',
 }
 
+/** The same matters for a decade that weighs against the chart (偏阻力 or 阻力): what to watch, not what it suits */
+export const TEN_STAR_CAUTION: Record<string, string> = {
+  比肩: '同辈与自主：容易什么都想自己扛，合伙和借钱先想清楚',
+  劫财: '竞争与花费：容易破费，看紧开销，合作先说清楚',
+  食神: '表达与享受：容易松散，先把手头的事做完',
+  伤官: '才华与锋芒：容易说话得罪人，开口前缓一缓',
+  偏财: '机会与人脉：机会看着多，未必都接得住，花钱投钱要谨慎',
+  正财: '踏实与收入：容易为钱操劳，量力而行，别铺得太大',
+  七杀: '压力与挑战：担子偏重，别硬撑，先照顾好自己',
+  正官: '规则与责任：约束多、要求高，按规矩来，少揽事',
+  偏印: '思考与独处：容易想得多、做得少，别一个人闷着',
+  正印: '学习与支持：容易等着别人帮忙，要自己拿主意、动手做',
+}
+
 export type TenStarGroup = '比劫' | '食伤' | '财星' | '官杀' | '印星'
 const GROUP_OF: Record<string, TenStarGroup> = {
   比肩: '比劫',
