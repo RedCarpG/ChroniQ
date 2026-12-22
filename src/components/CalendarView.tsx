@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import '@fontsource/zcool-xiaowei/400.css'
 import { SolarDay } from 'tyme4ts'
 import { Char } from './Char'
+import { DayPeek } from './DayPeek'
 import { DipperDial } from './DipperDial'
 import { AlmanacTags, AlmanacTip } from './AlmanacTags'
 import { ACTIVITY_INFO, DAY_GOD_INFO, DUTY_INFO, type AlmanacNote } from '../lib/almanacInfo'
@@ -317,6 +318,27 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
     setView({ year: day.getYear(), month: day.getMonth() })
   }
 
+  // A day tapped in the grid while the day panel is off the screen below it (a phone): its 宜忌 come up at
+  // the foot of the window (DayPeek), till the panel is reached or another month is turned to
+  const panelRef = useRef<HTMLElement>(null)
+  const [peek, setPeek] = useState(false)
+  const panelBelow = () => (panelRef.current?.getBoundingClientRect().top ?? 0) > window.innerHeight * 0.75
+  const pickInGrid = (day: SolarDay) => {
+    select(day)
+    setPeek(panelBelow())
+  }
+  useEffect(() => {
+    if (!peek) return
+    const onMove = () => !panelBelow() && setPeek(false)
+    window.addEventListener('scroll', onMove, { passive: true })
+    window.addEventListener('resize', onMove)
+    return () => {
+      window.removeEventListener('scroll', onMove)
+      window.removeEventListener('resize', onMove)
+    }
+  }, [peek])
+  const peekShown = peek && mode !== 'year' && (mode === 'week' || (selected.getYear() === view.year && selected.getMonth() === view.month))
+
   /** ‹ › step by ±1 (month / week / year); « » by ±2 (year / four weeks). */
   const shift = (step: -2 | -1 | 1 | 2) => {
     if (mode === 'week') select(selected.next(Math.sign(step) * (Math.abs(step) === 2 ? 28 : 7)))
@@ -577,7 +599,7 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
                     data-sound="shang"
                     // ④ its place in the ripple: across, then down
                     style={{ '--i': (i % 7) + Math.floor(i / 7) } as CSSProperties}
-                    onClick={() => select(c.solar)}
+                    onClick={() => pickInGrid(c.solar)}
                   >
                     {(c.holiday || offTags(rd).length > 0) && (
                       // 休 / 班 and other regions' days off, together in the top-left corner (the Moon has the top-right)
@@ -619,7 +641,7 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
             <WeekView
               days={weekDays}
               selected={selected}
-              onSelect={select}
+              onSelect={pickInGrid}
               showGanzhi={dayGanzhi === 'show'}
               moonText={moonPhase === 'show' ? moonText : undefined}
               regionOf={regionOf}
@@ -716,7 +738,7 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
         )}
       </section>
 
-      <aside className="card detail">
+      <aside className="card detail" ref={panelRef}>
         <SmoothHeight className="detail-body">
           <div className="detail-hero">
             <div className="big">{selected.getDay()}</div>
@@ -860,6 +882,13 @@ export function CalendarView({ onPickBazi, onShow, onWeekStart, skyPlace, onView
           </button>
         </SmoothHeight>
       </aside>
+      {peekShown && (
+        <DayPeek
+          day={selected}
+          onMore={() => panelRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })}
+          onClose={() => setPeek(false)}
+        />
+      )}
     </div>
   )
 }

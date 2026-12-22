@@ -762,6 +762,26 @@ button.fortune:disabled:hover { background: var(--surface); }
 .rel-冲 { background: var(--accent-soft); color: var(--bad); }
 .rel-刑, .rel-害, .rel-破 { background: color-mix(in srgb, var(--earth) 18%, transparent); color: var(--earth); }
 
+/* The day just tapped, in a few words over the foot of the window, while the day panel is below the screen (DayPeek) */
+.day-peek {
+  position: fixed; left: 12px; right: 12px; bottom: calc(var(--foot-nav-h, 0px) + 24px); z-index: 28; display: flex; align-items: center; gap: 4px;
+  max-width: 480px; margin-inline: auto; padding: 4px 6px 4px 4px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--edge, var(--border)); border-radius: 12px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.3); animation: day-peek-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.day-peek-more { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.day-peek-num { flex: none; min-width: 34px; font-family: var(--font-title); font-size: 28px; line-height: 1; font-variant-numeric: lining-nums; text-align: center; color: var(--accent); }
+.day-peek-lines { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14px; line-height: 1.45; }
+.day-peek-line { display: flex; white-space: pre; }
+.day-peek-items { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.day-peek-line > .muted { flex: none; }
+.day-peek-line .good { color: var(--good); }
+.day-peek-line .bad { color: var(--bad); }
+.day-peek-go { flex: none; font-size: 13px; color: var(--accent); }
+.day-peek-close { flex: none; margin-left: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; }
+@keyframes day-peek-in { from { opacity: 0; transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .day-peek { animation: none; } }
+@media print { .day-peek { display: none; } }
+
 @media (max-width: 860px) {
   .calendar-layout { grid-template-columns: 1fr; }
   .elements { grid-template-columns: repeat(3, 1fr); }
