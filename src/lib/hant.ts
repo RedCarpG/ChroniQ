@@ -20,6 +20,9 @@ const CHAR_FIXES: [RegExp, string][] = [
   [/佔(?=[法卜卦驗星課筮])/g, '占'],
   [/(靜|筮|辭|行人|出行|謁見|失物|疾病|考變|物數)佔/g, '$1占'],
   [/^佔$/, '占'],
+  // 咸 is the hexagram, 咸池 and the stars 东咸 and 西咸, never salty; 凶 is 吉凶's, never a crime's
+  [/鹹/g, '咸'],
+  [/兇/g, '凶'],
 ]
 
 let converter: ((text: string) => string) | null = null

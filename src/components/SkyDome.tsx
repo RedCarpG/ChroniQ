@@ -306,6 +306,21 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
     let size = ''
     let drawnAt = -Infinity
     let rough = false
+    // Where the page's own words lie over the sky (.sky-toolbar), in the canvas's pixels: no name is
+    // written there. Measured when it changes size or has moved, not each frame (as the size above)
+    const bar = document.querySelector('.sky-toolbar')
+    let keepOff: Box | null = null
+    const measure = () => {
+      const c = canvasRef.current?.getBoundingClientRect()
+      const r = bar?.getBoundingClientRect()
+      keepOff = c && r && r.width && c.width ? { left: r.left - c.left, top: r.top - c.top, right: r.right - c.left, bottom: r.bottom - c.top } : null
+      dirty.current = true
+    }
+    const barWatch = bar && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (bar) barWatch?.observe(bar)
+    if (el0) barWatch?.observe(el0)
+    bar?.addEventListener('transitionend', measure)
+    window.addEventListener('scroll', measure, { passive: true })
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
       const el = canvasRef.current
@@ -323,12 +338,15 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
       size = box
       drawnAt = now
       const sharp = Math.min(2, window.devicePixelRatio || 1)
-      draw(el, width, height, v, sceneRef.current, rough ? Math.min(sharp, 1) : sharp, rough)
+      draw(el, width, height, v, sceneRef.current, rough ? Math.min(sharp, 1) : sharp, rough, keepOff)
     }
     frame = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(frame)
       watch?.disconnect()
+      barWatch?.disconnect()
+      bar?.removeEventListener('transitionend', measure)
+      window.removeEventListener('scroll', measure)
     }
   }, [viewRef])
 
@@ -500,7 +518,24 @@ function pointOfLight(colour: string, size: number, dpr: number) {
   return el
 }
 
-function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { scene, stars, figures, cloud, faint, mapReady }: Drawn, dpr: number, rough: boolean) {
+interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** Writes a name (12–13px, on its middle line) unless it would run under the page's own words */
+function writeName(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, keepOff: Box | null) {
+  if (keepOff && y > keepOff.top - 8 && y < keepOff.bottom + 8) {
+    const width = ctx.measureText(text).width
+    const left = ctx.textAlign === 'center' ? x - width / 2 : x
+    if (left < keepOff.right + 4 && left + width > keepOff.left - 4) return
+  }
+  ctx.fillText(text, x, y)
+}
+
+function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { scene, stars, figures, cloud, faint, mapReady }: Drawn, dpr: number, rough: boolean, keepOff: Box | null) {
   if (w < 4 || h < 4) return
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
     el.width = Math.round(w * dpr)
@@ -764,7 +799,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
     for (const f of figures) {
       if (f.c.rank > 2 || !projectDir(sky, f.label, at)) continue
       const label = scene.figures === 'west' && scene.en ? f.c.en : f.c.name
-      ctx.fillText(label, at[0], at[1])
+      writeName(ctx, label, at[0], at[1], keepOff)
     }
   }
   ctx.textAlign = 'left'
@@ -772,7 +807,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   for (const i of stars.named) {
     const zh = STAR_NAMES[stars.hip[i]]
     if (stars.mag[i] > limit || !projectXYZ(sky, stars.v[i * 3], stars.v[i * 3 + 1], stars.v[i * 3 + 2], at)) continue
-    ctx.fillText(scene.name(zh), at[0] + 7, at[1] - 7)
+    writeName(ctx, scene.name(zh), at[0] + 7, at[1] - 7, keepOff)
   }
   // The Messier objects' numbers (with their names zoomed in), the brighter first, none over another
   if (dsos.length) {
@@ -785,7 +820,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
       const name = view.fov <= 45 && (scene.en ? m.en : m.zh)
       ctx.fillStyle = DSO_COLOUR[m.kind]
       ctx.globalAlpha = 0.85
-      ctx.fillText(name ? `M${m.n} ${messierName(m, scene.en)}` : `M${m.n}`, at[0] + Math.max(4, (m.size[0] / 60 / 2) * deg) + 4, at[1])
+      writeName(ctx, name ? `M${m.n} ${messierName(m, scene.en)}` : `M${m.n}`, at[0] + Math.max(4, (m.size[0] / 60 / 2) * deg) + 4, at[1], keepOff)
     }
     ctx.globalAlpha = 1
   }
@@ -794,7 +829,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
     if (!projectDir(cam, dirOf(b.az, b.alt), at)) continue
     ctx.fillStyle = BODY_COLOUR[b.key] ?? '#fff'
     const off = b.key === 'sun' || b.key === 'moon' ? Math.max(10, 0.3 * deg) : 9
-    ctx.fillText(scene.name(b.name), at[0] + off, at[1] - off)
+    writeName(ctx, scene.name(b.name), at[0] + off, at[1] - off, keepOff)
   }
 
   // ---- The land: the glow low round the sky, a far ridge pale with distance and a near one black ----

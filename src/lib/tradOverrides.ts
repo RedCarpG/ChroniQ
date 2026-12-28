@@ -22,6 +22,7 @@ export const TRAD_OVERRIDES: Record<string, string> = {
 
 /** Whole-term overrides for characters that depend on the word. */
 export const TRAD_TERMS: Record<string, string> = {
+  天梁: '天梁', // 紫微的星名, 不是房梁
   益后: '益後', // 益及后代; 「天后」仍作「后」
   历: '曆', // 页面菜单的「历」(历法), 单字时 OpenCC 作「歷」
 }

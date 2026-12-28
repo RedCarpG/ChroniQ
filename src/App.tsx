@@ -385,6 +385,8 @@ export function App() {
             // A move in it too, not only coming in: the pointer may be there already
             onPointerEnter={(e) => e.pointerType === 'mouse' && showBar()}
             onPointerMove={(e) => e.pointerType === 'mouse' && barFolded && showBar()}
+            // Left without going into the bar (it is narrower than the window): nothing else would fold it
+            onPointerLeave={(e) => e.pointerType === 'mouse' && hideBarSoon()}
           />
         )}
         {barFolded && (

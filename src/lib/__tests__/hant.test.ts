@@ -28,6 +28,15 @@ describe('hant', () => {
     expect(hant('土星冲日，主冲劲，易冲动，与冲突')).toBe('土星衝日，主衝勁，易衝動，與衝突')
   })
 
+  it('keeps 咸, 凶 and the star 天梁 as they are', () => {
+    for (const s of ['咸', '泽山咸', '咸池', '东咸']) expect(hant(s)).not.toContain('鹹')
+    expect(hant('用克体，诸事凶')).toContain('諸事凶')
+    expect(toTrad('天梁')).toBe('天梁')
+    expect(hant('天梁')).toBe('天梁')
+    expect(hant('天梁在命宫')).toContain('天梁')
+    expect(toTrad('作梁')).toBe('作樑')
+  })
+
   it('keeps 占 for divining, 佔 for occupying', () => {
     for (const s of ['占', '占法', '占卜', '占星', '占验记录', '记入占验', '换占法', '静占', '行人占', '考变占', '物数占例', '西方占星']) {
       expect(hant(s)).not.toContain('佔')
