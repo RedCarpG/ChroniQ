@@ -12,6 +12,14 @@
   src: url('@fontsource/noto-serif-sc/files/noto-serif-sc-118-400-normal.woff2') format('woff2');
   unicode-range: U+56DE;
 }
+/* and its 己 is closed at the top left, the same drawing as its 巳: 己土 read as 巳土 */
+@font-face {
+  font-family: 'XiaoWei Hui';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/noto-serif-sc/files/noto-serif-sc-116-400-normal.woff2') format('woff2');
+  unicode-range: U+5DF1;
+}
 
 :root[data-style='east'], :root[data-style='west'] {
   --text: #ebe3cf;
@@ -164,6 +172,8 @@
 :root:is([data-style], [data-ui='tianshu']) .page-nav-group.open > .page-nav-group-btn { color: var(--text); }
 :root:is([data-style], [data-ui='tianshu']) .page-nav-item { font-size: 14px; letter-spacing: 0.24em; }
 :root:is([data-style], [data-ui='tianshu']) .page-nav-item.on { font-weight: 500; }
+/* English names are long: set close on a phone's foot bar, so that the three groups show */
+:root[lang='en']:is([data-style], [data-ui='tianshu']) .page-nav.at-foot :is(.page-nav-group-btn, .page-nav-item) { padding: 0 4px; font-size: 12px; letter-spacing: 0; }
 .page-nav { position: relative; }
 .page-nav-mark { display: none; }
 /* ① The ◆ by the current page: one mark gliding from page to page (PageNav sets where) */
@@ -877,6 +887,12 @@
   .td-margin { max-width: 100%; }
   .td-pillars { gap: 30px; }
   .td-pillars b { font-size: 32px; }
+  /* in English the lunar date and the subtitles run across: under the day, and broken where they must be */
+  :root[lang='en'] .today-scene { grid-template-columns: minmax(0, 1fr); }
+  :root[lang='en'] .td-day { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+  :root[lang='en'] .td-lunar { flex: 1 0 100%; align-items: center; gap: 2px; text-align: center; }
+  :root[lang='en'] .td-hint { text-align: center; }
+  :root[lang='en'] .td-caption span { white-space: normal; }
 }
 /* 电影感 B: the subtitles at the scene's foot (what the sections under it hold), in the text face rather
    than the title's (站酷小薇 is for few, large words), with a way down to those sections */

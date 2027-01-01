@@ -549,7 +549,8 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
           const px = left0 + ((vx + 18) / 436) * side
           const py = top0 + ((vy + 18) / 436) * side
           const w = 250
-          const left = px + 18 + w > window.innerWidth - 12 ? px - 18 - w : px + 18
+          // To the planet's right, unless it would go under the panel there
+          const left = px + 18 + w > frame.left + frame.width ? px - 18 - w : px + 18
           const top = Math.max(frame.top, Math.min(frame.top + frame.height - 150, py + 14))
           return (
             <div className="solar-float" style={{ left, top, width: w }}>

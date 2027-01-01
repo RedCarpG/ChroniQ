@@ -200,12 +200,15 @@ function houseCusps(system: StarSettings['houses'], asc: number, mc: number, ram
   return [...top, ...top.map((c) => norm(c + 180))]
 }
 
+/** Rounding allowed at a cusp, in degrees: the 上升 is the 1st house's cusp itself, and comes back from norm() a hair before it or after */
+const CUSP_EPS = 1e-9
+
 /** Which house (1–12) a longitude falls in. */
 export function houseOf(lon: number, cusps: number[]): number {
   for (let i = 0; i < 12; i++) {
     const start = cusps[i]
     const span = norm(cusps[(i + 1) % 12] - start)
-    if (norm(lon - start) < span) return i + 1
+    if (norm(lon - start + CUSP_EPS) < span) return i + 1
   }
   return 1
 }

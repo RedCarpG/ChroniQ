@@ -83,7 +83,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const skyFocus = skyPick.active
   const unpicked = t('未选 · 不入盘')
   const ageText = (age: number) => t('{age}岁', { age })
-  const thisYear = new Date().getFullYear()
+  // From 立春, as the 流年 are: in January and early February still last year's
+  const thisYear = baziYearOf(new Date())
   const currentDecade = Math.max(
     0,
     chart.decades.findIndex((d) => d.startYear <= thisYear && thisYear <= d.endYear),
