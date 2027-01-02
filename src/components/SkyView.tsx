@@ -39,6 +39,7 @@ import { FIVE_STARS } from '../lib/fiveStars'
 import { lightTime } from '../lib/solarSystem'
 import { useSettings, useT, useTerm } from '../settingsContext'
 import { DateParts } from './BirthForm'
+import { useNarrow, WhenButton } from './Immersive'
 import { TitleMark } from './Logo'
 import { DrawerPageTab } from './SavedCharts'
 import { useDismiss } from './useDismiss'
@@ -220,6 +221,8 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   }, [picked])
 
   const wall = picked ?? wallTime(now, place.timeZone)
+  // Where the time bar folds to one line (styles.css, the same width)
+  const folds = useNarrow('(max-width: 600px)')
   const utc = useMemo(() => {
     if (!picked) return now
     const [y, m, d] = picked.date.split('-').map(Number)
@@ -2173,6 +2176,17 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
     </p>
   )
 
+  const pickers = (
+    <>
+      <DateParts
+        label={t('日期')}
+        value={ymd(wall.date)}
+        onChange={(d) => setPicked({ ...wall, date: `${d.year}-${pad(d.month)}-${pad(d.day)}` })}
+      />
+      <input type="time" aria-label={t('时间')} value={wall.time} onChange={(e) => e.target.value && setPicked({ ...wall, time: e.target.value })} />
+    </>
+  )
+
   return (
     <section id="sky-now" className="sky-stage">
       {/* Above the sky: its title, and the moment and the place (地点 opens the place's details) */}
@@ -2228,12 +2242,8 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
           </button>
         </div>
         <div className="overlay-bar sky-controls sky-timebar">
-        <DateParts
-          label={t('日期')}
-          value={ymd(wall.date)}
-          onChange={(d) => setPicked({ ...wall, date: `${d.year}-${pad(d.month)}-${pad(d.day)}` })}
-        />
-        <input type="time" aria-label={t('时间')} value={wall.time} onChange={(e) => e.target.value && setPicked({ ...wall, time: e.target.value })} />
+        {/* The moment as one short line, its pickers under it, as on 观月 and 太阳系; on a phone the fold above is that line */}
+        {folds ? pickers : <WhenButton label={`${t('{m}月{d}日', { m: Number(wall.date.slice(5, 7)), d: Number(wall.date.slice(8, 10)) })} ${wall.time}`}>{pickers}</WhenButton>}
         <button
           type="button"
           className={`ghost toggle${picked ? ' sky-now-hint' : ' on'}`}

@@ -12,6 +12,10 @@ import { litPart } from '../lib/sky'
 // the light fades only near the terminator, where the heights (LOLA) pick out the crater walls. The
 // unlit part has a little earthshine. Where there is no WebGL, the phase is drawn flat (litPart).
 
+/** The 2K and 4K colour maps are published brighter than the 1K one (mean linear light 1.7 times it): the same
+    Moon whichever is in, and its limb not burnt out */
+const LARGE_MAP_GAIN = 0.59
+
 const VERTEX = `
 attribute vec2 p;
 varying vec2 q;
@@ -34,6 +38,8 @@ uniform vec3 uSun;
 uniform vec3 uPole;
 uniform vec2 uTexel;
 uniform float uMapped;
+// The colour map's own exposure, brought to the smaller map's
+uniform float uGain;
 uniform float uRelief;
 uniform float uEarthshine;
 uniform float uAa;
@@ -54,7 +60,7 @@ void main() {
   vec3 b = uBody * n;
   float lat = asin(clamp(b.z, -1.0, 1.0));
   vec2 uv = vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - lat / PI);
-  vec3 albedo = mix(vec3(0.42), pow(texture2D(uColour, uv).rgb, vec3(2.2)), uMapped);
+  vec3 albedo = mix(vec3(0.42), pow(texture2D(uColour, uv).rgb, vec3(2.2)) * uGain, uMapped);
   // The ground's slope from the heights, east and north, tilting the surface's normal
   vec3 east = normalize(cross(uPole, n) + vec3(1e-5));
   vec3 north = cross(n, east);
@@ -84,6 +90,8 @@ interface Gl {
   loc: (name: string) => WebGLUniformLocation | null
   colour: WebGLTexture
   height: WebGLTexture
+  /** uGain for the colour map it holds */
+  gain: number
 }
 
 function setUp(canvas: HTMLCanvasElement, keep = false): Gl | null {
@@ -122,7 +130,7 @@ function setUp(canvas: HTMLCanvasElement, keep = false): Gl | null {
   gl.uniform1i(loc('uColour'), 0)
   gl.uniform1i(loc('uHeight'), 1)
   gl.clearColor(0, 0, 0, 0)
-  return { gl, loc, colour, height }
+  return { gl, loc, colour, height, gain: 1 }
 }
 
 /** A map into a texture: wrapping round in longitude, mipmapped (the sizes are powers of two) */
@@ -161,6 +169,7 @@ function paint(g: Gl, w: number, h: number, disc: GlobeCrop, frame: MoonFrame, l
     c.uniform3fv(loc('uPole'), z)
     c.uniform2f(loc('uTexel'), 1 / 1024, 1 / 512)
     c.uniform1f(loc('uMapped'), mapped)
+    c.uniform1f(loc('uGain'), g.gain)
     c.uniform1f(loc('uRelief'), 2.4)
     // Earthshine: the Earth seen from the Moon is nearly full when the Moon is new
     c.uniform1f(loc('uEarthshine'), 0.07 * (1 - lit) ** 2)
@@ -186,6 +195,7 @@ export async function renderMoon(frame: MoonFrame, lit: number, size: number): P
     const [colour, heights] = await Promise.all([loadImage(colourLargeUrl), loadImage(heightsUrl)])
     upload(g, 0, g.colour, colour, g.gl.RGB)
     upload(g, 1, g.height, heights, g.gl.LUMINANCE)
+    g.gain = LARGE_MAP_GAIN
   } catch {
     return null
   }
@@ -256,6 +266,7 @@ export function MoonGlobe({ frame, lit, label, crop }: { frame: MoonFrame; lit: 
           if (gone || fits < shown.current) return
           shown.current = fits
           upload(g, 0, g.colour, image, g.gl.RGB)
+          g.gain = LARGE_MAP_GAIN
           draw.current()
         })
         .catch(() => {

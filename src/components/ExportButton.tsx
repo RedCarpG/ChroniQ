@@ -11,6 +11,8 @@ const BirthMoonPoster = lazy(() => import('./BirthMoonPoster'))
 const TARGET = { bazi: 'bazi-natal', ziwei: 'ziwei-board', qizheng: 'qizheng-chart', star: 'star-natal' } as const
 /** Controls inside those cards, which mean nothing in a picture */
 const CONTROLS = '.no-export, .zw-toolbar, .qz-toolbar, .overlay-bar, .partner-form'
+/** Controls set in a row with what stays in the picture (a switch beside the birth): left out, the row keeps its height */
+const ROW_CONTROLS = '.chart-view, .schools-menu, .birth-chip-edit, .ts-cast button'
 const PAGE_NAME = { bazi: '八字', ziwei: '紫微', qizheng: '七政', star: '星盘' } as const
 
 const FOOTER_HEIGHT = 28
@@ -55,15 +57,18 @@ export function ExportButton({ chart, onViewMoon }: { chart: SharedChart; /** Lo
     setBusy(true)
     try {
       const { domToPng } = await import('modern-screenshot')
-      const style = getComputedStyle(card)
-      const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted')
+      const root = getComputedStyle(document.documentElement)
+      const muted = root.getPropertyValue('--muted')
+      // A solid ground: the cards are see-through (天书's wholly, over its night), and a picture with no
+      // ground of its own loses its pale words on a white page
+      const ground = root.getPropertyValue(document.documentElement.dataset.style ? '--bg' : '--surface').trim()
       const url = await domToPng(card, {
         scale: 2,
-        backgroundColor: style.backgroundColor,
+        backgroundColor: ground,
         // The card's own size, less the controls left out, plus room for the footer added below
         width: card.offsetWidth,
         height: card.offsetHeight - controlsHeight(card) + FOOTER_HEIGHT,
-        filter: (node) => !(node instanceof Element && node.matches(CONTROLS)),
+        filter: (node) => !(node instanceof Element && node.matches(`${CONTROLS}, ${ROW_CONTROLS}`)),
         // Sign the copy, not the page
         onCloneNode: (clone) => {
           const footer = document.createElement('div')

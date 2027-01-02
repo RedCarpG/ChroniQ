@@ -215,7 +215,8 @@ export const TIANSHU_REALM: Partial<Record<string, 'east' | 'west'>> = { today: 
  */
 export function applyStyle(style: Settings['uiStyle'], page: string, theme: Settings['theme'], night = false): void {
   const root = document.documentElement
-  const realm = style === 'tianshu' ? TIANSHU_REALM[page] : undefined
+  // A night scene outside the realm (问事's candlelit table) takes the east's warm night, its bars and drawer with it
+  const realm = style === 'tianshu' ? (TIANSHU_REALM[page] ?? (night ? 'east' : undefined)) : undefined
   // data-ui on every page (the top bar and the page change are 天书's everywhere); data-style on its realm
   root.dataset.ui = style
   if (realm) root.dataset.style = realm

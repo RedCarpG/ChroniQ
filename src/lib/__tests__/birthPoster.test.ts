@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POSTER_W, posterPoint, posterScene } from '../birthPoster'
+import { clearOf, type LabelBox, POSTER_W, posterPoint, posterScene } from '../birthPoster'
 
 const BEIJING = { latitude: 39.9, longitude: 116.4 }
 
@@ -43,5 +43,17 @@ describe('posterScene', () => {
     expect(count('west')).toBeGreaterThan(40)
     expect(count('mansions')).toBeGreaterThan(0)
     expect(count('none')).toBe(0)
+  })
+})
+
+describe('clearOf', () => {
+  it('leaves a name with room round it, and moves one that would lie over another just clear of it', () => {
+    const taken: LabelBox[] = []
+    expect(clearOf(taken, 100, 100, 60, 20)).toBe(0)
+    expect(clearOf(taken, 300, 100, 60, 20)).toBe(0)
+    expect(clearOf(taken, 120, 105, 60, 20)).toBe(20)
+    // The next one keeps clear of both, above them
+    expect(clearOf(taken, 130, 100, 60, 20)).toBe(-20)
+    expect(taken).toHaveLength(4)
   })
 })
