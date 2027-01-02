@@ -39,7 +39,7 @@ export const PAGE_GROUPS: {
   {
     title: '占',
     full: '占卜',
-    pages: [{ page: 'oracle', name: '问事', desc: '用《周易》起一卦，读卦辞爻辞' }],
+    pages: [{ page: 'oracle', name: '问事', desc: '起一卦问事：周易、梅花、六壬、小六壬' }],
   },
 ]
 /**
@@ -71,10 +71,13 @@ export function PageNav({ page, onPick, className }: { page: Page; onPick: (page
       const shown = on && on.closest('.page-nav-group.open')
       m.classList.toggle('shown', !!shown)
       if (!on || !shown) return
+      // Where the names are too long for a phone's bar (English) it scrolls: keep the current page's in sight
+      const spare = nav.scrollWidth - nav.clientWidth
+      if (spare > 0) nav.scrollLeft = Math.max(0, Math.min(spare, on.offsetLeft + on.offsetWidth / 2 - nav.clientWidth / 2))
       const a = nav.getBoundingClientRect()
       const b = on.getBoundingClientRect()
       const zoom = a.width / (nav.offsetWidth || a.width) || 1
-      m.style.translate = `${((b.left - a.left) / zoom).toFixed(1)}px ${((b.top + b.height / 2 - a.top) / zoom).toFixed(1)}px`
+      m.style.translate = `${((b.left - a.left) / zoom + nav.scrollLeft).toFixed(1)}px ${((b.top + b.height / 2 - a.top) / zoom).toFixed(1)}px`
     }
     place()
     // The groups' widths slide as one opens and another folds, and not always when expected (a page

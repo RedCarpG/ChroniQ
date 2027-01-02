@@ -41,6 +41,10 @@ export const MOON: Record<string, string> = {
   在半影中: 'in the penumbra',
   月食: 'Eclipse',
   '下次：{date} {kind}': 'Next: {kind}, {date}',
+  // The gist under the Moon's name, the panel folded (电影感 B)
+  '距地球约 {n} 万公里': 'about {n} km away',
+  '距地球 {n} 万公里': '{n} km away',
+  '下次月食：{date} {kind}': 'next lunar eclipse: {kind}, {date}',
   '食甚 {time}': 'greatest {time}',
   '初亏 {a} · 复圆 {b}': 'partial {a}–{b}',
   '食既 {a} · 生光 {b}': 'total {a}–{b}',

@@ -65,28 +65,77 @@ function clean(text: string): string {
     .replace(/\{\{\*\|[^}]*\}\}/g, '')
     // 睽 六三「其牛𧤊」: 𧤊 (U+2790A) is in few fonts; the common editions write 掣
     .replace(/\u{2790A}/gu, '掣')
+    // 剝卦辭 is one clause, 「不利有攸往」; the page has a stop in the middle that turns it into its opposite
+    .replace('不利。有攸往', '不利有攸往')
+    .replace(/ /g, '')
     .trim()
   if (/[{}<>[\]|]/.test(out)) throw new Error(`markup left in: ${out}`)
   return out
 }
 
+/**
+ * Where the page follows another edition (mostly 李鼎祚《周易集解》) or has a slip, put back to the received
+ * text (王弼 / 朱熹, which 《日讲易经解义》 and our 大意 follow): by hexagram, what the page has → what it is.
+ * A pair that is no longer on the page stops the script.
+ */
+const RECEIVED: Record<string, [string, string][]> = {
+  坤: [['先迷後得主。利西南得朋', '先迷後得主，利。西南得朋'], ['安貞，吉', '安貞吉']],
+  師: [['貞丈人吉', '貞，丈人吉']],
+  比: [['三敺', '三驅']],
+  小畜: [['得載', '德載']],
+  履: [['考詳', '考祥']],
+  同人: [['其庸', '其墉'], ['無咎', '无咎'], ['無悔', '无悔']],
+  大有: [['大轝', '大車'], ['其尫', '其彭'], ['佑之', '祐之']],
+  豫: [['盍戠', '盍簪']],
+  噬嗑: [['噬昔肉', '噬腊肉']],
+  剝: [['德車', '得輿']],
+  大畜: [['之告', '之牿']],
+  坎: [['尊酒簋，貳用缶。内約自牖', '樽酒，簋貳，用缶，納約自牖'], ['禔', '祗']],
+  離: [['之差', '之嗟']],
+  大壯: [['大轝之腹', '大輿之輹']],
+  晉: [['矢得', '失得']],
+  解: [['君子惟', '君子維']],
+  損: [['祀事', '已事']],
+  姤: [['羸豕，孚，蹢躅', '羸豕孚蹢躅']],
+  萃: [['齎資', '齎咨']],
+  困: [['荼荼', '徐徐'], ['金轝', '金車'], ['亨祀', '享祀']],
+  鼎: [['刑渥', '形渥']],
+  艮: [['閽心', '薰心'], ['言有孚', '言有序']],
+  豐: [['不觌', '不覿']],
+  渙: [['馬壯，吉，悔亡', '馬壯，吉']],
+  小過: [['不宜上宜下', '不宜上，宜下']],
+  中孚: [['月既望', '月幾望']],
+}
+
 function parse(name: string, wikitext: string, index: number) {
+  const unused = new Set(RECEIVED[name] ?? [])
+  const received = (text: string) => {
+    for (const pair of RECEIVED[name] ?? []) {
+      if (!text.includes(pair[0])) continue
+      text = text.replace(pair[0], pair[1])
+      unused.delete(pair)
+    }
+    return text
+  }
   // "震下坎上": the trigrams, checked against the 爻 below
   const tri = clean(wikitext.match(/\[\[(?:File|Image):[^\]]*\]\][ \t]*(.+?)\n/)?.[1] ?? '').match(/^(.)下(.)上$/)
   if (!tri) throw new Error(`${name}: no 下/上 line`)
   const [lower, upper] = [tri[1], tri[2]]
   const bits = TRIGRAM_BITS[lower] | (TRIGRAM_BITS[upper] << 3)
   const blue = wikitext.split('\n').filter((l) => l.includes('color:blue') && !l.includes('易經：'))
-  const head = blue.find((l) => l.startsWith('**'))
-  if (!head) throw new Error(`${name}: no 卦辭`)
-  const judgment = clean(head).replace(/^[^：]+：/, '')
+  // One line, but 坤's, which goes on over two more ("***…")
+  const head = blue.filter((l) => l.startsWith('**'))
+  if (!head.length) throw new Error(`${name}: no 卦辭`)
+  // "**乾：元亨…"; a few (履, 否, 同人) have no name in front of the words
+  const judgment = received(head.map((l) => clean(l.replace(/^\*+/, ''))).join('').replace(/^[^：]+：/, ''))
   const lines: string[] = []
   let extra: { label: string; text: string } | undefined
   for (const l of blue.filter((x) => x.startsWith('*#'))) {
     // 初九, 六二 … 上六, 用九, then a colon (a few pages have a comma there)
     const m = clean(l.slice(2)).match(/^(初[九六]|[九六][二三四五]|上[九六]|用[九六])[：，:,]\s*(.+)$/)
     if (!m) throw new Error(`${name}: cannot read ${l}`)
-    const [, label, text] = m
+    const [, label] = m
+    const text = received(m[2])
     if (label.startsWith('用')) {
       extra = { label, text }
       continue
@@ -99,6 +148,7 @@ function parse(name: string, wikitext: string, index: number) {
   }
   if (lines.length !== 6) throw new Error(`${name}: ${lines.length} 爻`)
   if ((index < 2) !== !!extra) throw new Error(`${name}: 用九/用六 ${extra ? 'unexpected' : 'missing'}`)
+  if (unused.size) throw new Error(`${name}: not on the page: ${[...unused].map(([from]) => from).join(' / ')}`)
   return { name, number: index + 1, bits, judgment, lines, extra }
 }
 

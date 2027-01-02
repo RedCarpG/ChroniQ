@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { lunarYearOf } from '../ai/prompts'
 import { ASPECT_INFO, HOUSE_INFO, PLANET_INFO, SIGN_INFO } from '../lib/astroInfo'
 import { ELEMENT_NAME, SIGNS, type Element, type StarChart } from '../lib/astrology'
 import { starReading, ziweiReading } from '../lib/chartReadings'
@@ -14,7 +15,8 @@ import { ReadingSection } from './ReadingSection'
 export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
   const t = useT()
   const term = useTerm()
-  const year = new Date().getFullYear()
+  // From 正月初一, as 紫微 counts: in January still last year's
+  const year = lunarYearOf(new Date())
   const r = useMemo(() => ziweiReading(chart, year), [chart, year])
   return (
     <ReadingSection id="ziwei-reading">

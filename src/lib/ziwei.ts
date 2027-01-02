@@ -2,7 +2,7 @@
 // iztro is only imported here, and this module is only loaded by the 紫微
 // tab, so the calendar and bazi pages don't pay for it.
 import { astro, util } from 'iztro'
-import { LunarDay, LunarHour, LunarMonth, LunarYear, SolarDay } from 'tyme4ts'
+import { LunarDay, LunarHour, LunarMonth, LunarYear, SolarDay, SolarTerm } from 'tyme4ts'
 import { effectiveTime, formatTime, type BaziInput, type ElementName } from './bazi'
 import { quanshuBrightness } from './ziweiBrightness'
 import { mutagenTable, type ZiweiSchoolSettings } from './ziweiSchools'
@@ -275,6 +275,19 @@ export function buildHoroscope(
     daily: layer('daily', h.daily),
     hourly: layer('hourly', h.hourly),
   }
+}
+
+/**
+ * The first 农历 day of a 流年 as the 运限 change years (流派设置 horoscopeDivide): 正月初一, or with 立春
+ * the 立春 day when it falls after 正月初一 (iztro changes the year on that day, from its 子时). A year
+ * picked with no month is shown from here, so the board's 流年 is that year's (as the steps read it).
+ */
+export function yearStart(year: number, divide: ZiweiSchoolSettings['horoscopeDivide']): { month: number; day: number } {
+  if (divide !== 'exact') return { month: 1, day: 1 }
+  const d = SolarTerm.fromIndex(year, 3).getJulianDay().getSolarDay().getLunarDay()
+  const m = d.getLunarMonth()
+  // 立春 before 正月初一 (in the 腊月 of the year before): the year has begun by 正月初一
+  return m.getLunarYear().getYear() === year && !m.isLeap() ? { month: m.getMonth(), day: d.getDay() } : { month: 1, day: 1 }
 }
 
 /** Now as a 运限 moment (a 闰月 counts as its month number; 23:00 counts as this day's 子时). */

@@ -47,9 +47,21 @@ export function loadLog(storage: Pick<Storage, 'getItem'> = localStorage): Saved
   }
 }
 
-function store(log: SavedCast[], storage: Pick<Storage, 'setItem'>): boolean {
+/** Stored entries this version does not read (from a newer version in another tab: the 预览 and 正式
+ *  sites share storage), kept as they are when writing back */
+function unread(storage: Pick<Storage, 'getItem'>): unknown[] {
   try {
-    storage.setItem(LOG_KEY, JSON.stringify(log.slice(-LOG_LIMIT)))
+    const raw = JSON.parse(storage.getItem(LOG_KEY) ?? '[]')
+    return Array.isArray(raw) ? raw.filter((c) => !isSavedCast(c)) : []
+  } catch {
+    return []
+  }
+}
+
+function store(log: SavedCast[], storage: Pick<Storage, 'getItem' | 'setItem'>): boolean {
+  try {
+    // the limit counts only the casts this version knows
+    storage.setItem(LOG_KEY, JSON.stringify([...unread(storage), ...log.slice(-LOG_LIMIT)]))
     return true
   } catch {
     return false
@@ -77,6 +89,6 @@ export function removeCast(id: string, storage: Storage = localStorage): SavedCa
 }
 
 /** Stores a whole list (an import, already planned and capped); false when storage refused it */
-export function replaceLog(log: SavedCast[], storage: Pick<Storage, 'setItem'> = localStorage): boolean {
+export function replaceLog(log: SavedCast[], storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): boolean {
   return store(log, storage)
 }

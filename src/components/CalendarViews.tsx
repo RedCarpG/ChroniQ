@@ -24,6 +24,9 @@ export function dayTone(d: DayCell, region: TaggedRegionDay[], mine: ChartDay[])
 }
 const PREVIEW = 4 // 宜忌 items shown per day
 
+/** How many 宜忌 items the preview leaves out, so that a cut list does not read as the whole one */
+const More = ({ n }: { n: number }) => (n > 0 ? <span className="wd-more"> +{n}</span> : null)
+
 /** Seven day cards with 建除 and a short 宜忌 preview. */
 export function WeekView({
   days,
@@ -106,10 +109,12 @@ export function WeekView({
           <span className="wd-list">
             <b className="good">{term('宜')}</b>
             {d.recommends.slice(0, PREVIEW).map(term).join(' ') || '—'}
+            <More n={d.recommends.length - PREVIEW} />
           </span>
           <span className="wd-list">
             <b className="bad">{term('忌')}</b>
             {d.avoids.slice(0, PREVIEW).map(term).join(' ') || '—'}
+            <More n={d.avoids.length - PREVIEW} />
           </span>
         </button>
         )

@@ -45,6 +45,25 @@ describe('TimelinePage', () => {
     ])
   })
 
+  it('keeps to last year until 立春, as 八字 does', () => {
+    vi.setSystemTime(new Date(2027, 0, 2))
+    const { container } = setUp()
+    expect(container.querySelector('.bz-verse small')!.textContent).toContain('丙午年')
+    cleanup()
+    vi.setSystemTime(new Date(2027, 1, 10))
+    expect(setUp().container.querySelector('.bz-verse small')!.textContent).toContain('丁未年')
+  })
+
+  it('runs on past ninety years for someone older', () => {
+    vi.setSystemTime(new Date(2026, 5, 1))
+    const { container } = render(
+      <SettingsContext.Provider value={DEFAULT_SETTINGS}>
+        <TimelinePage input={{ ...input, year: 1930 }} schools={DEFAULT_SCHOOLS} ziweiSchools={DEFAULT_ZIWEI_SCHOOLS} onOpen={() => {}} />
+      </SettingsContext.Provider>,
+    )
+    expect(container.querySelector('.bz-verse small')!.textContent).toContain('丙午年')
+  })
+
   it('switches to 详细, the board and its tables, without the scene', () => {
     const { container, getByText } = setUp()
     fireEvent.click(getByText('详细'))

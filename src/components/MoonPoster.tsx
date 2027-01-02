@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MoonView } from '../lib/moonView'
+import { drawPosterWords, type PosterWords } from '../lib/posterWords'
 import { litPart } from '../lib/sky'
 import { useT, useZhOut } from '../settingsContext'
 import { renderMoon } from './MoonGlobe'
@@ -8,15 +9,7 @@ import { useDismiss } from './useDismiss'
 
 const W = 1080
 const H = 1620
-const GOLD = '#d8bf8c'
-const FONT = '"Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", serif'
-/** For words with figures: the Chinese face first (Cormorant's figures are old-style) */
-const FIGURES_FONT = '"Noto Serif SC", "Songti SC", "STSong", serif'
 
-interface Words {
-  title: string
-  lines: string[]
-}
 
 /**
  * 月相海报: the Moon of a moment as 观月 shows it, on a field of stars, with its date, phase and
@@ -71,10 +64,10 @@ export default function MoonPoster({
     }
   }, [moon])
 
-  const words: Words = useMemo(
+  const words: PosterWords = useMemo(
     () => ({
       title: zh(title.trim() || defaultTitle || t('{date}的月亮', { date })),
-      lines: [withTime ? `${date} ${time}` : date, phase, withPlace ? place : ''].filter(Boolean).map(zh),
+      lines: [withTime ? `${date} ${time}` : date, withPlace ? place : '', phase].filter(Boolean).map(zh),
     }),
     [title, defaultTitle, date, time, phase, place, withTime, withPlace, zh],
   )
@@ -87,7 +80,7 @@ export default function MoonPoster({
     draw()
     // Drawn again once its fonts are in (where the browser can say when)
     if (document.fonts?.load)
-      Promise.allSettled([document.fonts.load(`600 40px "Noto Serif SC"`, words.title + words.lines.join('') + '星曆'), document.fonts.load(`600 40px "Cormorant Garamond"`, 'ChroniQ')]).then(draw)
+      Promise.allSettled([document.fonts.load(`600 40px "Noto Serif SC"`, words.title + words.lines.join('') + '星曆 · redcarpg.github.io'), document.fonts.load(`600 40px "Cormorant Garamond"`, 'ChroniQ')]).then(draw)
     return () => {
       active = false
     }
@@ -175,7 +168,7 @@ export default function MoonPoster({
 }
 
 /** The poster: a field of stars, the Moon with its glow, and the words under it */
-function drawMoonPoster(canvas: HTMLCanvasElement, disc: HTMLCanvasElement | null, moon: MoonView, words: Words) {
+function drawMoonPoster(canvas: HTMLCanvasElement, disc: HTMLCanvasElement | null, moon: MoonView, words: PosterWords) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const bg = ctx.createRadialGradient(W / 2, 640, 0, W / 2, 640, H * 0.8)
@@ -224,28 +217,5 @@ function drawMoonPoster(canvas: HTMLCanvasElement, disc: HTMLCanvasElement | nul
     ctx.fill(new Path2D(litPart(moon.lit, r)))
     ctx.restore()
   }
-  // The words
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = '#f3ead2'
-  ctx.font = `600 66px ${FIGURES_FONT}`
-  ctx.fillText(words.title, W / 2, 1180, W - 120)
-  ctx.strokeStyle = GOLD
-  ctx.globalAlpha = 0.6
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.moveTo(W / 2 - 120, 1226)
-  ctx.lineTo(W / 2 + 120, 1226)
-  ctx.stroke()
-  ctx.globalAlpha = 1
-  ctx.font = `400 34px ${FIGURES_FONT}`
-  words.lines.forEach((line, i) => {
-    ctx.fillStyle = i === 1 ? GOLD : '#c9c4b8'
-    ctx.fillText(line, W / 2, 1300 + i * 58, W - 120)
-  })
-  ctx.fillStyle = GOLD
-  ctx.globalAlpha = 0.85
-  ctx.font = `600 30px ${FONT}`
-  ctx.fillText('星曆 ChroniQ', W / 2, H - 70)
-  ctx.globalAlpha = 1
+  drawPosterWords(ctx, W, H, words)
 }

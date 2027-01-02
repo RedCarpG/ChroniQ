@@ -21,6 +21,12 @@ describe('all-sky geometry', () => {
     expect(new Set(labels.map((l) => `${l.x},${l.y},${l.anchor}`)).size).toBe(labels.length)
     const bodies = points.map((p) => ({ ...p, kind: 'body' as const }))
     expect(placeLabels(bodies, 1)).toHaveLength(points.length)
+    // 土星 with 海王星 just beside it, at the same height: one line over or under, not across it
+    const pair = placeLabels([
+      { key: 'saturn', text: '土星', x: 100, y: 100, r: 2, kind: 'body' },
+      { key: 'neptune', text: '海王星', x: 112, y: 100, r: 1, kind: 'body' },
+    ], 1)
+    expect(Math.abs(pair[0].y - pair[1].y)).toBeGreaterThanOrEqual(16)
   })
 })
 

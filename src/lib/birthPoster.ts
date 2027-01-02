@@ -2,6 +2,7 @@
 // sky is worked out here and drawn to a canvas, so the picture is the same whatever the screen.
 import { WESTERN } from './constellations'
 import { constellationsAt, directionsAt, fieldStars, litPart, milkyWayAt, skyAt, towards, type SkyBody } from './sky'
+import { drawPosterWords } from './posterWords'
 import { XINGGUAN } from './xingguan'
 
 export const POSTER_W = 1080
@@ -57,7 +58,6 @@ const COLOURS: Record<string, string> = { sun: '#ffcf4a', moon: '#ece6d6', mercu
 const GOLD = '#d8bf8c'
 const FONT = '"Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", serif'
 /** For words with figures: the Chinese face first, as Cormorant's figures are old-style and a canvas cannot ask for others */
-const FIGURES_FONT = '"Noto Serif SC", "Songti SC", "STSong", serif'
 const starColour = (bv: number) => (bv < 0 ? '#a9bfff' : bv < 0.3 ? '#d4dfff' : bv < 0.6 ? '#f8f7ff' : bv < 1 ? '#fff1dc' : bv < 1.4 ? '#ffd6a8' : '#ffb98a')
 
 /** The fonts the poster's words want, fetched before it is drawn (a canvas does not wait for them) */
@@ -139,6 +139,24 @@ function drawBody(ctx: CanvasRenderingContext2D, b: SkyBody, scene: PosterScene,
   ctx.fillText(name, x + r + 8, y)
 }
 
+export interface LabelBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * How far down (or up, negative) to move a name `w` by `h`, its left at `x` and its middle at `y`, clear of
+ * the names already set, which it then joins; where there is no room near by, it stays where it was
+ */
+export function clearOf(taken: LabelBox[], x: number, y: number, w: number, h: number): number {
+  const free = (dy: number) => taken.every((b) => x + w <= b.x || b.x + b.w <= x || y + dy + h / 2 <= b.y || b.y + b.h <= y + dy - h / 2)
+  const dy = [0, h, -h, 1.5 * h, -1.5 * h, 2 * h, -2 * h].find(free) ?? 0
+  taken.push({ x, y: y + dy - h / 2, w, h })
+  return dy
+}
+
 /** Draws the poster, at POSTER_W by POSTER_H */
 export function drawBirthPoster(canvas: HTMLCanvasElement, scene: PosterScene, text: PosterText) {
   canvas.width = POSTER_W
@@ -198,11 +216,17 @@ export function drawBirthPoster(canvas: HTMLCanvasElement, scene: PosterScene, t
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = 'rgb(216 191 140 / 0.72)'
+  // The bodies' names first, as they keep their places; a figure's name near one moves up or down
+  const taken: LabelBox[] = scene.bodies.map((b) => {
+    const [x, y] = posterPoint(b.az, b.alt)
+    return { x: x - 10, y: y - 14, w: 26 + 24 * text.bodyName(b).length, h: 28 }
+  })
   for (const f of scene.figures) {
     const name = f.label.alt > 4 ? text.figureName(f) : ''
     if (!name) continue
     const [x, y] = posterPoint(f.label.az, f.label.alt)
-    ctx.fillText(name, x, y)
+    const w = ctx.measureText(name).width
+    ctx.fillText(name, x, y + clearOf(taken, x - w / 2, y, w, 22))
   }
   for (const b of scene.bodies) drawBody(ctx, b, scene, text.bodyName(b))
   ctx.restore()
@@ -229,32 +253,13 @@ export function drawBirthPoster(canvas: HTMLCanvasElement, scene: PosterScene, t
   ctx.globalAlpha = 1
   ctx.fillStyle = GOLD
   ctx.font = `600 30px ${FONT}`
+  // (set again: the restore above took the dome's centring with it)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
   text.compass.forEach((label, i) => {
     const d = i * 90
     ctx.fillText(label, CX - Math.sin(d * RAD) * (RIM + 54), CY - Math.cos(d * RAD) * (RIM + 54))
   })
 
-  // The words
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = '#f1ead9'
-  ctx.font = `600 60px ${FONT}`
-  ctx.fillText(text.title, CX, 1250)
-  ctx.fillStyle = GOLD
-  ctx.fillRect(CX - 60, 1282, 120, 1.5)
-  ctx.font = `600 30px ${FIGURES_FONT}`
-  ctx.fillStyle = '#e9e5da'
-  let y = 1336
-  for (const line of text.lines.filter(Boolean)) {
-    ctx.fillText(line, CX, y)
-    y += 46
-  }
-  if (text.note) {
-    ctx.font = `600 21px ${FIGURES_FONT}`
-    ctx.fillStyle = 'rgb(233 229 218 / 0.6)'
-    ctx.fillText(text.note, CX, y + 2)
-  }
-  ctx.font = `600 21px ${FIGURES_FONT}`
-  ctx.fillStyle = 'rgb(216 191 140 / 0.75)'
-  ctx.fillText('星曆 ChroniQ · redcarpg.github.io/ChroniQ', CX, POSTER_H - 44)
+  drawPosterWords(ctx, POSTER_W, POSTER_H, text)
 }

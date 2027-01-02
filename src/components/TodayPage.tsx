@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HeavenStem, SolarDay } from 'tyme4ts'
 import { buildDayDetail, enDate, todaySolar } from '../lib/calendar'
 import { TEN_STAR_NOTE } from '../lib/baziReading'
@@ -13,6 +13,7 @@ import { AlmanacTags } from './AlmanacTags'
 import { ACTIVITY_INFO } from '../lib/almanacInfo'
 import { MoonGlyph } from './MoonGlyph'
 import { TodayScene } from './TodayScene'
+import { BODY_NAME, tonightLine } from './todayCaption'
 import { BODY_COLOUR } from './bodyColours'
 import type { SkyEvent } from '../lib/skyEvents'
 import type { CSSProperties } from 'react'
@@ -24,7 +25,7 @@ import { useLocate } from './useLocate'
 import { useStoredFlag } from './useStoredFlag'
 import { AiAnalysis, type AiAsk } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { dayPrompt, ziweiPrompt, type AskFocus } from '../ai/prompts'
+import { baziYearOf, dayPrompt, ziweiPrompt, type AskFocus } from '../ai/prompts'
 import { daySteppedFor, dayZiweiSteppedFor } from '../ai/steps'
 import { pickAskFor } from '../ai/pick'
 import { buildZiwei } from '../lib/ziwei'
@@ -47,7 +48,6 @@ const EVENT_LOOK: Record<SkyEvent['kind'], { glyph: string; colour: (e: SkyEvent
   conjunction: { glyph: '☌', colour: (e) => ('body' in e ? BODY_COLOUR[e.body.toLowerCase()] : BODY_COLOUR.jupiter) },
 }
 
-const BODY_NAME: Record<string, string> = { moon: '月亮', mercury: '水星', venus: '金星', mars: '火星', jupiter: '木星', saturn: '土星' }
 
 /**
  * 今日: one screen for the day. The almanac and the Moon, what can be seen tonight from the 天象 page's
@@ -115,6 +115,8 @@ export function TodayPage({
   const where = (b: TonightBody) => t('{time} 最佳，{direction} · 高 {altitude}°', { time: time(b.best), direction: formatAzimuth(b.azimuth, language), altitude: Math.round(b.altitude) })
 
   const year = today.getYear()
+  // The 大运 changes at 立春, as on 八字
+  const baziYear = baziYearOf(now)
   const sky = useSkyEvents(place, true, [year, year + 1])
   const skyText = useSkyEventText(place)
   const nowMs = now.getTime()
@@ -127,7 +129,7 @@ export function TodayPage({
   const schools = useMemo(loadSchools, [])
   const bazi = chart ? baziOf(chart, schools) : null
   const dayStar = bazi ? HeavenStem.fromName(bazi.pillars[2].stem.char).getTenStar(HeavenStem.fromName(detail.pillars[2].stem.char)).getName() : null
-  const decade = bazi?.decades.filter((d) => d.startYear <= year).at(-1)
+  const decade = bazi?.decades.filter((d) => d.startYear <= baziYear).at(-1)
   const yearSign = chart ? taiSui(chart, detail.pillars[0].branch.char, schools) : null
   const todayDays = chartDays.daysOf(today, ganzhi)
   const dayName = (d: SolarDay) => (en ? enDate(d.getYear(), d.getMonth(), d.getDay(), { day: 'numeric', month: 'short' }) : `${d.getMonth()}月${d.getDay()}日`)
@@ -236,6 +238,21 @@ export function TodayPage({
     return { notes, west }
   }
 
+  // 电影感 B: the scene takes the first screen, and says at its foot what the sections under it hold: the
+  // bodies up tonight (from when, or till when, or all night) and the next thing in the sky
+  const below = useRef<HTMLDivElement>(null)
+  const caption = (() => {
+    const lines: string[] = tonight ? [tonightLine(tonight, time, t, en)] : []
+    const next = coming[0]
+    if (next) {
+      const away = Math.round((Date.parse(`${next.date}T00:00:00Z`) - Date.parse(`${dayKey(today)}T00:00:00Z`)) / 86400_000)
+      lines.push(t('{when}　{what}', { when: away <= 0 ? t('今天') : away === 1 ? t('明天') : t('{n} 天后', { n: away }), what: skyText.title(next) }))
+    }
+    const onMore = () =>
+      below.current?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    return { lines, more: t('往下 · 今晚的天空'), onMore }
+  })()
+
   const chartHint = chartDays.charts.length === 0
     ? t('在左侧「命盘」里保存一张命盘，这里会显示今天与它的关系。')
     : t('在左侧「命盘」里选一张命盘，这里会显示今天与它的关系。')
@@ -249,13 +266,14 @@ export function TodayPage({
           moon={moon}
           onViewMoon={onViewMoon}
           hint={chart && bazi && dayStar ? undefined : chartHint}
+          caption={caption}
           hou={(() => {
             const p = today.getPhenologyDay().getPhenology()
             return { which: p.getThreePhenology().getName(), name: p.getName() }
           })()}
         />
       )}
-      <div className="today-col">
+      <div className="today-col" ref={below}>
       {!tianshu && (
       <section className="card today-day">
         <div className="detail-hero">

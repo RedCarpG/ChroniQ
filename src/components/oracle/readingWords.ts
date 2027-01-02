@@ -1,5 +1,4 @@
-// What both 问事 pages (the 2D one and the 3D table, until RFC-oracle-3d S5 takes the 2D one away)
-// say about a cast: the reading rule in plain words, and the script the 經 shows in.
+// What the 问事 page says about a cast: the reading rule in plain words, and the script the 經 shows in.
 import { reading, type Cast } from '../../lib/oracle/yijing'
 import { useSettings, useT } from '../../settingsContext'
 

@@ -27,6 +27,8 @@ import { FIVE_STARS } from '../src/lib/fiveStars'
 import { PAGE_GROUPS } from '../src/components/PageMenu'
 import { hexagram, lineLabel } from '../src/lib/oracle/yijing'
 import { BITS } from '../src/lib/oracle/yijingText'
+import { PALACE_INFO, PALACES } from '../src/lib/oracle/xiaoliuren'
+import { GENERAL_NAMES, TIANJIANG } from '../src/lib/oracle/liuren'
 
 const STEMS = '甲乙丙丁戊己庚辛壬癸'
 const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'
@@ -66,6 +68,15 @@ export function collectTerms(years: [number, number] = [1990, 2035], ziweiCharts
   }
   for (let place = 1; place <= 6; place++) for (const yang of [true, false]) add(lineLabel(place, yang))
   ;['卦辞', '用九', '用六'].forEach(add)
+  // 大六壬: the generals, the month generals' names, the gates and lesson names (问事)
+  for (const g of TIANJIANG) add(g)
+  for (const n of Object.values(GENERAL_NAMES)) add(n)
+  ;['贼克', '比用', '涉害', '遥克', '昴星', '别责', '八专', '伏吟', '返吟', '元首', '重审', '知一', '蒿矢', '弹射', '虎视', '冬蛇掩目', '自任', '自信', '井栏', '妻财', '官鬼', '父母', '兄弟', '子孙'].forEach(add)
+  // 小六壬: the six palaces and the 神 set beside them (问事)
+  for (const p of PALACES) {
+    add(p)
+    add(PALACE_INFO[p].deity)
+  }
 
   // Complete name tables
   const tables: { fromIndex(i: number): { getName(): string } }[] = [

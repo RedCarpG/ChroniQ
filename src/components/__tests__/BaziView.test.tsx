@@ -42,6 +42,18 @@ async function followUp(q: string) {
 }
 
 describe('BaziView 岁运 picks', () => {
+  it('opens on the 流年 running now, which before 立春 is still last year’s', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 12))
+    try {
+      const { year, month, row } = setUp()
+      expect(row.picked(year)!.textContent).toContain('丙午')
+      expect(row.picked(month)!.textContent).toContain('庚子')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('starts with every level picked and in the 岁运盘', () => {
     const { rows, row, columns } = setUp()
     expect(rows).toHaveLength(4)

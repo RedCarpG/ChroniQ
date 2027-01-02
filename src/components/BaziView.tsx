@@ -83,7 +83,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const skyFocus = skyPick.active
   const unpicked = t('未选 · 不入盘')
   const ageText = (age: number) => t('{age}岁', { age })
-  const thisYear = new Date().getFullYear()
+  // From 立春, as the 流年 are: in January and early February still last year's
+  const thisYear = baziYearOf(new Date())
   const currentDecade = Math.max(
     0,
     chart.decades.findIndex((d) => d.startYear <= thisYear && thisYear <= d.endYear),
@@ -292,7 +293,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   )
   return (
     <div className="bazi-layout">
-      {birthSky === 'show' && (
+      {/* 天书 has its own night behind every page (GalaxyBackdrop) */}
+      {birthSky === 'show' && !tianshu && (
         <Suspense fallback={null}>
           <BirthSky moment={moment} focus={skyFocus} />
         </Suspense>
@@ -351,6 +353,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
           <BaziHero
             chart={chart}
             cast={!follow.quietScene}
+            schools={schools}
+            onMore={() => follow.drawer.onOpenChange(true)}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
@@ -598,7 +602,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
 
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')} {...follow.drawer}>
-        <BaziReadingCard chart={chart} />
+        <BaziReadingCard chart={chart} schools={schools} />
         <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo: follow.goTo, shown: follow.shown }} />
       </RightDrawer>
       {/* The drawer folded to show a time on the page beneath it: back to it, or to the picks before */}

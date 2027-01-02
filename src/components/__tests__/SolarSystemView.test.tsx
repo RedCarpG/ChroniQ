@@ -30,7 +30,8 @@ describe('太阳系', () => {
     expect(grid()).toContain('1 AU')
     expect(grid()).not.toContain('5 AU')
     const [, zoomOut] = [...container.querySelectorAll<HTMLButtonElement>('.imm-zoom button')]
-    for (let i = 0; i < 5; i++) fireEvent.click(zoomOut)
+    // It opens at 3.5 AU (the asteroid belt in view): two steps out, 9 AU, Jupiter's orbit is on the grid
+    for (let i = 0; i < 2; i++) fireEvent.click(zoomOut)
     expect(grid()).toContain('5 AU')
     expect(document.querySelector('.orrery-planet.pl-jupiter')).not.toBeNull()
   })

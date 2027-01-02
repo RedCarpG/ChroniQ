@@ -1,9 +1,10 @@
-import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BirthAsk } from './components/BirthAsk'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
 import { PageNav, type Page } from './components/PageMenu'
-import { SavedChartsDrawer } from './components/SavedCharts'
+import { closeDrawer, SavedChartsDrawer } from './components/SavedCharts'
 import { SettingsMenu } from './components/SettingsMenu'
 import { applyUpdate, useOnline, useUpdateReady } from './pwa'
 import { ExportButton } from './components/ExportButton'
@@ -19,7 +20,7 @@ import { loadQizhengSchools, saveQizhengSchools, type QizhengSchoolSettings } fr
 import { loadStarSettings, saveStarSettings, type StarSettings } from './lib/starPrefs'
 import { DEFAULT_PLACE, type Place } from './lib/place'
 import { toUtc } from './lib/timeZone'
-import { TianshuAtmosphere } from './components/TianshuAtmosphere'
+import { GalaxyBackdrop } from './components/GalaxyBackdrop'
 import { useSectionSnap } from './components/useSectionSnap'
 import { applyScale, applyStyle, languageFromSearch, loadSettings, saveSettings, searchWithoutLanguage, TIANSHU_REALM, type Settings } from './lib/settings'
 import { SettingsContext } from './settingsContext'
@@ -32,6 +33,9 @@ type Tab = Page
 type SkyMoment = import('./components/SkyView').SkyMoment
 /** Order of the pages, which sets the way a page switch slides. */
 const TAB_ORDER: Tab[] = ['today', 'calendar', 'sky', 'moon', 'solar', 'bazi', 'ziwei', 'qizheng', 'star', 'timeline', 'oracle']
+
+/** The pages that read a birth */
+const CHART_TABS = new Set<Tab>(['bazi', 'ziwei', 'qizheng', 'star', 'timeline'])
 
 // Calendar is the default page; load the 八字 UI only when it is opened.
 const loadBazi = () => import('./components/BaziView')
@@ -62,9 +66,8 @@ const TimelinePage = lazy(() => loadTimeline().then((m) => ({ default: m.Timelin
 // 观月, with its maps of the Moon
 const loadMoon = () => import('./components/MoonPage')
 const MoonPage = lazy(() => loadMoon().then((m) => ({ default: m.MoonPage })))
-// 问事, with the text of the 周易
-// The preview build has 问事 as a scene (RFC-oracle-3d, until S5); the release, the 2D page
-const loadOracle = (): Promise<{ OracleView: () => ReactNode }> => (__ORACLE_3D__ ? import('./components/oracle/OracleView') : import('./components/OracleView'))
+// 问事, a low table at night drawn with three.js (RFC-oracle-3d), with the text of the 周易
+const loadOracle = () => import('./components/oracle/OracleView')
 const OracleView = lazy(() => loadOracle().then((m) => ({ default: m.OracleView })))
 const LOADERS: Partial<Record<Tab, () => Promise<unknown>>> = { oracle: loadOracle, today: loadToday, timeline: loadTimeline, bazi: loadBazi, ziwei: loadZiwei, qizheng: loadQizheng, star: loadStar, sky: loadSky, moon: loadMoon, solar: loadSolar }
 const loadedTabs = new Set<Tab>()
@@ -123,7 +126,17 @@ export function App() {
     setSolarPlanet(planet)
     goTab('solar')
   }
+  // The page asked for last: one still loading does not open over a page asked for after it.
+  const wanted = useRef(tab)
+  // Each page opened is a step in the browser's history, so Back (and a phone's back gesture) returns to
+  // the page before, not out of the site.
   const goTab = (next: Tab) => {
+    if (next === wanted.current) return
+    history.pushState({ tab: next }, '')
+    showTab(next)
+  }
+  const showTab = (next: Tab) => {
+    wanted.current = next
     if (next === tab) return
     if (next !== 'sky') setSkyMoment(null)
     if (next !== 'moon') {
@@ -144,14 +157,28 @@ export function App() {
       Promise.all([load(), sleep(SPLASH_FADE_IN_MS)])
         .then(() => {
           loadedTabs.add(next)
-          setTab(next)
+          if (wanted.current === next) setTab(next)
         })
-        .catch(() => setLoadError(true))
+        .catch(() => {
+          setLoadError(true)
+          if (wanted.current === next) wanted.current = tab
+        })
         .finally(release)
       return
     }
     smoothUpdate('page', () => setTab(next))
   }
+  useEffect(() => history.replaceState({ tab: wanted.current }, ''), [])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const page = (e.state as { tab?: Tab } | null)?.tab
+      if (!page || !TAB_ORDER.includes(page)) return
+      closeDrawer()
+      showTab(page)
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  })
   const [baziInput, setBaziInput] = useState<BaziInput>(() => {
     if (shared) return shared.input
     const last = loadLastInput()
@@ -166,8 +193,19 @@ export function App() {
       gender: 1,
     }
   })
+  // Whether the birth is one somebody gave (kept, shared, or entered here) and not just this moment: the
+  // 命理 pages ask for it first (BirthAsk), unless the reader would rather see this moment's chart
+  const [birthGiven, setBirthGiven] = useState(() => !!shared || !!loadLastInput())
+  const [nowChart, setNowChart] = useState(false)
+  const asking = !birthGiven && !nowChart && CHART_TABS.has(tab)
+  const changeBirth = (next: BaziInput) => {
+    setBirthGiven(true)
+    setBaziInput(next)
+  }
   // Remember the latest birth data so the chart is back after a reload.
-  useEffect(() => saveLastInput(baziInput), [baziInput])
+  useEffect(() => {
+    if (birthGiven) saveLastInput(baziInput)
+  }, [baziInput, birthGiven])
   useEffect(() => {
     try {
       sessionStorage.setItem(PAGE_KEY, tab)
@@ -183,7 +221,7 @@ export function App() {
   // Loading a saved chart remounts the 八字 / 紫微 view so its 运 picks start fresh.
   const [loads, setLoads] = useState(0)
   const loadChart = (next: BaziInput) => {
-    setBaziInput(next)
+    changeBirth(next)
     setLoads((n) => n + 1)
   }
   const [starSettings, setStarSettings] = useState<StarSettings>(loadStarSettings)
@@ -259,17 +297,19 @@ export function App() {
     soundWas.current = settings.sound
   }, [settings.sound])
   // 天象, 观月 and 太阳系 are drawn over the whole screen, their controls laid over it (Immersive)
-  // (and 问事 as a scene, in the preview build)
-  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || (__ORACLE_3D__ && tab === 'oracle')
+  // (and 问事, a scene)
+  const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || tab === 'oracle'
+  // 界面风格: the 天书 look draws the 命理 and 历法 pages by night, before the Milky Way (GalaxyBackdrop)
+  const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
   // The decorative stars (starfield.ts) step aside on those pages, which draw a sky of their own,
-  // and on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
-  const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show')
+  // on 天书's for its galaxy, and in 经典 on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
+  const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show') || !!realm
   useEffect(() => {
     document.querySelector('.starfield')?.classList.toggle('aside', realSky)
   }, [realSky])
-  // 界面风格: the 天书 look draws the 命理 pages by night, over an atmosphere of its own (TianshuAtmosphere)
-  const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
-  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme), [settings.uiStyle, tab, settings.theme])
+  // 问事 as the 3D table is always night, whatever the colour mode (RFC-oracle-3d §4, decision H)
+  const nightPage = tab === 'oracle'
+  useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme, nightPage), [settings.uiStyle, tab, settings.theme, nightPage])
   // 天书's sections settle into place, gliding, when the page comes to rest near the top of one
   useSectionSnap(!!realm)
   // The top bar, folded up on the full-screen pages (each visit starts folded): the mouse at the top of the
@@ -362,6 +402,8 @@ export function App() {
             // A move in it too, not only coming in: the pointer may be there already
             onPointerEnter={(e) => e.pointerType === 'mouse' && showBar()}
             onPointerMove={(e) => e.pointerType === 'mouse' && barFolded && showBar()}
+            // Left without going into the bar (it is narrower than the window): nothing else would fold it
+            onPointerLeave={(e) => e.pointerType === 'mouse' && hideBarSoon()}
           />
         )}
         {barFolded && (
@@ -392,7 +434,7 @@ export function App() {
           {/* On a phone it is the bar at the foot of the screen instead */}
           <PageNav page={tab} onPick={goTab} className="in-topbar" />
           <div className="topbar-right">
-            {tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
+            {!asking && tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
               <>
                 <ExportButton chart={{ tab, input: baziInput }} onViewMoon={() => viewBirthMoon(baziInput)} />
                 <ShareButton chart={{ tab, input: baziInput }} />
@@ -443,6 +485,8 @@ export function App() {
             <Suspense fallback={<SplashSignal />}>
               <OracleView />
             </Suspense>
+          ) : asking ? (
+            <BirthAsk onDone={loadChart} onNow={() => setNowChart(true)} />
           ) : tab === 'timeline' ? (
             <Suspense fallback={<SplashSignal />}>
               <TimelinePage key={loads} input={baziInput} schools={schools} ziweiSchools={ziweiSchools} onOpen={goTab} />
@@ -452,7 +496,7 @@ export function App() {
               <BaziView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 schools={schools}
                 onSchoolsChange={changeSchools}
               />
@@ -471,14 +515,14 @@ export function App() {
             </Suspense>
           ) : tab === 'qizheng' ? (
             <Suspense fallback={<SplashSignal />}>
-              <QizhengView key={loads} input={baziInput} onChange={setBaziInput} schools={qizhengSchools} onSchoolsChange={changeQizhengSchools} />
+              <QizhengView key={loads} input={baziInput} onChange={changeBirth} schools={qizhengSchools} onSchoolsChange={changeQizhengSchools} />
             </Suspense>
           ) : tab === 'star' ? (
             <Suspense fallback={<SplashSignal />}>
               <StarChartView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 settings={starSettings}
                 onSettingsChange={changeStarSettings}
               />
@@ -488,7 +532,7 @@ export function App() {
               <ZiweiView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 schools={ziweiSchools}
                 onSchoolsChange={changeZiweiSchools}
                 onColourChange={(ziweiColor) => changeSettings({ ...settings, ziweiColor })}
@@ -496,7 +540,7 @@ export function App() {
             </Suspense>
           )}
         </main>
-        {realm && <TianshuAtmosphere realm={realm} page={tab} />}
+        {realm && <GalaxyBackdrop page={tab} />}
         <PageNav page={tab} onPick={goTab} className="at-foot" />
         {!footShown && (
           <button
@@ -537,7 +581,7 @@ export function App() {
       {/* On the 天象 page the drawer holds only the page's own 显示 */}
       {/* 问事 asks for no birth chart */}
       {tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
-        <SavedChartsDrawer input={baziInput} onLoad={loadChart} calendar={tab === 'calendar' || tab === 'today'} charts={tab !== 'sky'} />
+        <SavedChartsDrawer input={baziInput} onLoad={loadChart} canSave={birthGiven || nowChart} calendar={tab === 'calendar' || tab === 'today'} charts={tab !== 'sky'} />
       )}
       <SplashOverlay />
       </Fragment>

@@ -6,7 +6,8 @@
 // 再问一事 (起新的一卦 for one opened).
 import { useState } from 'react'
 import { KAOBIANZHAN_SOURCE, lineLabel, passageText, reading, yijingText, type Cast, type Hexagram } from '../../lib/oracle/yijing'
-import { useT, useTerm } from '../../settingsContext'
+import { plainOf, RIJIANG_SOURCE } from '../../lib/oracle/yijingPlain'
+import { useSettings, useT, useTerm } from '../../settingsContext'
 import { useRuleSays, useScript } from './readingWords'
 import { shortDate } from './SavedCasts'
 
@@ -28,7 +29,7 @@ function HexLines({ hex, changing }: { hex: Hexagram; changing: number[] }) {
   )
 }
 
-function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
+export function HexFigure({ hex, changing, tag, className }: { hex: Hexagram; changing: number[]; tag: string; className?: string }) {
   const t = useT()
   const term = useTerm()
   return (
@@ -65,6 +66,7 @@ export function OracleResult({
   const t = useT()
   const term = useTerm()
   const script = useScript()
+  const { language } = useSettings()
   const says = useRuleSays()
   const r = reading(cast)
   const [full, setFull] = useState(false)
@@ -102,23 +104,41 @@ export function OracleResult({
             {r.grade}
           </span>
         </p>
-        <blockquote data-no-hant>
-          「{r.quote}」<cite>{t('出处：{source}', { source: KAOBIANZHAN_SOURCE })}</cite>
+        <blockquote>
+          <span data-no-hant>「{r.quote}」</span>
+          <cite>{t('出处：{source}', { source: KAOBIANZHAN_SOURCE })}</cite>
         </blockquote>
         {r.grade === 'B' && <p className="o3-note">{t('原文只说「前十卦主贞，后十卦主悔」；按朱熹卦变图，前十卦正是变爻含初爻的那十个。')}</p>}
       </div>
       <h3 className="o3-res-h o3-later3">{t('要读的经文')}</h3>
-      <ol className="o3-pass o3-later3" data-no-hant>
+      <ol className="o3-pass o3-later3">
         {r.passages.map((p, i) => {
           const hex = p.hex === 'ben' ? cast.ben : cast.zhi
           const { label, text } = passageText(cast, p, script)
+          const plain = plainOf(cast, p)
           return (
             <li key={i} className={i === 0 ? 'main' : ''}>
               <h4>
                 {p.hex === 'ben' ? t('本卦') : t('之卦')} {term(hex.name)} · {term(label)}
                 {i === 0 && r.passages.length > 1 && <em>{t('为主')}</em>}
               </h4>
-              <p lang={lang}>{text}</p>
+              {/* the words as the chosen script has them; only they are kept from the page's 繁體 conversion */}
+              <p lang={lang} data-no-hant>
+                {text}
+              </p>
+              <div className="o3-plain">
+                {/* The commentary is classical Chinese: no help to someone reading in English */}
+                {language !== 'en' && (
+                  <p>
+                    <span>{t('古注')}</span>「{plain.quote}」
+                    <cite>{RIJIANG_SOURCE}</cite>
+                  </p>
+                )}
+                <p>
+                  <span>{t('大意')}</span>
+                  {language === 'en' ? plain.en : plain.zh}
+                </p>
+              </div>
             </li>
           )
         })}

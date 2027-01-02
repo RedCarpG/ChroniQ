@@ -118,9 +118,10 @@ export function findConvergences(events: { year: number; system: TimelineSystem 
   return out
 }
 
-export function buildLifeTimeline(input: BaziInput, schools: SchoolSettings, ziweiSchools: ZiweiSchoolSettings): LifeTimeline {
+export function buildLifeTimeline(input: BaziInput, schools: SchoolSettings, ziweiSchools: ZiweiSchoolSettings, upTo = 0): LifeTimeline {
   const birthYear = input.year
-  const lastYear = birthYear + SPAN_YEARS
+  // Ninety years, or on to `upTo` for someone older
+  const lastYear = Math.max(birthYear + SPAN_YEARS, upTo)
   const chart = buildBazi(input, schools)
   const bazi = chart.decades
     .filter((d) => d.startYear <= lastYear)

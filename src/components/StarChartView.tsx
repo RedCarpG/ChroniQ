@@ -2,7 +2,7 @@ import { useSavedCharts } from './chartStore'
 import { toPlace } from '../lib/place'
 import { parseTime } from '../lib/dateInput'
 import { toBaziInput } from '../lib/savedCharts'
-import { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ASPECT_INFO, HOUSE_INFO, PLANET_INFO, SIGN_INFO } from '../lib/astroInfo'
 import {
   BODY_INFO,
@@ -34,6 +34,7 @@ import { DEFAULT_PLACE } from '../lib/place'
 import { zodiacFigures, zodiacStars } from '../lib/eclipticStars'
 import { STAR_SCHOOLS } from '../lib/starPrefs'
 import { usePick } from './usePick'
+import { ChartPlate } from './chartParts'
 import { useSettings, useT } from '../settingsContext'
 import { BirthChip, BirthForm, DateParts } from './BirthForm'
 import { SchoolsMenu } from './SchoolsMenu'
@@ -165,7 +166,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   )
   return (
     <div className="bazi-layout">
-      {birthSky === 'show' && (
+      {birthSky === 'show' && !tianshu && (
         <Suspense fallback={null}>
           <BirthSky moment={moment} focus={skyFocus} figures="west" />
         </Suspense>
@@ -269,7 +270,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
           <StarHero
             chart={chart}
             place={place.name}
-            wheel={<StarWheel chart={chart} overlay={null} hl={hl} hover={hover} tianshu />}
+            wheel={<StarWheel chart={chart} overlay={null} hl={hl} hover={hover} tianshu scene />}
             balance={<SignBalance chart={chart} full={false} tianshu />}
             cast={cast}
             captions={captions}
@@ -723,6 +724,24 @@ const R_OUTER_PLANET = 213
 /** The ring the zodiac's constellations are named on (天书), just outside the signs */
 const R_NAME = R_OUT + 10
 
+/** The signs' names as the old engravers cut them */
+const LATIN = ['ARIES', 'TAVRVS', 'GEMINI', 'CANCER', 'LEO', 'VIRGO', 'LIBRA', 'SCORPIVS', 'SAGITTARIVS', 'CAPRICORNVS', 'AQVARIVS', 'PISCES']
+/** Thirty-two rays outside the wheel, a straight one and a flaming one by turns */
+const SUN_RAYS = Array.from({ length: 32 }, (_, i) => {
+  const a = (i * 11.25 * Math.PI) / 180
+  const z = (r: number, turn: number) => `${(C + r * Math.cos(a + turn)).toFixed(2)} ${(C + r * Math.sin(a + turn)).toFixed(2)}`
+  if (i % 2 === 0) {
+    const tip = i % 4 ? 256 : 268
+    return `M${z(236, -0.045)}L${z(tip, 0)}L${z(236, 0.045)}M${z(236, 0)}L${z(tip - 3, 0)}`
+  }
+  const side = (s: number) =>
+    Array.from({ length: 25 }, (_, k) => {
+      const t = k / 24
+      return z(236 + t * 25, 0.011 * Math.sin(t * 7.5) * (0.4 + 0.6 * t) + s * 0.034 * (1 - t))
+    }).join('L')
+  return `M${side(-1)}M${side(1)}`
+})
+
 /**
  * Traditional orientation: the ascendant at nine o'clock, signs running
  * counter-clockwise, so houses 1–6 sit below the horizon.
@@ -733,6 +752,7 @@ function StarWheel({
   hl,
   hover,
   tianshu = false,
+  scene = false,
 }: {
   chart: StarChart
   overlay: Overlay | null
@@ -740,6 +760,8 @@ function StarWheel({
   hover: (f: NonNullable<Focus>) => Record<string, unknown>
   /** 天书: the zodiac's constellations drawn in the signs' ring, and the chart cast a layer at a time */
   tianshu?: boolean
+  /** In 简洁's scene: the Sun's rays round the wheel, where the window is wide (tianshu.css) */
+  scene?: boolean
 }) {
   const t = useT()
   const { language } = useSettings()
@@ -755,10 +777,18 @@ function StarWheel({
     // Increasing longitude runs counter-clockwise on screen (sweep flag 0).
     return `M${x1},${y1} A${r1},${r1} 0 0 0 ${x2},${y2} L${x3},${y3} A${r2},${r2} 0 0 1 ${x4},${y4}Z`
   }
+  /** An arc along a ring; drawn towards smaller longitudes it runs clockwise */
+  const ringArc = (from: number, to: number, r: number) => {
+    const [x1, y1] = at(from, r)
+    const [x2, y2] = at(to, r)
+    return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 0 ${to > from ? 0 : 1} ${x2.toFixed(1)} ${y2.toFixed(1)}`
+  }
+  const wheelId = `wheel-${useId().replace(/[^\w-]/g, '')}`
   const planets = chart.points.filter((p) => p.key !== 'asc' && p.key !== 'mc')
   const shown = spread(
     planets.map((p) => p.lon),
-    7.5,
+    // 天书's signs are larger
+    tianshu ? 10.5 : 7.5,
   )
   // With 行运 / 推运, their bodies sit on an outer ring and the lines show their aspects to the natal chart.
   const outer = overlay?.points.filter((p) => p.key !== 'southNode') ?? []
@@ -891,6 +921,16 @@ function StarWheel({
       role="img"
       aria-label={t('星盘')}
     >
+      {tianshu && <ChartPlate c={C} r={C} />}
+      {scene && (
+        // The engravers' Sun: straight rays and flaming ones by turns
+        <g className="sun-rays" aria-hidden="true">
+          {SUN_RAYS.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+          <circle cx={C} cy={C} r={236} />
+        </g>
+      )}
       {overlay && <circle cx={C} cy={C} r={R_OUTER} className="outer-band" />}
       <g className="zodiac">
       {SIGNS.map((name, i) => {
@@ -901,6 +941,22 @@ function StarWheel({
             <path d={arc(i * 30, i * 30 + 30, R_OUT, R_SIGN)} className={`sign-band band-${el}`}>
               <title>{signName(t, i)}</title>
             </path>
+            {tianshu && <path d={ringArc(i * 30 + 0.7, i * 30 + 29.3, R_OUT + 2)} className="sign-edge" />}
+            {tianshu && (() => {
+              // The sign's Latin name along the band's inner edge, never upside down
+              const low = at(i * 30 + 15, 1)[1] > C
+              const id = `${wheelId}-latin-${i}`
+              return (
+                <>
+                  <path id={id} d={low ? ringArc(i * 30, i * 30 + 30, 172.5) : ringArc(i * 30 + 30, i * 30, 168.5)} fill="none" />
+                  <text className="sign-latin" aria-hidden="true">
+                    <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">
+                      {LATIN[i]}
+                    </textPath>
+                  </text>
+                </>
+              )
+            })()}
             <text x={gx} y={gy} className="sign-glyph" textAnchor="middle" dominantBaseline="central">
               {SIGN_GLYPHS[i]}
             </text>
@@ -1026,7 +1082,7 @@ function StarWheel({
             <title>
               {t(p.name)} {retroLon(t, p)} · {houseName(t, p.house)}
             </title>
-            <line x1={tx} y1={ty} x2={lx} y2={ly} className="planet-tick" />
+            {tianshu ? <circle cx={(tx + lx) / 2} cy={(ty + ly) / 2} r={1.5} className="planet-mark" /> : <line x1={tx} y1={ty} x2={lx} y2={ly} className="planet-tick" />}
             <text x={px} y={py} className="planet-glyph-svg" textAnchor="middle" dominantBaseline="central">
               {BODY_INFO[p.key as keyof typeof BODY_INFO].glyph}
             </text>

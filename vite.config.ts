@@ -14,9 +14,6 @@ const preview = process.env.CHRONIQ_CHANNEL === 'dev'
 export default defineConfig({
   plugins: [react(), calendarFeed(), serviceWorker({ preview }), ...(preview ? [previewMarks()] : [])],
   base: './',
-  // The 3D 问事 page (RFC-oracle-3d) is shown in the preview only until its last step; the release keeps
-  // the 2D page, and its build leaves the 3D one (and three.js) out altogether
-  define: { __ORACLE_3D__: JSON.stringify(preview) },
   // A worktree (.claude/worktrees/…) may link node_modules to the main checkout's: let the dev server
   // serve files from where it really is too, or the fonts (马善政, 站酷小薇) are refused and the page
   // falls back to the system's

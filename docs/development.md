@@ -9,6 +9,7 @@
 - 紫微斗数排盘：[iztro](https://github.com/SylarLong/iztro)（MIT）
 - 紫微星曜亮度表（《全书》口径）与格局条目参考：[Renhuai123/ziwei-doushu](https://github.com/Renhuai123/ziwei-doushu)（MIT）
 - 星盘星体位置：[astronomy-engine](https://github.com/cosinekitty/astronomy)（MIT）
+- 问事的三维案几：[three.js](https://threejs.org)（MIT），单独拆包，只在打开问事时加载（[RFC-oracle-3d](rfc/RFC-oracle-3d.md) 第 1 节）
 
 所有计算都在浏览器里完成，没有后端；`dist/` 是纯静态文件。
 
@@ -33,6 +34,8 @@ npm run gen:trad  # 重新生成繁體对照表（约 1 分钟）
 src/
   App.tsx                页面框架、页面菜单、命盘抽屉
   components/            各页面与通用组件（CalendarView、BaziView、ZiweiView、StarChartView、天象……）
+  components/oracle/     问事页（OracleView）、结果面板、记录；scene/ 是 three.js 画的案几和铜钱
+  lib/oracle/            周易起卦和读卦规则、经文、保存的卦和导出导入
   lib/calendar.ts        月历网格和每日黄历数据
   lib/bazi.ts            八字排盘、大运、流年
   lib/shensha.ts         神煞规则表
@@ -77,7 +80,7 @@ legacy/                  旧版 Express + EJS 实现（仅作参考）
 
 八字、紫微、七政四余、星盘、时间轴都有「简洁 / 详细」两种看法，面向两种人，新增或改动命理页时从这两种看法出发：
 
-- **简洁是一幕展示。** 切到这一页时，主体（八字的罗盘、紫微的紫微垣、星盘的星盘图）直接占满第一屏，几条要紧的信息摆在四周（竖排或四角的小字），起盘时一层层亮起，背后是薄雾和出生那一刻的星空。要好看、有沉浸感，新手读起来不吃力；进阶的内容（岁运、运限、格局详解、四化飞星、行运、推运、合盘、宫位表）不放在这里。
+- **简洁是一幕展示。** 切到这一页时，主体（八字的罗盘、紫微的紫微垣、星盘的星盘图）直接占满第一屏，几条要紧的信息摆在四周（竖排或四角的小字），起盘时一层层亮起，背后是压暗的银河。要好看、有沉浸感，新手读起来不吃力；进阶的内容（岁运、运限、格局详解、四化飞星、行运、推运、合盘、宫位表）不放在这里。
 - **详细是完整的盘。** 没有这一幕，表格和所有区块齐全，给熟悉的人读盘；不播起盘。
 - **这一幕上方不放东西。** 出生信息在左侧「命盘」抽屉里改，页面上只在「简洁 / 详细」旁边写一行小字（`BirthChip`），流派设置是旁边的下拉面板（`SchoolsMenu`）。
 - **一幕就是一屏（规则）。** 「简洁」在宽屏上（按主栏宽度算：主栏 ≥740px，即不开抽屉时窗口约 772px 以上；`src/tianshu.css` 里用 `@container main`，不用按窗口宽度的 `@media`，因为「解读」抽屉打开时主栏会变窄）必须一屏放下，不出现纵向滚动，左侧也不放区块导航（只有一个区块时 `SectionNav` 不显示）。这一幕的高度不写死，用 `--scene-h`：`clamp(460px, 100svh / var(--ui-zoom) - var(--scene-room), var(--scene-max))`（`src/tianshu.css`，各页的 `--scene-room` 是这一幕上下的工具栏和留白）；中间的盘按 `--scene-h` 缩小，四角的字用绝对定位贴着这一幕的四角。新做一幕时沿用这套变量，不要另写固定的 `min-height`。

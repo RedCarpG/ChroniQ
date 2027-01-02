@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 // 站酷小薇, the scene's lettering, as on 八字 (tianshu.css); only the characters shown are fetched
 import '@fontsource/zcool-xiaowei/400.css'
+import { baziYearOf } from '../ai/prompts'
 import type { BaziChart } from '../lib/bazi'
 import { hanDigits, hanNumber } from '../lib/hanNumber'
 import { yearOf, type LifeTimeline, type PlanetEventKind } from '../lib/lifeTimeline'
@@ -20,16 +21,6 @@ const PLANET: Record<PlanetEventKind, string> = {
   uranusOpposition: '天王星对冲',
   jupiterReturn: '木星回归',
 }
-
-/** 《论语·为政》, a life's ages: the line for an age (decoration, brushed faintly in the margin) */
-const AGES: [number, string][] = [
-  [70, '七十而从心所欲'],
-  [60, '六十而耳顺'],
-  [50, '五十而知天命'],
-  [40, '四十而不惑'],
-  [30, '三十而立'],
-  [15, '吾十有五而志于学'],
-]
 
 // The scroll's drawing, in its own units: the line from X0 to X1 at Y
 const W = 1000
@@ -49,7 +40,8 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
   const gap = en ? ' · ' : '　'
 
   const first = line.birthYear
-  const thisYear = Math.min(line.lastYear, Math.max(first, new Date().getFullYear()))
+  // From 立春, as on 八字: in January and early February still last year's
+  const thisYear = Math.min(line.lastYear, Math.max(first, baziYearOf(new Date())))
   const now = yearOf(line, thisYear)
   const px = (X1 - X0) / (line.lastYear + 1 - first)
   const x = (year: number) => X0 + (year - first) * px
@@ -70,7 +62,6 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
   const SYSTEM = { bazi: t('八字'), ziwei: t('紫微'), planets: t('星盘') }
   // The nearest of the slow planets' turning points, if close, is named by its mark on the line
   const close = line.planets.find((p) => !p.minor && p.year > thisYear && p.year - thisYear <= 3)
-  const motto = AGES.find(([age]) => now.age >= age)?.[1]
 
   const cast = useCasting(line.bazi.map((s) => s.label).join('') + line.ziwei.map((s) => s.label).join('') + first, 4)
   const captions = [
@@ -130,20 +121,6 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
           {t(place)}
         </span>
       </div>
-      {/* The 大运 now, brushed large and faint over the page, as ink soaked into the paper */}
-      {now.bazi && (
-        <span className="tl-ink" aria-hidden="true">
-          {term(now.bazi.label)}
-        </span>
-      )}
-      {/* In the margin, what 《论语》 says of this age (decoration: faint, and not on a phone) */}
-      {!en && motto && (
-        <p className="bz-note tl-note" aria-hidden="true">
-          <span>子曰</span>
-          <span>{motto}</span>
-        </p>
-      )}
-
       <div className="tl-scroll-scene" ref={scroller}>
         <svg className="tl-scroll-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('人生时间轴')}>
           <defs>

@@ -49,6 +49,8 @@ export interface BaziSteps {
 
 const STEM_EL: Record<string, ElementName> = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' }
 const branchEl = (b: string) => STEM_EL[hiddenOf(b)[0]]
+/** How much of a 大运 its 地支 carries (大运重地支); the other layers are half and half */
+const DECADE_BRANCH = 0.6
 const STAND = { 1: '为喜', 0: '看情况', [-1]: '为忌' } as const
 const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '±')
 
@@ -235,7 +237,7 @@ function layerOf(
   schools: SchoolSettings,
   extra: Because[] = [],
 ): StepLayer {
-  const { score, because, rels } = scoreLayer(chart, basis.favor, col, above, kind === '大运' ? 0.6 : 0.5)
+  const { score, because, rels } = scoreLayer(chart, basis.favor, col, above, kind === '大运' ? DECADE_BRANCH : 0.5)
   return {
     kind,
     label,
@@ -363,6 +365,11 @@ export function baziSteps(
   return result
 }
 
+/** The 方向 of a 大运 by itself, as its layer in baziSteps has it (the 白话解读 words the decade by it) */
+export function decadeVerdict(chart: BaziChart, ganzhi: string, schools: SchoolSettings = DEFAULT_SCHOOLS): Verdict {
+  return verdictOf(scoreLayer(chart, baziBasis(chart, schools).favor, { label: '大运', ganzhi }, [], DECADE_BRANCH).score)
+}
+
 const CLASH = (a: string, b: string) => ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'].some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a))
 
 /** A year's twelve 流月, each blended with the 大运 and 流年 above it, best first */
@@ -373,7 +380,7 @@ function rankMonths(chart: BaziChart, basis: BaziBasis, year: number, decade: Co
   const t = today ? ymd(today) : ''
   const whenOf = (i: number): MonthRank['when'] => (!t ? 'ahead' : t >= starts[i + 1] ? 'past' : t >= starts[i] ? 'current' : 'ahead')
   const upper = [...decade, yearCol]
-  const upperScores = upper.map((c, i) => scoreLayer(chart, basis.favor, c, upper.slice(0, i), c.label === '大运' ? 0.6 : 0.5).score)
+  const upperScores = upper.map((c, i) => scoreLayer(chart, basis.favor, c, upper.slice(0, i), c.label === '大运' ? DECADE_BRANCH : 0.5).score)
   return months
     .map((m, i) => {
       const gz = m.getSixtyCycle().getName()

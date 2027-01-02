@@ -37,8 +37,6 @@ it('precaches only final assets and versions HTML-only changes', async () => {
     const solar = result.output.find((f) => f.type === 'chunk' && Object.keys(f.modules).some((id) => id.endsWith('/src/components/SolarSystemView.tsx')))
     if (!solar) throw new Error('Missing solar-system page')
     expect(collectModules(solar.fileName).some((id) => id.endsWith('/src/components/SkyView.tsx'))).toBe(false)
-    // The release build leaves the 3D 问事 page and three.js out altogether (RFC-oracle-3d, until S5)
-    if (config.define?.__ORACLE_3D__ === 'false') expect(result.output.some((f) => f.type === 'chunk' && Object.keys(f.modules).some((id) => /[\/]node_modules[\/]three[\/]/.test(id)))).toBe(false)
     const sw = result.output.find((f) => f.fileName === 'sw.js')!
     if (sw.type !== 'asset') throw new Error('Missing worker output')
     const source = String(sw.source)
@@ -54,7 +52,7 @@ it('precaches only final assets and versions HTML-only changes', async () => {
 // two full builds: about 30 s alone, past 60 s with the whole suite running beside them
 }, 120_000)
 
-// The 3D 问事 page (RFC-oracle-3d §1.3), as the preview build has it: three.js only in chunks of its
+// The 3D 问事 page (RFC-oracle-3d §1.3): three.js only in chunks of its
 // own, never in the entry or anything the entry loads up front (the calendar opens without it), and
 // all of it in the offline precache, so a cast can be made offline. In this file, after the test
 // above, so the two builds run one after the other rather than side by side.
@@ -65,7 +63,6 @@ it('keeps three.js out of the entry and precaches it with the scene', async () =
     ...config,
     configFile: false,
     logLevel: 'silent',
-    define: { ...config.define, __ORACLE_3D__: 'true' },
     build: { ...config.build, write: false },
   })) as RollupOutput
   const chunks = result.output.filter((f) => f.type === 'chunk')

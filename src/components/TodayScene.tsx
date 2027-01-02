@@ -2,7 +2,8 @@
 // day's number large, the Gregorian date under it, the Moon of the day beside it, the lunar date down its
 // right in gold, and the year's, month's and day's pillars under it. Down the left, the 节气 and the day of
 // it, the 建除, the festivals, the Moon's phase; down the right, the 宜 and the 忌. What is in the sky today
-// and tonight, and what is coming, follow under the scene (TodayPage's own sections).
+// and tonight, and what is coming, follow under the scene (TodayPage's own sections), the scene taking the
+// first screen and saying the gist of them at its foot, as a film's subtitles (电影感 B, 2026-12-10).
 import '@fontsource/zcool-xiaowei/400.css'
 // 马善政, the brush hand for the page's faint marginal note (tianshu.css); only the characters shown are fetched
 import '@fontsource/ma-shan-zheng/400.css'
@@ -42,6 +43,7 @@ export function TodayScene({
   onViewMoon,
   hint,
   hou,
+  caption,
 }: {
   date: { year: number; month: number; day: number }
   detail: DayDetail
@@ -51,6 +53,9 @@ export function TodayScene({
   hint?: string
   /** The day's 候 (七十二候): which of the 节气's three, and its name, e.g. 初候, 水始冰 */
   hou?: { which: string; name: string }
+  /** At the scene's foot, as a film's subtitles: what the sections under it hold, in a line or two,
+   * and a way down to them */
+  caption?: { lines: string[]; more: string; onMore: () => void }
 }) {
   const t = useT()
   const term = useTerm()
@@ -91,7 +96,7 @@ export function TodayScene({
       {/* The day: its number, the Moon beside it, the lunar date down its right */}
       <div className="td-day">
         <button type="button" className="td-moon" title={t('观月 →')} onClick={onViewMoon}>
-          <MoonGlyph moon={moon} />
+          <MoonGlyph moon={moon} glow />
           <small>{t('照亮 {pct}%', { pct: Math.round(moon.lit * 100) })}</small>
         </button>
         <div className="td-num">
@@ -139,6 +144,21 @@ export function TodayScene({
         )}
       </div>
       {hint && <p className="td-hint">{hint}</p>}
+      {caption && (
+        <div className="td-caption">
+          {caption.lines.map((line) => (
+            // Break only after a comma, so a body's name never parts from its time
+            <p key={line}>
+              {line.split(/(?<=[，,] ?)/).map((part, i) => (
+                <span key={i}>{part}</span>
+              ))}
+            </p>
+          ))}
+          <button type="button" className="ghost td-more" onClick={caption.onMore}>
+            {caption.more}
+          </button>
+        </div>
+      )}
       {/* In the margin, in brush: the day's 候 of the 七十二候, as an almanac notes the season (decoration) */}
       {hou && !en && (
         <p className="td-hou" aria-hidden="true">

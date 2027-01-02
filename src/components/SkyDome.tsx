@@ -11,12 +11,16 @@ import { BRIGHT_STARS, STAR_FIELDS } from '../lib/brightStars'
 import { WESTERN } from '../lib/constellations'
 import { XINGGUAN } from '../lib/xingguan'
 import { cameraFor, dirOf, FOV_MAX, FOV_MIN, groundOf, markPlace, projectDir, unproject, projectXYZ, turnCamera, viewShift, type Camera, type DomeView, type V3 } from '../lib/domeProjection'
-import { cloudLight, horizonMatrix, milkyWayCloud, STAR_NAMES, vectorsOfStars, type SkyBody } from '../lib/sky'
+import { CLOUD_CELL, cloudLight, horizonMatrix, milkyWayCloud, STAR_NAMES, vectorsOfStars, type SkyBody } from '../lib/sky'
 import type { Constellation } from '../lib/sky'
 import { BODY_COLOUR, DSO_COLOUR } from './bodyColours'
 import { MESSIER, messierName, type Messier } from '../lib/messier'
+import { NEBULAE, NEBULA_V } from '../lib/nebulae'
+import { milkyWayMap } from './milkyWayMap'
 import { DOME_CLOUD_STEP, domeClouds, type CloudSky } from './skyClouds'
 import { starColour } from './skyPaint'
+import { PSF, mixWhite } from './starLight'
+import { addBloomStops } from './bloom'
 
 const RAD = Math.PI / 180
 
@@ -152,7 +156,7 @@ function brightStars() {
 type Stars = ReturnType<typeof brightStars>
 
 /** The Milky Way's brighter points (as the full view of the map draws them), each with its light */
-type Cloud = { v: Float64Array; light: Float32Array; count: number }
+type Cloud = { v: Float64Array; light: Float32Array; count: number; cells: { v: Float64Array; light: Float32Array; warm: Uint8Array } }
 
 /** The Messier objects as J2000 directions, each with a point a little along its long axis (made once) */
 let messierList: { m: Messier; v: V3; axis: V3 | null }[] | null = null
@@ -211,15 +215,19 @@ function gridLines() {
   return gridList
 }
 
-/** A packed J2000 line added to the current path, leaving out what is behind or flung across the screen */
-function traceLine(ctx: CanvasRenderingContext2D, cam: Camera, line: Float64Array, w: number, h: number) {
+/** A packed J2000 line added to the current path, leaving out what is behind or flung across the screen,
+ *  each piece up to `gap` pixels short at both ends */
+function traceLine(ctx: CanvasRenderingContext2D, cam: Camera, line: Float64Array, w: number, h: number, gap = 0) {
   const a: [number, number] = [0, 0]
   const b: [number, number] = [0, 0]
   for (let j = 3; j < line.length; j += 3) {
     if (!projectXYZ(cam, line[j - 3], line[j - 2], line[j - 1], a) || !projectXYZ(cam, line[j], line[j + 1], line[j + 2], b)) continue
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > Math.max(w, h)) continue
-    ctx.moveTo(a[0], a[1])
-    ctx.lineTo(b[0], b[1])
+    const long = Math.hypot(a[0] - b[0], a[1] - b[1])
+    if (long > Math.max(w, h) || !long) continue
+    const k = Math.min(gap / long, 0.16)
+    const [dx, dy] = [(b[0] - a[0]) * k, (b[1] - a[1]) * k]
+    ctx.moveTo(a[0] + dx, a[1] + dy)
+    ctx.lineTo(b[0] - dx, b[1] - dy)
   }
 }
 
@@ -248,14 +256,36 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const c = milkyWayCloud()
-      setCloud({ v: c.v, light: Float32Array.from(c.weight.subarray(0, c.bright), cloudLight), count: c.bright })
+      setCloud({ v: c.v, light: Float32Array.from(c.weight.subarray(0, c.bright), cloudLight), count: c.bright, cells: c.cells })
     }, 0)
     return () => clearTimeout(timer)
   }, [])
 
-  const sceneRef = useRef<Drawn>({ scene, stars, figures, cloud })
-  sceneRef.current = { scene, stars, figures, cloud }
+  // The stars from magnitude 5 to 6, loaded as the map loads them (only when the page wants them)
+  const [faint, setFaint] = useState<Faint | null>(null)
+  useEffect(() => {
+    let gone = false
+    import('../lib/faintStars').then(({ FAINT_STARS }) => {
+      if (gone) return
+      const count = FAINT_STARS.length / STAR_FIELDS
+      setFaint({
+        v: vectorsOfStars(FAINT_STARS),
+        mag: Float32Array.from({ length: count }, (_, i) => FAINT_STARS[i * STAR_FIELDS + 3]),
+        colour: Array.from({ length: count }, (_, i) => starColour(FAINT_STARS[i * STAR_FIELDS + 4])),
+      })
+    }).catch(() => {
+      // Only detail: the bright stars are enough offline
+    })
+    return () => { gone = true }
+  }, [])
+
   const dirty = useRef(true)
+  // Once the Milky Way's map has loaded, draw again with it
+  const [mapReady] = useState(() => () => {
+    dirty.current = true
+  })
+  const sceneRef = useRef<Drawn>({ scene, stars, figures, cloud, faint, mapReady })
+  sceneRef.current = { scene, stars, figures, cloud, faint, mapReady }
   dirty.current = true
 
   // Drawn on the next frame whenever anything changed (the view by a drag or the sensors, the scene).
@@ -276,10 +306,28 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
           })
         : null
     if (el0) watch?.observe(el0)
+    // The serif's pieces are fetched as their characters are first written: written again once here
+    const lettered = () => { dirty.current = true }
+    document.fonts?.addEventListener?.('loadingdone', lettered)
     let last: DomeView | null = null
     let size = ''
     let drawnAt = -Infinity
     let rough = false
+    // Where the page's own words lie over the sky (.sky-toolbar), in the canvas's pixels: no name is
+    // written there. Measured when it changes size or has moved, not each frame (as the size above)
+    const bar = document.querySelector('.sky-toolbar')
+    let keepOff: Box | null = null
+    const measure = () => {
+      const c = canvasRef.current?.getBoundingClientRect()
+      const r = bar?.getBoundingClientRect()
+      keepOff = c && r && r.width && c.width ? { left: r.left - c.left, top: r.top - c.top, right: r.right - c.left, bottom: r.bottom - c.top } : null
+      dirty.current = true
+    }
+    const barWatch = bar && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (bar) barWatch?.observe(bar)
+    if (el0) barWatch?.observe(el0)
+    bar?.addEventListener('transitionend', measure)
+    window.addEventListener('scroll', measure, { passive: true })
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
       const el = canvasRef.current
@@ -297,12 +345,16 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
       size = box
       drawnAt = now
       const sharp = Math.min(2, window.devicePixelRatio || 1)
-      draw(el, width, height, v, sceneRef.current, rough ? Math.min(sharp, 1) : sharp, rough)
+      draw(el, width, height, v, sceneRef.current, rough ? Math.min(sharp, 1) : sharp, rough, keepOff)
     }
     frame = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(frame)
       watch?.disconnect()
+      document.fonts?.removeEventListener?.('loadingdone', lettered)
+      barWatch?.disconnect()
+      bar?.removeEventListener('transitionend', measure)
+      window.removeEventListener('scroll', measure)
     }
   }, [viewRef])
 
@@ -415,12 +467,103 @@ export function SkyDome({ scene, viewRef, draggable, onPick, onLook }: Props) {
   )
 }
 
-type Drawn = { scene: DomeScene; stars: Stars; figures: Figures; cloud: Cloud | null }
+type Drawn = { scene: DomeScene; stars: Stars; figures: Figures; cloud: Cloud | null; faint: Faint | null; mapReady: () => void }
+/** The fainter stars (5 to 6): directions, magnitudes and colours */
+type Faint = { v: Float64Array; mag: Float32Array; colour: string[] }
 
 /** How long the view must stay still before it is drawn sharp again, ms */
 const SETTLE = 160
 
-function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { scene, stars, figures, cloud }: Drawn, dpr: number, rough: boolean) {
+/** A soft round light for the Milky Way's points, made once per pixel ratio, tinted a pale grey */
+const softLights = new Map<string, HTMLCanvasElement>()
+function softLight(dpr: number, warm: boolean | 'red' = false) {
+  const key = `${dpr}${warm}`
+  let el = softLights.get(key)
+  if (!el) {
+    el = document.createElement('canvas')
+    el.width = el.height = Math.round(32 * dpr)
+    const g = el.getContext('2d')
+    if (g) {
+      const c = el.width / 2
+      const grad = g.createRadialGradient(c, c, 0, c, c, c)
+      // Towards the galactic centre the old stars of the bulge make the light warmer
+      // (and the hydrogen clouds glow a dull red, as long exposures show them)
+      const [r0, g0, b0] = warm === 'red' ? [200, 112, 108] : warm ? [222, 200, 170] : [190, 195, 210]
+      // Close to a Gaussian, so that neighbours overlapping add up to one smooth light
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8
+        grad.addColorStop(t, `rgb(${r0 - 20 * t} ${g0 - 19 * t} ${b0 - 16 * t} / ${(Math.exp(-6 * t * t) - Math.exp(-6) * t).toFixed(3)})`)
+      }
+      g.fillStyle = grad
+      g.fillRect(0, 0, el.width, el.height)
+    }
+    softLights.set(key, el)
+  }
+  return el
+}
+/** A star's point of light (the map's PSF) in its colour, `size` css pixels across (to half a pixel) */
+const points = new Map<string, HTMLCanvasElement>()
+function pointOfLight(colour: string, size: number, dpr: number) {
+  const px = Math.max(3, Math.round(size * dpr)) | 1
+  const key = `${colour}${px}`
+  let el = points.get(key)
+  if (!el) {
+    if (points.size > 400) points.clear()
+    el = document.createElement('canvas')
+    el.width = el.height = px
+    const g = el.getContext('2d')
+    if (g) {
+      const grad = g.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2)
+      for (const [offset, white, alpha] of PSF) {
+        const n = parseInt(mixWhite(colour, white).slice(1), 16)
+        grad.addColorStop(offset, `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${alpha})`)
+      }
+      g.fillStyle = grad
+      g.fillRect(0, 0, px, px)
+    }
+    points.set(key, el)
+  }
+  return el
+}
+
+/** The soft light in the air round a bright star, in its colour (one size, scaled as drawn) */
+const hazes = new Map<string, HTMLCanvasElement>()
+function starHaze(colour: string) {
+  let el = hazes.get(colour)
+  if (!el) {
+    el = document.createElement('canvas')
+    el.width = el.height = 64
+    const g = el.getContext('2d')
+    if (g) {
+      const n = parseInt(colour.slice(1), 16)
+      const light = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+      for (let k = 0; k <= 8; k++) light.addColorStop(k / 8, `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${(Math.exp(-4.5 * (k / 8)) - Math.exp(-4.5) * (k / 8)).toFixed(3)})`)
+      g.fillStyle = light
+      g.fillRect(0, 0, 64, 64)
+    }
+    hazes.set(colour, el)
+  }
+  return el
+}
+
+interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** The sky's lettering: the page's own serif, not the device's plain face */
+const SERIF = "'Noto Serif SC', 'Songti SC', serif"
+/** A body's colour paled for its name, so that it reads on the dark */
+const nameColour = (hex: string) => mixWhite(hex, 0.45)
+/** How high above the horizon a place on the screen is, degrees */
+const unprojectedAlt = (cam: Camera, at: [number, number]) => {
+  const v = unproject(cam, at[0], at[1])
+  return v ? Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD : 90
+}
+
+function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { scene, stars, figures, cloud, faint, mapReady }: Drawn, dpr: number, rough: boolean, keepOff: Box | null) {
   if (w < 4 || h < 4) return
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
     el.width = Math.round(w * dpr)
@@ -438,7 +581,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   const zoom = Math.sqrt(Math.max(0.6, 60 / view.fov))
 
   // ---- The sky: dark overhead, paler towards the horizon (by day blue, at dusk deep blue) ----
-  const tone = scene.light === 'day' ? ['#5a8fd0', '#a9cbea'] : scene.light === 'twilight' ? ['#141d3e', '#3b4a78'] : ['#04060e', '#0d1530']
+  const tone = scene.light === 'day' ? ['#5a8fd0', '#a9cbea'] : scene.light === 'twilight' ? ['#12163a', '#47406f'] : ['#04050d', '#121029']
   const zen: [number, number] = [0, 0]
   const hor: [number, number] = [0, 0]
   const zenOk = projectDir(cam, [0, 0, 1], zen)
@@ -452,23 +595,62 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   const starsShow = scene.light === 'day' ? 0.25 : 1
   ctx.globalCompositeOperation = 'lighter'
 
-  // ---- The Milky Way: its points as soft dots, larger as one zooms in ----
+  // ---- The Milky Way: the real one, from NASA's map of the sky (milkyWayMap), as fine as the map;
+  // until it has loaded (or without WebGL 2) the drawn one: soft cells and grain ----
+  const map =
+    scene.light === 'day'
+      ? null
+      : milkyWayMap(w, h, dpr, { kind: 'dome', cx: sky.cx, cy: sky.cy, scale: sky.scale, r: sky.r, u: sky.u, f: sky.f }, { strength: scene.light === 'night' ? 1.15 : 0.35 }, mapReady)
+  if (map) ctx.drawImage(map, 0, 0, w, h)
   // It is about half the work of a frame, so while the view moves every other point is drawn, twice
   // as bright (as the map thins its own while it moves); all of them once it is still
-  if (cloud && scene.light !== 'day') {
+  if (!map && cloud && scene.light !== 'day') {
     // Each point adds only a little light (as on the map, cloudLight), so where they crowd the band
     // glows and where they thin it fades, rather than each point standing out as a blot
+    // First its glow: each cell of the star clouds (CLOUD_CELL across) as a soft light reaching
+    // over its neighbours, so the band is one continuous light; then its brighter points over it,
+    // small and soft, as its grain. (Drawn as large hard discs, the points alone piled up into white
+    // clumps with dark sky between them.)
     const step = rough ? 2 : 1
-    const strength = (scene.light === 'night' ? 1 : 0.35) * step
-    const r = Math.max(1.6, 0.7 * deg)
-    ctx.fillStyle = '#9fb0d8'
+    const strength = scene.light === 'night' ? 1 : 0.35
+    const glow = softLight(dpr)
+    const warmGlow = softLight(dpr, true)
+    // Each cell's light reaches over its neighbours (1.3 cells; at 2.4 the band went to a blur), sized
+    // by the projection's scale where it lies, which grows towards the edges of a wide view (at one
+    // size there the cells drew apart as a grid of dots)
+    const cellDeg = 1.3 * CLOUD_CELL * RAD * sky.scale
+    const { cells } = cloud
+    const { f } = sky
+    for (let i = 0; i < cells.light.length; i++) {
+      const x = cells.v[i * 3], y = cells.v[i * 3 + 1], z = cells.v[i * 3 + 2]
+      if (!projectXYZ(sky, x, y, z, at)) continue
+      const cellR = Math.max(4, (2 / (1 + x * f[0] + y * f[1] + z * f[2])) * cellDeg)
+      if (at[0] < -cellR || at[1] < -cellR || at[0] > w + cellR || at[1] > h + cellR) continue
+      ctx.globalAlpha = Math.min(0.85, cells.light[i] * 0.3 * strength)
+      ctx.drawImage(cells.warm[i] ? warmGlow : glow, at[0] - cellR, at[1] - cellR, 2 * cellR, 2 * cellR)
+    }
+    const r = Math.max(1, 0.18 * deg)
     for (let i = 0; i < cloud.count; i += step) {
       if (!projectXYZ(sky, cloud.v[i * 3], cloud.v[i * 3 + 1], cloud.v[i * 3 + 2], at)) continue
       if (at[0] < -r || at[1] < -r || at[0] > w + r || at[1] > h + r) continue
-      ctx.globalAlpha = cloud.light[i] * 1.4 * strength
-      ctx.beginPath()
-      ctx.arc(at[0], at[1], r, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.globalAlpha = Math.min(1, cloud.light[i] * 1.8 * strength * step)
+      ctx.drawImage(glow, at[0] - r, at[1] - r, 2 * r, 2 * r)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // The glowing hydrogen clouds along the band, a dull red as a long exposure shows them (the NASA
+  // map, made from Gaia's stars, has none): what the eye sees there is grey or nothing
+  if (scene.light === 'night') {
+    const red = softLight(dpr, 'red')
+    const { f } = sky
+    for (let i = 0; i < NEBULAE.length; i++) {
+      const x = NEBULA_V[i * 3], y = NEBULA_V[i * 3 + 1], z = NEBULA_V[i * 3 + 2]
+      if (!projectXYZ(sky, x, y, z, at)) continue
+      const nr = Math.max(3, (2 / (1 + x * f[0] + y * f[1] + z * f[2])) * NEBULAE[i][2] * 2.8 * RAD * sky.scale)
+      if (at[0] < -nr || at[1] < -nr || at[0] > w + nr || at[1] > h + nr) continue
+      ctx.globalAlpha = Math.min(1, 0.3 * NEBULAE[i][3])
+      ctx.drawImage(red, at[0] - nr, at[1] - nr, 2 * nr, 2 * nr)
     }
     ctx.globalAlpha = 1
   }
@@ -489,7 +671,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
       ctx.beginPath()
       traceLine(ctx, sky, grid.decs.find((d) => d.dec === 0)!.v, w, h)
       ctx.stroke()
-      ctx.font = '10px system-ui, sans-serif'
+      ctx.font = `12.5px ${SERIF}`
       ctx.fillStyle = 'rgba(150,190,255,0.8)'
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
@@ -517,12 +699,27 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   // ---- Constellation figures ----
   if (figures.length) {
     ctx.globalCompositeOperation = 'source-over'
-    ctx.strokeStyle = scene.figures === 'west' ? 'rgba(130,160,230,0.42)' : 'rgba(220,170,110,0.45)'
-    ctx.lineWidth = 1
+    // Hairs of light from star to star, stopping short of each, so the stars carry the figure
+    ctx.strokeStyle = scene.figures === 'west' ? 'rgba(206,198,240,0.3)' : 'rgba(226,202,160,0.34)'
+    ctx.lineWidth = 0.7
     ctx.beginPath()
-    for (const f of figures) for (const line of f.lines) traceLine(ctx, sky, line, w, h)
+    for (const f of figures) for (const line of f.lines) traceLine(ctx, sky, line, w, h, 4)
     ctx.stroke()
     ctx.globalCompositeOperation = 'lighter'
+  }
+
+  // ---- The fainter stars, as fine points: a dark sky is crowded with them ----
+  if (faint && !rough && scene.light === 'night') {
+    for (let i = 0; i < faint.mag.length; i++) {
+      const mag = faint.mag[i]
+      if (mag > scene.limit) continue
+      if (!projectXYZ(sky, faint.v[i * 3], faint.v[i * 3 + 1], faint.v[i * 3 + 2], at)) continue
+      if (at[0] < -4 || at[1] < -4 || at[0] > w + 4 || at[1] > h + 4) continue
+      const size = 2.6 * zoom
+      ctx.globalAlpha = Math.max(0.14, 1.5 - 0.22 * mag)
+      ctx.drawImage(pointOfLight(faint.colour[i], size, dpr), at[0] - size / 2, at[1] - size / 2, size, size)
+    }
+    ctx.globalAlpha = 1
   }
 
   // ---- Stars, as bright and as large as their magnitude; the faintest only zoomed in ----
@@ -532,25 +729,17 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
     if (mag > limit) continue
     if (!projectXYZ(sky, stars.v[i * 3], stars.v[i * 3 + 1], stars.v[i * 3 + 2], at)) continue
     if (at[0] < -10 || at[1] < -10 || at[0] > w + 10 || at[1] > h + 10) continue
-    const colour = stars.colour[i]
-    const r = Math.max(0.6, (3.4 - 0.55 * mag) * 0.85 * zoom)
-    const alpha = Math.min(1, Math.max(0.25, 1.15 - 0.15 * mag)) * starsShow
-    if (mag < 2) {
-      const g = ctx.createRadialGradient(at[0], at[1], 0, at[0], at[1], r * 3.2)
-      g.addColorStop(0, colour)
-      g.addColorStop(0.25, colour + '88')
-      g.addColorStop(1, colour + '00')
-      ctx.globalAlpha = alpha * 0.7
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(at[0], at[1], r * 3.2, 0, Math.PI * 2)
-      ctx.fill()
+    // A point of light with its glow (as the map draws its stars), not a flat disc; the steps between the
+    // magnitudes wide, as to the eye: a few stars blaze, most are only just there
+    const size = (2.6 + 2.5 * Math.max(0, 4.7 - mag) ** 1.12) * zoom
+    ctx.globalAlpha = Math.min(1, Math.max(0.3, 1.2 - 0.19 * mag)) * starsShow
+    ctx.drawImage(pointOfLight(stars.colour[i], size, dpr), at[0] - size / 2, at[1] - size / 2, size, size)
+    // The brightest light the air round them, in their own colour
+    if (mag < 1.7 && scene.light === 'night') {
+      const wide = size * (3.4 - 0.5 * mag)
+      ctx.globalAlpha = 0.2 - 0.05 * mag
+      ctx.drawImage(starHaze(stars.colour[i]), at[0] - wide / 2, at[1] - wide / 2, wide, wide)
     }
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = colour
-    ctx.beginPath()
-    ctx.arc(at[0], at[1], r, 0, Math.PI * 2)
-    ctx.fill()
   }
   ctx.globalAlpha = 1
 
@@ -558,7 +747,7 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   const dsos = scene.deepSky && scene.light !== 'day' ? messierDirs().filter((d) => d.m.mag <= messierLimit(view.fov)) : []
   if (dsos.length) {
     ctx.globalCompositeOperation = 'source-over'
-    ctx.lineWidth = 1.1
+    ctx.lineWidth = 0.8
     for (const { m, v, axis } of dsos) {
       if (!projectDir(sky, v, at)) continue
       const r = Math.max(4, (m.size[0] / 60 / 2) * deg)
@@ -603,16 +792,26 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
         ctx.fill()
       }
       ctx.globalCompositeOperation = 'lighter'
-    } else {
-      const r = Math.max(1.6, (3 - 0.4 * b.mag) * zoom)
-      const g = ctx.createRadialGradient(at[0], at[1], 0, at[0], at[1], r * 3)
-      g.addColorStop(0, '#ffffff')
-      g.addColorStop(0.3, colour)
-      g.addColorStop(1, colour + '00')
-      ctx.fillStyle = g
+      // and the bloom close round the disc (bloom.ts, as on 观月), a few pixels at the least
+      const reach = r + Math.max(0.45 * r, 5)
+      const bloom = ctx.createRadialGradient(at[0], at[1], r, at[0], at[1], reach)
+      addBloomStops(bloom, b.key === 'sun' ? '255,240,214' : '226,232,255', b.key === 'sun' ? 0.6 : 0.2 + 0.3 * b.lit)
+      ctx.fillStyle = bloom
       ctx.beginPath()
-      ctx.arc(at[0], at[1], r * 3, 0, Math.PI * 2)
+      ctx.arc(at[0], at[1], reach, 0, Math.PI * 2)
+      ctx.arc(at[0], at[1], r, 0, Math.PI * 2, true)
       ctx.fill()
+    } else {
+      // A steady point of light in the planet's colour, as the stars', and its light in the air
+      const size = Math.max(7, (8.6 - 1.5 * b.mag) * 1.7) * zoom
+      ctx.globalAlpha = b.mag > 5 ? 0.75 : 1
+      ctx.drawImage(pointOfLight(colour, size, dpr), at[0] - size / 2, at[1] - size / 2, size, size)
+      if (b.mag < 2) {
+        const wide = size * 3.2
+        ctx.globalAlpha = 0.24
+        ctx.drawImage(starHaze(colour), at[0] - wide / 2, at[1] - wide / 2, wide, wide)
+      }
+      ctx.globalAlpha = 1
     }
   }
   ctx.globalCompositeOperation = 'source-over'
@@ -628,47 +827,66 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
     }
   }
 
-  // ---- Names: the bodies, the named stars, the best-known figures ----
+  // ---- Names: what is chosen first, the bodies, the brighter stars, the deep sky, the figures; each in
+  // the first free place round its mark, or not written at all: none over another, none under the page's words ----
   ctx.textBaseline = 'middle'
-  ctx.font = '12px system-ui, sans-serif'
-  ctx.fillStyle = 'rgba(170,185,230,0.75)'
-  if (figures.length) {
-    ctx.textAlign = 'center'
-    for (const f of figures) {
-      if (f.c.rank > 2 || !projectDir(sky, f.label, at)) continue
-      const label = scene.figures === 'west' && scene.en ? f.c.en : f.c.name
-      ctx.fillText(label, at[0], at[1])
-    }
-  }
   ctx.textAlign = 'left'
-  ctx.fillStyle = 'rgba(235,238,250,0.8)'
-  for (const i of stars.named) {
-    const zh = STAR_NAMES[stars.hip[i]]
-    if (stars.mag[i] > limit || !projectXYZ(sky, stars.v[i * 3], stars.v[i * 3 + 1], stars.v[i * 3 + 2], at)) continue
-    ctx.fillText(scene.name(zh), at[0] + 7, at[1] - 7)
-  }
-  // The Messier objects' numbers (with their names zoomed in), the brighter first, none over another
-  if (dsos.length) {
-    ctx.font = '11px system-ui, sans-serif'
-    const placed: [number, number][] = []
-    for (const { m, v } of [...dsos].sort((a, b) => a.m.mag - b.m.mag)) {
-      if (!(view.fov <= 67 || m.mag <= 4.6) || !projectDir(sky, v, at)) continue
-      if (placed.some(([x, y]) => Math.abs(x - at[0]) < 44 && Math.abs(y - at[1]) < 12)) continue
-      placed.push([at[0], at[1]])
-      const name = view.fov <= 45 && (scene.en ? m.en : m.zh)
-      ctx.fillStyle = DSO_COLOUR[m.kind]
-      ctx.globalAlpha = 0.85
-      ctx.fillText(name ? `M${m.n} ${messierName(m, scene.en)}` : `M${m.n}`, at[0] + Math.max(4, (m.size[0] / 60 / 2) * deg) + 4, at[1])
+  ctx.shadowColor = 'rgba(4,5,14,0.9)'
+  ctx.shadowBlur = 3
+  const taken: Box[] = keepOff ? [keepOff] : []
+  const put = (text: string, x: number, y: number, off: number, font: string, colour: string, centred = false) => {
+    if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return
+    ctx.font = font
+    const wide = ctx.measureText(text).width
+    const half = 8
+    const places: [number, number][] = centred
+      ? [[x - wide / 2, y], [x - wide / 2, y + 16], [x - wide / 2, y - 16]]
+      : [[x + off, y - 7], [x + off, y + 9], [x - off - wide, y - 7], [x - off - wide, y + 9]]
+    for (const [left, mid] of places) {
+      const box = { left: left - 3, right: left + wide + 3, top: mid - half, bottom: mid + half }
+      if (box.left < 2 || box.right > w - 2) continue
+      if (taken.some((b) => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) continue
+      taken.push(box)
+      ctx.fillStyle = colour
+      ctx.fillText(text, left, mid)
+      return
     }
-    ctx.globalAlpha = 1
   }
-  ctx.font = '600 13px system-ui, sans-serif'
+  // The land covers what has set: no name of it is written over the ground
+  const hidden = (alt: number) => scene.ground && scene.light !== 'day' && alt < 0.5
   for (const b of scene.bodies) {
-    if (!projectDir(cam, dirOf(b.az, b.alt), at)) continue
-    ctx.fillStyle = BODY_COLOUR[b.key] ?? '#fff'
-    const off = b.key === 'sun' || b.key === 'moon' ? Math.max(10, 0.3 * deg) : 9
-    ctx.fillText(scene.name(b.name), at[0] + off, at[1] - off)
+    // The chosen one is named by its ring or arrow (drawMark)
+    if (scene.mark?.label === scene.name(b.name)) continue
+    if (hidden(b.alt) || !projectDir(cam, dirOf(b.az, b.alt), at)) continue
+    put(scene.name(b.name), at[0], at[1], b.key === 'sun' || b.key === 'moon' ? Math.max(11, 0.34 * deg) : 9, `14px ${SERIF}`, nameColour(BODY_COLOUR[b.key] ?? '#ffffff'))
   }
+  // Seen wide, only the stars everyone knows; more of them as one zooms in
+  const nameTo = 1.5 + 1.6 * Math.log2(Math.max(1, 100 / view.fov))
+  const up = () => !hidden(unprojectedAlt(cam, at))
+  for (const i of [...stars.named].sort((a, b) => stars.mag[a] - stars.mag[b])) {
+    if (stars.mag[i] > Math.min(limit, nameTo)) break
+    if (!projectXYZ(sky, stars.v[i * 3], stars.v[i * 3 + 1], stars.v[i * 3 + 2], at) || !up()) continue
+    put(scene.name(STAR_NAMES[stars.hip[i]]), at[0], at[1], 8, `12.5px ${SERIF}`, 'rgba(232,228,246,0.82)')
+  }
+  // The Messier objects' numbers (with their names zoomed in), the brighter first
+  for (const { m, v } of [...dsos].sort((a, b) => a.m.mag - b.m.mag)) {
+    if (!(view.fov <= 67 || m.mag <= 1.7) || !projectDir(sky, v, at) || !up()) continue
+    const name = view.fov <= 45 && (scene.en ? m.en : m.zh)
+    put(name ? `M${m.n} ${messierName(m, scene.en)}` : `M${m.n}`, at[0], at[1], Math.max(4, (m.size[0] / 60 / 2) * deg) + 4, `12px ${SERIF}`, nameColour(DSO_COLOUR[m.kind]))
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = scene.en ? '1px' : '3px'
+  for (const rank of [1, 2]) {
+    if (rank === 2 && view.fov > 75) break
+    for (const f of figures) {
+      if (f.c.rank !== rank || !projectDir(sky, f.label, at) || !up()) continue
+      put(scene.figures === 'west' && scene.en ? f.c.en : f.c.name, at[0], at[1], 0, `12px ${SERIF}`, 'rgba(196,188,232,0.86)', true)
+    }
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  ctx.shadowBlur = 0
+
+  // ---- The land: the glow low round the sky, a far ridge pale with distance and a near one black ----
+  if (scene.ground && scene.light !== 'day') drawLand(ctx, cam, view, scene.light === 'night' ? 1 : 0.6)
 
   // ---- The ground: a see-through shade over the sky below, so it shows dimly through ----
   if (scene.ground) {
@@ -680,13 +898,13 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
       ctx.rect(-10, -10, w + 20, h + 20)
       ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2, true)
     }
-    ctx.fillStyle = scene.light === 'day' ? 'rgba(46,58,40,0.72)' : 'rgba(8,12,10,0.62)'
+    ctx.fillStyle = scene.light === 'day' ? 'rgba(46,58,40,0.72)' : 'rgba(4,4,12,0.97)'
     ctx.fill('evenodd')
   }
 
   // ---- The horizon, with the compass round it ----
-  ctx.strokeStyle = 'rgba(220,190,130,0.75)'
-  ctx.lineWidth = 1.2
+  ctx.strokeStyle = scene.ground && scene.light !== 'day' ? 'rgba(230,205,152,0.16)' : 'rgba(230,205,152,0.6)'
+  ctx.lineWidth = 0.8
   ctx.beginPath()
   let pen = false
   const prev: [number, number] = [0, 0]
@@ -706,12 +924,14 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   for (const [zh, en, az] of COMPASS) {
     if (!projectDir(cam, dirOf(az, 0), at)) continue
     const major = az % 90 === 0
-    ctx.font = major ? '600 16px system-ui, sans-serif' : '12px system-ui, sans-serif'
-    ctx.fillStyle = major ? 'rgba(235,205,140,0.95)' : 'rgba(220,195,150,0.7)'
-    ctx.fillText(scene.en ? en : zh, at[0], at[1] + (major ? 14 : 12))
+    ctx.font = `${major ? 18 : 13}px ${SERIF}`
+    ctx.fillStyle = major ? '#e6cd98' : 'rgba(214,202,226,0.7)'
+    // One half off the screen's edge is left out
+    if (at[0] < 24 || at[0] > w - 24) continue
+    ctx.fillText(scene.en ? en : zh, at[0], at[1] + (major ? 18 : 16))
   }
   // Where the middle of the view is: a faint cross
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)'
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'
   ctx.beginPath()
   ctx.moveTo(cam.cx - 8, cam.cy)
   ctx.lineTo(cam.cx + 8, cam.cy)
@@ -720,6 +940,83 @@ function draw(el: HTMLCanvasElement, w: number, h: number, view: DomeView, { sce
   ctx.stroke()
 
   if (scene.mark) drawMark(ctx, cam, scene.mark, w, h)
+}
+
+/** A smooth wandering value along the horizon, the same every time: a few sines of their own phases */
+function ridge(az: number, waves: [number, number, number][]) {
+  let h = 0
+  for (const [f, a, p] of waves) h += a * Math.sin((az * f * Math.PI) / 180 + p)
+  return h
+}
+const FAR: [number, number, number][] = [[2, 0.9, 0.3], [5, 0.55, 2.1], [11, 0.3, 4.4], [23, 0.12, 1.7]]
+const NEAR: [number, number, number][] = [[3, 1.1, 5.2], [7, 0.6, 0.9], [17, 0.28, 3.3], [41, 0.1, 2.6]]
+/** The far ridge's height (degrees) at an azimuth */
+const farAt = (az: number) => 2.6 + 1.5 * ridge(az, FAR)
+/** The near ridge's, with a stand of pines here and there along it */
+function nearAt(az: number) {
+  const base = Math.max(0.5, 1.3 + 1.7 * ridge(az, NEAR))
+  // Pines: narrow spires on the parts of the ridge where a stand grows
+  const stand = Math.sin((az * 4 * Math.PI) / 180 + 1.3) + 0.6 * Math.sin((az * 9 * Math.PI) / 180 + 4.1)
+  if (stand < 0.5) return base
+  const cell = 0.55
+  const i = Math.floor(az / cell)
+  const seed = Math.sin(i * 12.9898) * 43758.5453
+  const r = seed - Math.floor(seed)
+  const d = Math.abs(az - (i + 0.5) * cell) / (cell / 2)
+  return base + (1 + 2.2 * r) * Math.max(0, 1 - d) * Math.min(1, (stand - 0.5) * 2)
+}
+
+/**
+ * The land round the dome view, as a night photograph under the Milky Way shows it: a glow low over
+ * the horizon all round (airglow, violet, and a little gold close to the land), a far ridge greyed by the air between, and a near
+ * ridge with pines, black. Each is a band between the horizon and its height, so the ground below
+ * (the see-through shade) stays as it was. Only the half of the horizon one faces is worked through.
+ */
+function drawLand(ctx: CanvasRenderingContext2D, cam: Camera, view: DomeView, light: number) {
+  const at: [number, number] = [0, 0]
+  const band = (lo: (az: number) => number, hi: (az: number) => number, step: number) => {
+    const top: [number, number][] = []
+    const bottom: [number, number][] = []
+    for (let az = view.az - 95; az <= view.az + 95; az += step) {
+      const a = ((az % 360) + 360) % 360
+      if (projectDir(cam, dirOf(a, hi(a)), at)) top.push([at[0], at[1]])
+      if (projectDir(cam, dirOf(a, lo(a)), at)) bottom.push([at[0], at[1]])
+    }
+    if (top.length < 2 || bottom.length < 2) return false
+    ctx.beginPath()
+    ctx.moveTo(top[0][0], top[0][1])
+    for (const [x, y] of top) ctx.lineTo(x, y)
+    for (let i = bottom.length - 1; i >= 0; i--) ctx.lineTo(bottom[i][0], bottom[i][1])
+    ctx.closePath()
+    return true
+  }
+  ctx.save()
+  ctx.globalCompositeOperation = 'source-over'
+  // The glow of the air: violet high up, a little gold low over the land, in rings of a degree
+  for (let a = 0; a < 30; a += 0.6) {
+    if (!band(() => a, () => a + 0.62, 3)) continue
+    const t = (1 - a / 30) ** 2
+    ctx.fillStyle = `rgba(104, 88, 178, ${(0.2 * t * light).toFixed(3)})`
+    ctx.fill()
+    if (a < 11) {
+      ctx.fillStyle = `rgba(222, 170, 112, ${(0.2 * (1 - a / 11) ** 2 * light).toFixed(3)})`
+      ctx.fill()
+    }
+  }
+  if (band(() => -0.5, farAt, 0.5)) {
+    ctx.fillStyle = 'rgba(20, 17, 38, 0.97)'
+    ctx.fill()
+  }
+  if (band(() => -0.5, nearAt, 0.2)) {
+    ctx.fillStyle = '#04040c'
+    ctx.fill()
+  }
+  // Just below the horizon the ground is solid; further down the see-through shade takes over
+  if (band(() => -6, () => -0.4, 2)) {
+    ctx.fillStyle = 'rgba(4, 4, 12, 0.9)'
+    ctx.fill()
+  }
+  ctx.restore()
 }
 
 /** A line of azimuths and altitudes added to the current path, as traceLine */
@@ -755,14 +1052,14 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
     const fade = anyLit && !p.lit ? 0.25 : 1
     ctx.strokeStyle = p.colour
     ctx.fillStyle = p.colour
-    ctx.lineWidth = p.lit ? 3 : 2
-    ctx.setLineDash([3, 5])
+    ctx.lineWidth = p.lit ? 1.4 : 0.9
+    ctx.setLineDash([1.5, 5])
     ctx.globalAlpha = (p.lit ? 0.6 : 0.35) * fade
     ctx.beginPath()
     traceAzAlt(ctx, cam, p.line.slice(0, p.now + 1), w, h)
     ctx.stroke()
     ctx.setLineDash([])
-    ctx.globalAlpha = (p.lit ? 0.95 : 0.6) * fade
+    ctx.globalAlpha = (p.lit ? 0.9 : 0.5) * fade
     ctx.beginPath()
     traceAzAlt(ctx, cam, p.line.slice(p.now), w, h)
     ctx.stroke()
@@ -770,11 +1067,11 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
     for (const hr of p.hours) {
       if (!projectDir(cam, dirOf(hr.az, hr.alt), at)) continue
       ctx.beginPath()
-      ctx.arc(at[0], at[1], p.lit ? 2.4 : 1.8, 0, Math.PI * 2)
+      ctx.arc(at[0], at[1], p.lit ? 1.9 : 1.2, 0, Math.PI * 2)
       ctx.fill()
     }
     if (p.lit) {
-      ctx.font = '11px system-ui, sans-serif'
+      ctx.font = `12.5px ${SERIF}`
       ctx.globalAlpha = 0.9
       const here = p.line[p.now]
       const now: [number, number] = [0, 0]
@@ -782,7 +1079,7 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
       for (const hr of p.hours) {
         if (!projectDir(cam, dirOf(hr.az, hr.alt), at)) continue
         // None right on the body, where its name is
-        if (hereOk && Math.hypot(at[0] - now[0], at[1] - now[1]) < 24) continue
+        if (hereOk && Math.hypot(at[0] - now[0], at[1] - now[1]) < 48) continue
         ctx.fillText(hr.label, at[0] + 5, at[1] - 6)
       }
     }
@@ -796,7 +1093,7 @@ function drawPaths(ctx: CanvasRenderingContext2D, cam: Camera, scene: DomeScene,
     ctx.beginPath()
     traceAzAlt(ctx, cam, hist.line, w, h)
     ctx.stroke()
-    ctx.font = '11px system-ui, sans-serif'
+    ctx.font = `12.5px ${SERIF}`
     for (const tick of hist.ticks) {
       if (!projectDir(cam, dirOf(tick.az, tick.alt), at)) continue
       ctx.globalAlpha = 0.9
@@ -875,10 +1172,10 @@ function drawMark(ctx: CanvasRenderingContext2D, cam: Camera, mark: NonNullable<
   const m = markPlace(cam, dirOf(mark.az, mark.alt), w, h)
   ctx.save()
   ctx.globalAlpha = 1
-  ctx.lineWidth = 1.6
+  ctx.lineWidth = 1
   ctx.strokeStyle = 'rgba(244,206,128,0.95)'
   ctx.fillStyle = 'rgba(244,206,128,0.95)'
-  ctx.font = '600 13px system-ui, sans-serif'
+  ctx.font = `14px ${SERIF}`
   ctx.textBaseline = 'middle'
   if (m.inView) {
     ctx.beginPath()

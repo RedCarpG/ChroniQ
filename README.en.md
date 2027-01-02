@@ -21,6 +21,7 @@ A calendar, a view of the real sky, and several charting traditions in one web a
 | Ziwei Doushu | Twelve palaces, stars, four transformations and multiple fortune layers, with configurable schools |
 | Western astrology | Natal charts, transits, progressions, synastry and composite charts, with configurable house systems and other methods |
 | Life timeline | A chart's turning points from birth to 90 years on: 大运, 大限, Saturn and Jupiter returns and more, with the years where they meet |
+| Ask the Yi | Cast a 周易 hexagram with three coins on a low table at night (or with your own coins, yarrow stalks or six numbers); the texts to read under Zhu Xi's rules, with their sources; casts kept on the device, with export and import |
 
 Save charts, share links, export images or print. Choose Chinese or English interface text, traditional or simplified Chinese terminology, light/dark themes, interface scale and sound settings.
 
