@@ -118,10 +118,10 @@ function YearInput({ year, onChange }: { year: number; onChange: (year: number) 
 /** The birth in one line: 1990年5月17日 10:30 · 男 · 北京 (· 真太阳时) */
 export const birthSummary = (t: T, input: BaziInput, trueSolar = true) =>
   [
-    t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day }) + ` ${pad(input.hour)}:${pad(input.minute)}`,
+    t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day }) + (input.hourGuess ? ` ${t('假设{branch}时', { branch: input.hourGuess })}` : input.hourUnknown ? ` ${t('时辰不详')}` : ` ${pad(input.hour)}:${pad(input.minute)}`),
     input.gender === 1 ? t('男') : t('女'),
     t((input.place ?? DEFAULT_PLACE).name),
-    ...(trueSolar && input.trueSolar ? [t('真太阳时')] : []),
+    ...(trueSolar && input.trueSolar && !input.hourUnknown ? [t('真太阳时')] : []),
   ].join(' · ')
 
 /** 天书: the birth, written small by a chart's switches; a tap opens the 命盘 drawer, where it is changed */
@@ -162,7 +162,8 @@ export function BirthForm({ input, onChange, schoolsPanel, trueSolar = true, fol
         </button>
       )}
       <DateParts label={t('出生日期')} value={input} onChange={(d) => change(d)} />
-      <label>
+      <div className="birth-time">
+      {!input.hourUnknown && <label>
         {t('出生时间')}
         <input
           type="time"
@@ -172,7 +173,13 @@ export function BirthForm({ input, onChange, schoolsPanel, trueSolar = true, fol
             if (time) change(time)
           }}
         />
+      </label>}
+      {input.hourUnknown && <span className="birth-time-none">{t('出生时间')}<i>{t('不详')}</i></span>}
+      <label className="check">
+        <input type="checkbox" checked={!!input.hourUnknown} onChange={(e) => change(e.target.checked ? { hour: 12, minute: 0, hourUnknown: true } : { hourUnknown: undefined })} />
+        {t('不知道时辰')}
       </label>
+      </div>
       {timeError && <p role="alert">{t('该本地时间因夏令时跳变而不存在，请选择其他时间。')}</p>}
       {resolution === 'overlap' && <p role="status">{t('该时间因夏令时回拨出现两次，采用较早的一次。')}</p>}
       <div className="seg" role="group" aria-label={t('性别')}>
@@ -187,7 +194,7 @@ export function BirthForm({ input, onChange, schoolsPanel, trueSolar = true, fol
         ))}
       </div>
       <PlacePicker label={t('出生地')} place={input.place ?? DEFAULT_PLACE} onChange={(place) => change({ place })} />
-      {trueSolar && (
+      {trueSolar && !input.hourUnknown && (
         <label className="check" title={t('按出生地经度与时区，把钟表时间换算成当地真太阳时再排盘')}>
           <input type="checkbox" checked={!!input.trueSolar} onChange={(e) => change({ trueSolar: e.target.checked })} />
           {t('真太阳时')}

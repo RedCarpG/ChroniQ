@@ -1,4 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ZiweiHours } from './components/ZiweiHours'
+import { HOUR_BRANCHES } from './lib/hourUnknown'
 import { BirthAsk } from './components/BirthAsk'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
@@ -197,6 +199,7 @@ export function App() {
   // 命理 pages ask for it first (BirthAsk), unless the reader would rather see this moment's chart
   const [birthGiven, setBirthGiven] = useState(() => !!shared || !!loadLastInput())
   const [nowChart, setNowChart] = useState(false)
+  const [tried, setTried] = useState<BaziInput | null>(null)
   const asking = !birthGiven && !nowChart && CHART_TABS.has(tab)
   const changeBirth = (next: BaziInput) => {
     setBirthGiven(true)
@@ -527,11 +530,14 @@ export function App() {
                 onSettingsChange={changeStarSettings}
               />
             </Suspense>
+          ) : baziInput.hourUnknown && !tried ? (
+            <ZiweiHours input={baziInput} schools={ziweiSchools} onTry={setTried} />
           ) : (
             <Suspense fallback={<SplashSignal />}>
+              {baziInput.hourUnknown && tried && <p className="zh-trying">{t('假设生在{branch}时', { branch: HOUR_BRANCHES[tried.hour / 2] })}<button type="button" onClick={() => setTried(null)}>{t('看别的时辰')}</button></p>}
               <ZiweiView
-                key={loads}
-                input={baziInput}
+                key={`${loads} ${tried?.hour}`}
+                input={(baziInput.hourUnknown && tried) || baziInput}
                 onChange={changeBirth}
                 schools={ziweiSchools}
                 onSchoolsChange={changeZiweiSchools}

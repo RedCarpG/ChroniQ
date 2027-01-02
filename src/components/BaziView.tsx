@@ -13,6 +13,7 @@ import { baziPicksAt } from '../lib/chartTime'
 import { baziPrompt, baziYearOf } from '../ai/prompts'
 import { baziStepped, chartName } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
+import { everyHour } from '../lib/hourUnknown'
 import { useScrollHints } from './useScrollHints'
 import {
   ELEMENTS,
@@ -68,6 +69,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       steps: (focus) => baziStepped(chart, input, schools, focus, chartName(input, chart), now),
     }
   }, [chart, schools, input])
+  const hours = useMemo(() => (input.hourUnknown ? everyHour(input).map((i) => buildBazi(i, schools)) : undefined), [input, schools])
   const term = useTerm()
   const t = useT()
   const { language, birthSky, uiStyle } = useSettings()
@@ -321,7 +323,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
               <strong>{chart.gender === '男' ? term('乾造') : term('坤造')}</strong> ·{' '}
               {t('属{zodiac}', { zodiac: term(chart.zodiac) })}
             </div>
-            <div className="muted">{t('阳历 {date}', { date: dateTimeText(language, input) })}</div>
+            <div className="muted">{t('阳历 {date}', { date: dateTimeText(language, input).replace(/ [\d:]+$/, input.hourUnknown ? ` ${t('时辰不详')}` : '$&') })}</div>
             {chart.trueSolar && (
               <div className="muted">
                 {t('真太阳时 {time}（{offset}分）', {
@@ -357,10 +359,11 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             cast={!follow.quietScene}
             schools={schools}
             onMore={() => follow.drawer.onOpenChange(true)}
+            hours={hours}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
-                <MomentNote moment={moment} date={input} hour={chart.lunarText.split(' ').at(-1) ?? ''} />
+                <MomentNote moment={moment} date={input} hour={input.hourUnknown ? '' : (chart.lunarText.split(' ').at(-1) ?? '')} />
               </Suspense>
             }
           />

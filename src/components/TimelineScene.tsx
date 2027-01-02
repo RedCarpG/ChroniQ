@@ -71,7 +71,7 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
       : t('第二重 · 童限，{year}年起运', { year: childTo + 1 }),
     now.ziwei
       ? t('第三重 · 大限 {palace}，{from}–{to}', { palace: term(now.ziwei.label), from: now.ziwei.from, to: now.ziwei.to })
-      : t('第三重 · 大限'),
+      : t('第三重 · 大限要有时辰'),
     t('第四重 · 行星回归与转折重合'),
   ]
 
@@ -120,6 +120,7 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
           {gap}
           {t(place)}
         </span>
+        {chart.hourUnknown && <span>{t('时辰不详')}{gap}{t('换运约差两月')}</span>}
       </div>
       <div className="tl-scroll-scene" ref={scroller}>
         <svg className="tl-scroll-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('人生时间轴')}>
@@ -190,7 +191,7 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
             })}
           </g>
           {/* 大限, under it */}
-          <g className="tl-s-xian cast-l3">
+          <g className="tl-s-xian cast-l3" style={line.ziwei.length ? undefined : { display: 'none' }}>
             <text className="tl-s-name" x={X0 - 14} y={Y + 44}>
               {term('大限')}
             </text>

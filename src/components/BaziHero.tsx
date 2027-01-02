@@ -36,7 +36,7 @@ function today() {
   return { branch: month.name, into: span > 0 ? day.subtract(month.from.day) / span : 0, term: day.getTermDay().getSolarTerm().getName() }
 }
 
-export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn = true }: { chart: BaziChart; schools: SchoolSettings; /** Opens the 解读 drawer */ onMore: () => void; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
+export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: castOn = true }: { /** The chart in each of the twelve 时辰, when the hour is not known */ hours?: BaziChart[]; chart: BaziChart; schools: SchoolSettings; /** Opens the 解读 drawer */ onMore: () => void; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
   const t = useT()
   const term = useTerm()
   const { language } = useSettings()
@@ -50,15 +50,21 @@ export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn =
   }, [chart])
   const dm = chart.dayMaster
   const month = chart.pillars[1].branch.char
-  const tendency = { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[reading.tendency]
+  // Without the 时辰, 旺衰 is said only where all twelve would say the same
+  const sides = new Set(hours?.map((c) => baziReading(c, baziYearOf(new Date())).tendency))
+  const tendency = hours && sides.size > 1 ? t('旺衰要看时辰') : { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[hours ? [...sides][0] : reading.tendency]
   // In plain words, for a reader new to it: the same sentences as the 白话解读 in the drawer, the decade
   // worded by its 方向 as there
   const decade = reading.decade
-  const against = useMemo(() => !!decade && ['偏阻力', '阻力'].includes(decadeVerdict(chart, decade.ganzhi, schools)), [chart, decade, schools])
+  const [against, unsure] = useMemo(() => {
+    const all = (hours ?? [chart]).map((c) => !!decade && ['偏阻力', '阻力'].includes(decadeVerdict(c, decade.ganzhi, schools)))
+    return [all.every(Boolean), all.some(Boolean) && !all.every(Boolean)]
+  }, [chart, hours, decade, schools])
   const after = (text: string) => t(text).split(/[：:]/)[1].trim()
   const nature = [after(DAY_MASTER_IMAGE[dm.char]), ...reading.groups.slice(0, 1).map((g) => after(GROUP_NOTE[g.group]))]
   const plain: [string, string][] = [[t('性格'), nature.join(t('；'))]]
-  if (decade?.tenStar) plain.push([t('这十年（{from}–{to}）', { from: decade.from, to: decade.to }), t((against ? TEN_STAR_CAUTION : TEN_STAR_NOTE)[decade.tenStar])])
+  if (decade?.tenStar) plain.push([t('这十年（{from}–{to}）', { from: decade.from, to: decade.to }), t((against ? TEN_STAR_CAUTION : TEN_STAR_NOTE)[decade.tenStar]) + (unsure ? t('。顺不顺手，要看时辰') : '')])
+  if (hours) plain.push([t('缺了时辰'), t('子女、晚年这些看时柱的先不说。换大运的日子，前后可能差两个月')])
   const list = (items: string[]) => items.join(t('、'))
   const now = useMemo(today, [])
   const cast = useCasting(chart.pillars.map((p) => p.stem.char + p.branch.char).join('') + chart.gender, 4, castOn)
@@ -66,7 +72,7 @@ export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn =
   const captions = [
     t('第一重 · 日主 {stem}{element}', { stem: dm.char, element: t(dm.element) }),
     t('第二重 · 生于{branch}月，{element}当令', { branch: term(month), element: t(chart.pillars[1].branch.element) }),
-    t('第三重 · 四柱 {pillars}', { pillars: chart.pillars.map((p) => p.stem.char + p.branch.char).join(' ') }),
+    t(hours ? '第三重 · 三柱 {pillars}' : '第三重 · 四柱 {pillars}', { pillars: chart.pillars.map((p) => p.stem.char + p.branch.char).join(' ') }),
     linked ? t('第四重 · 刑冲合会 {count} 道', { count: linked }) : t('第四重 · 原局没有刑冲合会'),
   ]
   const dial = (
@@ -77,7 +83,7 @@ export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn =
   const most =
     t('{elements}最多{count}', { elements: list(reading.most.map((m) => t(m.element))), count: num(reading.most[0].count) }) +
     gap +
-    (reading.missing.length ? t('无{elements}', { elements: list(reading.missing.map((e) => t(e))) }) : t('五行俱全'))
+    (reading.missing.length ? t(hours ? '三柱里没有{elements}' : '无{elements}', { elements: list(reading.missing.map((e) => t(e))) }) : t('五行俱全'))
 
   return (
     <div className="bazi-hero bazi-scene" data-stage={cast.stageAttr}>
@@ -134,6 +140,12 @@ export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn =
             <b style={{ color: EL_VAR[p.branch.element] }}>{p.branch.char}</b>
           </div>
         ))}
+        {hours && (
+          <div className="none">
+            <small>{term('时柱')}</small>
+            <em>{t('不详')}</em>
+          </div>
+        )}
       </div>
       <div className="bz-links cast-l4">
         <span>{linked ? t('刑冲合会{count}道', { count: num(linked) }) : t('原局没有刑冲合会')}</span>

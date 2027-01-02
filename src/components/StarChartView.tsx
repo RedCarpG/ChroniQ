@@ -33,6 +33,7 @@ import { loadCharts, sameInput } from '../lib/savedCharts'
 import { DEFAULT_PLACE } from '../lib/place'
 import { zodiacFigures, zodiacStars } from '../lib/eclipticStars'
 import { STAR_SCHOOLS } from '../lib/starPrefs'
+import { starChartOfDay } from '../lib/hourUnknown'
 import { usePick } from './usePick'
 import { ChartPlate } from './chartParts'
 import { useSettings, useT } from '../settingsContext'
@@ -87,7 +88,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const { birthSky } = useSettings()
   // The chart's own birthplace, shared with 八字 / 紫微 and saved with the chart
   const place = input.place ?? DEFAULT_PLACE
-  const chart = useMemo(() => buildStarChart(input, place, settings), [input, place, settings])
+  const chart = useMemo(() => (input.hourUnknown ? starChartOfDay(input, place, settings) : buildStarChart(input, place, settings)), [input, place, settings])
   // 简洁 / 详细, as on the other charts; 天书's 简洁 is a scene of the natal chart alone (StarHero)
   const [fullChart, toggleFullChart] = useChartFull()
   const tianshu = useSettings().uiStyle === 'tianshu'
@@ -129,7 +130,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const byKey = (k: ChartPoint['key']) => chart.points.find((p) => p.key === k)!
   const sun = byKey('sun')
   const moon = byKey('moon')
-  const asc = byKey('asc')
+  const asc = chart.moonRange ? sun : byKey('asc')
 
   // The sky at birth behind the page; a natal body pointed at in the wheel or the table is picked out in it
   const moment = useMemo(
@@ -145,8 +146,8 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const captions = [
     t('第一重 · 太阳在{sign}，核心的你', { sign: signName(t, sun.sign) }),
     t('第二重 · 月亮在{sign}，内心的你', { sign: signName(t, moon.sign) }),
-    t('第三重 · 上升{sign}，外在的你', { sign: signName(t, asc.sign) }),
-    t('第四重 · 另外 {count} 颗行星落入十二宫', { count: others }),
+    chart.moonRange ? t('第三重 · 上升要有时辰才算得出') : t('第三重 · 上升{sign}，外在的你', { sign: signName(t, asc.sign) }),
+    chart.moonRange ? t('第四重 · 另外 {count} 颗行星', { count: others }) : t('第四重 · 另外 {count} 颗行星落入十二宫', { count: others }),
     aspects ? t('第五重 · 相位 {count} 条', { count: aspects }) : t('第五重 · 没有主要相位'),
   ]
 
@@ -463,7 +464,9 @@ const ELEMENT_NOTE: Record<Element, string> = {
  */
 function SignBalance({ chart, full, tianshu = false }: { chart: StarChart; full: boolean; tianshu?: boolean }) {
   const t = useT()
-  const planets = chart.points.filter((p) => !EXTRA_POINTS.includes(p.key))
+  // A Moon that changes sign that day, its hour unknown, is left out of the count
+  const moonMoves = !!chart.moonRange && Math.floor(chart.moonRange[0] / 30) !== Math.floor(chart.moonRange[1] / 30)
+  const planets = chart.points.filter((p) => !EXTRA_POINTS.includes(p.key) && !(moonMoves && p.key === 'moon'))
   const elements = (['fire', 'earth', 'air', 'water'] as Element[]).map((e) => ({ e, list: planets.filter((p) => SIGN_ELEMENT[p.sign] === e) }))
   const most = Math.max(...elements.map((x) => x.list.length))
   const tally = (names: string[], of: (sign: number) => number) => names.map((name, i) => `${t(name)} ${planets.filter((p) => of(p.sign) === i).length}`).join(' · ')
@@ -505,7 +508,7 @@ function SignBalance({ chart, full, tianshu = false }: { chart: StarChart; full:
             {tally(['基本', '固定', '变动'], (sign) => sign % 3)} · {tally(['阳性', '阴性'], (sign) => sign % 2)}
           </p>
         )}
-        <small className="muted sign-alchemy-note">{t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</small>
+        <small className="muted sign-alchemy-note">{moonMoves ? t('月亮这天换座，没算进去') : t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</small>
       </div>
     )
   }
@@ -1031,7 +1034,9 @@ function StarWheel({
         )
       })}
       </g>
-      {(['asc', 'mc'] as const).map((k) => {
+      {/* Without the 时辰, the Moon is somewhere along here */}
+      {chart.moonRange && <path className="moon-range cast-l2" d={ringArc(chart.moonRange[0], chart.moonRange[1] < chart.moonRange[0] ? chart.moonRange[1] + 360 : chart.moonRange[1], R_HOUSE)} />}
+      {!chart.moonRange && (['asc', 'mc'] as const).map((k) => {
         const lon = k === 'asc' ? chart.asc : chart.mc
         const [x, y] = at(lon, R_OUT + 1)
         return (
@@ -1087,7 +1092,7 @@ function StarWheel({
               {BODY_INFO[p.key as keyof typeof BODY_INFO].glyph}
             </text>
             <text x={dx} y={dy} className="planet-deg" textAnchor="middle" dominantBaseline="central">
-              {Math.floor(p.lon % 30)}°{p.retrograde ? '℞' : ''}
+              {chart.moonRange && p.key === 'moon' ? `${Math.floor(chart.moonRange[0] % 30)}–${Math.floor(chart.moonRange[1] % 30)}°` : `${Math.floor(p.lon % 30)}°`}{p.retrograde ? '℞' : ''}
             </text>
           </g>
         )

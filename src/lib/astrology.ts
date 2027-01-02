@@ -106,6 +106,8 @@ export interface Aspect {
 }
 
 export interface StarChart {
+  /** Without the 时辰: where the Moon is as the day begins and ends; no angles or houses then */
+  moonRange?: [number, number]
   utc: Date
   offsetMinutes: number
   /** The zone was on daylight saving time at birth */

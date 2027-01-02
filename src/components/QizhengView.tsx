@@ -90,7 +90,7 @@ function useDu() {
 }
 
 /** The round chart: the sky turned so the Sun is at the top, right ascension running counterclockwise */
-export function QizhengWheel({ chart }: { chart: QizhengChart }) {
+export function QizhengWheel({ chart, hourless = false, moonOver }: { chart: QizhengChart; hourless?: boolean; moonOver?: [number, number] }) {
   const t = useT()
   const term = useTerm()
   const sun = chart.bodies.find((b) => b.key === 'sun')!
@@ -158,11 +158,11 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           const [nx, ny] = at(R_CI + 2, mid)
           const turn = mid > 90 && mid < 270 ? mid - 180 : mid
           return (
-            <g key={ci.name} className={k === chart.mingCi ? 'ming' : undefined}>
+            <g key={ci.name} className={!hourless && k === chart.mingCi ? 'ming' : undefined}>
               <line x1={f(x1)} y1={f(y1)} x2={f(x2)} y2={f(y2)} />
               <text x={f(nx)} y={f(ny)} textAnchor="middle" dominantBaseline="central" transform={`rotate(${f(turn)} ${f(nx)} ${f(ny)})`}>
                 {term(ci.name)}
-                {k === chart.mingCi ? ` · ${term('命')}` : ''}
+                {!hourless && k === chart.mingCi ? ` · ${term('命')}` : ''}
               </text>
             </g>
           )
@@ -190,6 +190,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           )
         })}
       </g>
+      {moonOver && <path className="moon-range cast-l2" d={edge(R_IN - 4, angle(moonOver[1]), angle(moonOver[0]))} />}
       {/* The bodies: a light on the mansions' inner edge, a thread to the heart, the name within */}
       {placed.map(({ body, r }) => {
         const a = angle(body.ra)
@@ -225,7 +226,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
 }
 
 /** The scene: the wheel, and what is set round it */
-function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: BaziInput; cast: ReturnType<typeof useCasting> }) {
+function QizhengScene({ chart, input, cast, day }: { chart: QizhengChart; input: BaziInput; cast: ReturnType<typeof useCasting>; /** Without the 时辰: the Moon as the day begins and ends */ day?: [QizhengBody, QizhengBody] }) {
   const t = useT()
   const term = useTerm()
   const du = useDu()
@@ -235,6 +236,7 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
   const by = (k: QizhengKey) => chart.bodies.find((b) => b.key === k)
   const sun = by('sun')!
   const moon = by('moon')!
+  const moonText = day ? [...new Set(day.map((b) => term(b.mansion.char)))].join(t('或')) : term(moon.mansion.char)
   const jupiter = by('jupiter')!
   const saturn = by('saturn')!
   const ming = CI[chart.mingCi]
@@ -247,7 +249,7 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
       {/* Down the right, the verse */}
       <div className="bz-verse">
         <b className="cast-l1">{t('日躔{m}宿', { m: term(sun.mansion.char) })}</b>
-        <span className="cast-l2">{t('月离{m}宿', { m: term(moon.mansion.char) })}</span>
+        <span className="cast-l2">{t('月离{m}宿', { m: moonText })}</span>
         <span className="cast-l3">
           {t('岁星在{m}', { m: term(jupiter.mansion.char) })}
           {gap}
@@ -266,22 +268,22 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
           {gap}
           {t(place.name)}
         </span>
-        <span>{t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day })} {`${String(input.hour).padStart(2, '0')}:${String(input.minute).padStart(2, '0')}`}</span>
-        <span>
+        <span>{t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day })} {input.hourUnknown ? t('时辰不详') : `${String(input.hour).padStart(2, '0')}:${String(input.minute).padStart(2, '0')}`}</span>
+        {day ? <span>{t('命宫要有时辰')}</span> : <span>
           {t('命宫{ci}', { ci: term(ming.name) })}
           {gap}
           {t('命度{m}宿', { m: term(chart.ascMansion.char) })}
-        </span>
-        {inMing.length > 0 && <span>{t('{bodies}守命', { bodies: inMing.join(en ? ', ' : '、') })}</span>}
+        </span>}
+        {!day && inMing.length > 0 && <span>{t('{bodies}守命', { bodies: inMing.join(en ? ', ' : '、') })}</span>}
       </div>
       <div className="bazi-hero-dial qz-dial">
-        <QizhengWheel chart={chart} />
+        <QizhengWheel chart={chart} hourless={!!day} moonOver={day && [day[0].ra, day[1].ra]} />
       </div>
       <CastLine
         cast={cast}
         captions={[
           t('第一重 · 日躔{m}宿', { m: term(sun.mansion.char) }),
-          t('第二重 · 月离{m}宿', { m: term(moon.mansion.char) }),
+          t('第二重 · 月离{m}宿', { m: moonText }),
           t('第三重 · 五星各就其宿'),
           t('第四重 · 四余'),
         ]}
@@ -296,8 +298,8 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
               <small>{term(info.old)}</small>
               <b style={{ color: BODY_COLOUR[k] }}>{term(info.char)}</b>
               <em>
-                {term(b.mansion.char)}
-                {du(b)}
+                {day && k === 'moon' ? moonText : term(b.mansion.char)}
+                {day && k === 'moon' ? '' : du(b)}
                 {b.retro ? ` ${term('逆')}` : ''}
               </em>
             </div>
@@ -413,6 +415,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
   const term = useTerm()
   const { birthSky, uiStyle } = useSettings()
   const chart = useMemo(() => buildQizheng(input, schools), [input, schools])
+  const day = useMemo(() => (input.hourUnknown ? ([[0, 0], [23, 59]].map(([hour, minute]) => buildQizheng({ ...input, hour, minute }, schools).bodies.find((b) => b.key === 'moon')!) as [QizhengBody, QizhengBody]) : undefined), [input, schools])
   // 流年's year (this year until another is picked); the AI reads the same moment
   const [flowYear, setFlowYear] = useState(() => new Date().getFullYear())
   const flowAt = flowMoment(flowYear).getTime()
@@ -450,7 +453,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
           <ChartViewSwitch full={fullChart} onToggle={() => (tianshu ? smoothUpdate('chart-view', toggleFullChart) : toggleFullChart())} />
         </div>
         {scene ? (
-          <QizhengScene chart={chart} input={input} cast={cast} />
+          <QizhengScene chart={chart} input={input} cast={cast} day={day} />
         ) : (
           <>
             {!tianshu && (

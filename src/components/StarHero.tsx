@@ -52,7 +52,9 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
   const byKey = (k: ChartPoint['key']) => chart.points.find((p) => p.key === k)!
   const sun = byKey('sun')
   const moon = byKey('moon')
-  const asc = byKey('asc')
+  const asc = chart.moonRange ? null : byKey('asc')
+  const moons = chart.moonRange?.map((l) => Math.floor(l / 30))
+  const moonMoves = !!moons && moons[0] !== moons[1]
   const sign = (n: number) => t('{sign}座', { sign: t(SIGNS[n]) })
   // Above the horizon the Sun is in houses 7 to 12
   const daytime = sun.house >= 7
@@ -71,10 +73,10 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
         </span>
         <h3>
           <span className="cast-l1">{t('太阳{sign}', { sign: t(SIGNS[sun.sign]) })}</span>
-          <span className="cast-l3">{t('上升{sign}', { sign: t(SIGNS[asc.sign]) })}</span>
+          <span className="cast-l3">{asc ? t('上升{sign}', { sign: t(SIGNS[asc.sign]) }) : moonMoves ? t('月亮看时辰') : t('月亮{sign}', { sign: t(SIGNS[moon.sign]) })}</span>
         </h3>
         <p>
-          {t(place)} · {daytime ? t('昼生') : t('夜生')}
+          {t(place)} · {asc ? (daytime ? t('昼生') : t('夜生')) : t('时辰不详')}
         </p>
       </div>
       {/* At the top right, the four elements */}
@@ -87,15 +89,15 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
           [
             [sun, t('太阳'), 'SOL', t('核心的你'), 'cast-l1', pointAt.planet('sun')],
             [moon, t('月亮'), 'LUNA', t('内心的你'), 'cast-l2', pointAt.planet('moon')],
-            [asc, t('上升'), 'ORIENS', t('外在的你'), 'cast-l3', pointAt.house(1)],
+            ...(asc ? [[asc, t('上升'), 'ORIENS', t('外在的你'), 'cast-l3', pointAt.house(1)] as const] : []),
           ] as const
         ).map(([p, label, latin, who, layer, point]) => (
           <div key={latin} className={`st-light ${layer}`} {...point}>
             <i aria-hidden="true">{latin}</i>
             <b aria-hidden="true" className={`el-${SIGN_ELEMENT[p.sign]}`}>
-              {SIGN_GLYPHS[p.sign]}
+              {moonMoves && latin === 'LUNA' ? moons.map((m) => SIGN_GLYPHS[m]).join(' ') : SIGN_GLYPHS[p.sign]}
             </b>
-            <strong>{sign(p.sign)}</strong>
+            <strong>{moonMoves && latin === 'LUNA' ? `${t(SIGNS[moons[0]])}${t('或')}${t(SIGNS[moons[1]])}` : sign(p.sign)}</strong>
             {/* 太阳 · 核心的你 on one line; in English, Sun over Who you are */}
             <span>
               <em>{label}</em>
@@ -104,6 +106,14 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
             </span>
           </div>
         ))}
+        {!asc && (
+          <div className="st-light none">
+            <i aria-hidden="true">ORIENS</i>
+            <b aria-hidden="true">–</b>
+            <strong>{t('不详')}</strong>
+            <span>{t('上升')} · {t('要有时辰')}</span>
+          </div>
+        )}
       </div>
       {/* At the foot on the right, the closest aspects */}
       <div className="st-aspects cast-l5">
