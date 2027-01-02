@@ -69,9 +69,9 @@ export function favorSets(s: Steps): FavorSets | undefined {
 }
 
 const LENGTH: Record<string, string> = {
-  full: '这一层是问的重点，展开写：三五段，每段讲清一条依据为什么帮或坏、落到生活里是什么事。',
+  full: '这一层是问的重点，展开写，但要短：两三段，挑最要紧的两三条依据，每段先说生活里是什么事，再说它为什么帮或坏。',
   brief: '这一层写一两句就够了，给下面的层定底色。',
-  line: '这一层只写一句。',
+  line: '这一层只写一句白话，就写在「小结：」里，开头和小结中间不写别的。',
 }
 
 /** What the reading is about, in a line */

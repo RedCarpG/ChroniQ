@@ -12,8 +12,10 @@ import { ReadingSection } from './ReadingSection'
 export function BaziReadingCard({ chart, schools }: { chart: BaziChart; schools: SchoolSettings }) {
   const t = useT()
   const term = useTerm()
-  const year = baziYearOf(new Date())
-  const r = useMemo(() => baziReading(chart, year), [chart, year])
+  const r = useMemo(() => {
+    const now = new Date()
+    return baziReading(chart, baziYearOf(now), now)
+  }, [chart])
   // The decade is worded by the same 方向 the step reading below shows, so the two never disagree
   const decade = r.decade?.ganzhi
   const against = useMemo(() => !!decade && ['偏阻力', '阻力'].includes(decadeVerdict(chart, decade, schools)), [chart, decade, schools])

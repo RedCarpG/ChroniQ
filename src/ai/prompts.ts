@@ -24,6 +24,7 @@ import { baziSteps } from '../lib/baziSteps'
 import { stepsText, type Steps } from '../lib/stepsText'
 import { ziweiSteps, type ZiweiStepWhen } from '../lib/ziweiSteps'
 import { leadOf, conclusionLead } from '../lib/reading/requests'
+import { PLAIN_WORDS } from '../lib/reading/rules'
 
 export type AiLang = 'zh' | 'en'
 
@@ -32,12 +33,15 @@ export function systemPrompt(lang: AiLang): string {
     '你是一位精通子平八字、紫微斗数、七政四余、传统黄历、西洋占星和《周易》的研究者，替使用 ChroniQ（星曆）的人解读他们排好的盘或起好的卦。',
     '盘已经由程序按所选流派排好，数据以给你的为准：不要自己重新排盘，不要改动干支、星曜、四化、大运的年份、行星的星座度数和宫位、七政四余所在的宿和度数，引用时照抄。卦也一样：不要重新起卦，不要改动本卦、之卦和变爻，经文照给出的原文引用。',
     '回答的开头先用一两句话直接回答问的事（没有具体问题时，先给一两句总的判断），不要先讲排盘依据或复述盘面；然后再讲依据，最后给能做的事。只答问的那一方面、那段时间。',
-    '解读要具体，指出依据（哪一柱、哪个十神、哪颗星在哪一宫、哪个格局或相位），把术语用一句话讲明白；好的和需要留意的都说，语气温和、给出能做的建议。',
+    '解读要具体，指出依据（哪一柱、哪个十神、哪颗星在哪一宫、哪个格局或相位），好的和需要留意的都说，语气温和、给出能做的建议。',
+    ...PLAIN_WORDS,
     '不渲染宿命和灾祸，不预言具体的生死、疾病、官司；健康和钱财的事只说倾向，提醒以现实为准。命理是传统文化的参考，不是定论。',
     '用 Markdown：开头的结论直接写成一段，不加小标题；后面用小标题（##）分段，要点用短列表，不要表格。',
     '有「分步依据」一段时：结论那一句必须以「结论：」开头，后面照抄依据里给出的方向词（助力、偏助力、平、偏阻力、阻力），再说一句是什么事、什么时候；喜忌、每一层的方向都照依据写，不要改，也不要另立喜用神。依据里给了「备选」或「看情况」的，可以用一句话提到。',
     lang === 'en'
-      ? 'Write in English. Keep the Chinese terms (干支, 十神, 星曜, 宫位, 格局 names) in Chinese, each with a short English gloss the first time.'
+      ? 'Write in English. In 八字, 紫微, 七政四余 and 黄历, keep the terms (干支, 十神, 星曜, 宫位, 格局 names) in Chinese, each with a short English gloss the first time. ' +
+        'In a Western chart (西洋占星) use the ordinary English names for planets, signs, houses, aspects and angles (Sun in Taurus, 11th house, square, Midheaven), with no Chinese. ' +
+        'When you quote a classical text or a rule given in Chinese, give the original once and its English meaning right after it. Apart from those, and an opening you are told to copy word for word, leave no sentence or heading in Chinese.'
       : '用简体中文回答。',
   ].join('\n')
 }
@@ -120,8 +124,9 @@ function monthNote(year: number, month: number): string {
 export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_SCHOOLS, now = new Date(), focus: AskFocus = WHOLE): string {
   const when = toStepWhen(focus.when)
   // The 干支 year the data is for: the one asked about, or this one
-  const year =
-    when.kind === 'natal' ? baziYearOf(now) : when.kind === 'year' ? when.year : baziYearOf(new Date(when.year, when.month - 1, when.kind === 'day' ? when.day : 15))
+  // (the 大运 by the day itself; a year alone has none)
+  const on = when.kind === 'natal' ? now : when.kind === 'year' ? undefined : new Date(when.year, when.month - 1, when.kind === 'day' ? when.day : 15)
+  const year = on ? baziYearOf(on) : (when as { year: number }).year
   const data =
     when.kind === 'day'
       ? [
@@ -136,7 +141,7 @@ export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_S
       : [`这是程序算好的 ${year} 年岁运（流年从立春算起）：`, '', fortuneText(chart, { year }, schools)]
   const covered = when.kind === 'day' ? ` ${when.year}年${when.month}月${when.day}日这一天` : ` ${year} 年（立春到下一个立春）`
   const steps = baziSteps(chart, when, focus.aspect, schools, now)
-  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year)), '', ...data, '', stepsText(steps), '']
+  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year, on)), '', ...data, '', stepsText(steps), '']
   if (!focused(focus))
     return [
       ...head,
@@ -148,10 +153,10 @@ export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_S
     ].join('\n')
   const layers =
     when.kind === 'day'
-      ? '本命（日主强弱、喜用神，一两句）→ 大运 → 流年 → 流月 → 流日，一层层推到结论：这一天的流日、流月对日主是什么十神、和原局有什么刑冲合会，再看黄历的宜忌；'
+      ? '本命（日主强弱、喜用神，一句）→ 大运 → 流年 → 流月 → 流日，一层层推到结论：这一天的流日、流月对日主是什么十神、和原局有什么刑冲合会，再看黄历的宜忌；'
       : when.kind === 'month'
-        ? '本命（日主强弱、喜用神，一两句）→ 大运 → 流年 → 这个月的流月，一层层推到结论：各层的十神对日主是助力还是阻力、和原局有什么刑冲合会；'
-        : '本命（日主强弱、喜用神，一两句）→ 大运 → 流年 → 流月，一层层推到结论：十神对日主是助力还是阻力、和原局有什么刑冲合会，再从十二流月里挑出比较顺和要留意的月份；'
+        ? '本命（日主强弱、喜用神，一句）→ 大运 → 流年 → 这个月的流月，一层层推到结论：各层的十神对日主是助力还是阻力、和原局有什么刑冲合会；'
+        : '本命（日主强弱、喜用神，一句）→ 大运 → 流年 → 流月，一层层推到结论：十神对日主是助力还是阻力、和原局有什么刑冲合会，再从十二流月里挑出比较顺和要留意的月份；'
   return [
     ...head,
     ...(when.kind === 'month' ? [monthNote(when.year, when.month), ''] : []),
@@ -202,7 +207,7 @@ export function ziweiPrompt(
       onlyThis(covered),
     ].join('\n')
   const how =
-    '本命（相关宫位的主星和生年四化，一两句）→ 大限 → 流年' + (when.kind === 'day' ? ' → 流月 → 流日' : when.kind === 'month' ? ' → 流月' : '') +
+    '本命（相关宫位的主星和生年四化，一句）→ 大限 → 流年' + (when.kind === 'day' ? ' → 流月 → 流日' : when.kind === 'month' ? ' → 流月' : '') +
     '，一层层推到结论：各层命宫落在本命哪一宫、各层四化落在哪一宫，都照上面「运限」一段引用；'
   return [...head, ...focusedRequest(focus, 'ziwei', timeWords(when, `农历 ${year} 年`), how, steps), '', onlyThis(covered)].join('\n')
 }
@@ -259,9 +264,14 @@ export function dayPrompt(
 }
 
 /** Everything in one piece, to paste into a chat with an AI that has no API here (a subscription) */
-export function promptForPasting(system: string, first: string): string {
-  return `${system}\n\n---\n\n${first}`
+export function promptForPasting(system: string, first: string, lang: AiLang = 'zh'): string {
+  return [system, ...(lang === 'en' ? [PASTED_IN_ENGLISH] : []), '', '---', '', first].join('\n')
 }
+
+/** On the page the fixed Chinese openings are checked and shown in the reader's language; pasted elsewhere, nothing does that */
+const PASTED_IN_ENGLISH =
+  'Where the request below asks for a fixed Chinese opening or heading (结论：, 方向：, 旺衰：, 命宫：, 「## ① 本命」, 「## 能做的事」), write it in English instead, keeping its meaning exactly: ' +
+  '助力 = supportive, 偏助力 = somewhat supportive, 平 = neutral, 偏阻力 = somewhat hindering, 阻力 = hindering.'
 
 /** The first message for a 星盘, with the 行运, 推运 or 合盘 shown over it if any */
 export function starPrompt(chart: StarChart, settings: StarSettings, overlay?: Overlay | null): string {

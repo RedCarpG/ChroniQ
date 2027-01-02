@@ -16,7 +16,7 @@ export function AspectLine({ aspect: a, transit }: { aspect: Aspect; transit: bo
       {transit ? t('行运{name}', { name: t(a.a.name) }) : t(a.a.name)} <span className="today-aspect-glyph">{a.type.glyph}</span>{' '}
       {transit ? t('本命{name}', { name: t(a.b.name) }) : t(a.b.name)}{' '}
       <InfoTip label={t(a.type.name)} title={t(a.type.name)}>
-        <span>{ASPECT_INFO[a.type.key]}</span>
+        <span>{t(ASPECT_INFO[a.type.key])}</span>
       </InfoTip>
       <span className="muted"> {t('差 {orb}°', { orb: a.orb.toFixed(1) })}</span>
     </>
@@ -43,13 +43,13 @@ export function WesternDayList({ western, noRetro, fold, children }: { western: 
         <dt>{t('太阳')}</dt>
         <dd>
           <InfoTip label={`${SIGN_GLYPHS[western.sun.sign]} ${signName(western.sun.sign)} ${degrees(western.sun.lon)}`} title={signName(western.sun.sign)}>
-            <span>{SIGN_INFO[western.sun.sign]}</span>
+            <span>{t(SIGN_INFO[western.sun.sign])}</span>
           </InfoTip>
         </dd>
         <dt>{t('月亮')}</dt>
         <dd>
           <InfoTip label={`${SIGN_GLYPHS[western.moon.sign]} ${signName(western.moon.sign)} ${degrees(western.moon.lon)}`} title={signName(western.moon.sign)}>
-            <span>{SIGN_INFO[western.moon.sign]}</span>
+            <span>{t(SIGN_INFO[western.moon.sign])}</span>
           </InfoTip>
           {western.moonNext && (
             <span className="muted today-star-note">

@@ -13,16 +13,16 @@ export function StarTip({ star: s, className }: { star: ZiweiStar; className: st
   return (
     <InfoTip className="plain" label={label} title={term(s.name)}>
       <TipLine name={t('类别')}>
-        {info.group}
+        {t(info.group)}
         {s.element && ` · ${t('五行属{element}', { element: s.element })}`}
       </TipLine>
-      <TipLine name={t('星性')}>{info.nature}</TipLine>
+      <TipLine name={t('星性')}>{t(info.nature)}</TipLine>
       {s.brightness && BRIGHTNESS_INFO[s.brightness] && (
         <TipLine name={t('亮度')}>
-          {term(s.brightness)}：{BRIGHTNESS_INFO[s.brightness]}
+          {term(s.brightness)}{t('：')}{t(BRIGHTNESS_INFO[s.brightness])}
         </TipLine>
       )}
-      {s.mutagen && MUTAGEN_INFO[s.mutagen] && <TipLine name={`化${term(s.mutagen)}`}>{MUTAGEN_INFO[s.mutagen]}</TipLine>}
+      {s.mutagen && MUTAGEN_INFO[s.mutagen] && <TipLine name={`化${term(s.mutagen)}`}>{t(MUTAGEN_INFO[s.mutagen])}</TipLine>}
       <small>{t('传统说法，仅供参考')}</small>
     </InfoTip>
   )
@@ -34,7 +34,7 @@ export function SanFangTip() {
   const t = useT()
   return (
     <InfoTip label={term('三方四正')} title={term('三方四正')}>
-      <span>{SANFANG_INFO}</span>
+      <span>{t(SANFANG_INFO)}</span>
       <span className="muted">{t('悬停或点按任一宫位，即可在盘上看到它的{sanfang}。', { sanfang: term('三方四正') })}</span>
     </InfoTip>
   )

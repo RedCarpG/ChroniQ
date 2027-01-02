@@ -15,7 +15,7 @@ export const QIZHENG: Record<string, string> = {
   '{ci}之次': 'station {ci}',
   '命宫{ci}': 'Life palace {ci}',
   '命度{m}宿': 'Ascendant in {m}',
-  '{bodies}守命': '{bodies} guard the Life palace',
+  '{bodies}守命': '{bodies} in the Life palace',
   '第一重 · 日躔{m}宿': 'Layer 1 · Sun in {m}',
   '第二重 · 月离{m}宿': 'Layer 2 · Moon in {m}',
   '第三重 · 五星各就其宿': 'Layer 3 · The five planets take their mansions',
@@ -59,7 +59,7 @@ export const QIZHENG: Record<string, string> = {
   '只排有天文对应的罗睺、计都、月孛': 'Only Rahu, Ketu and Yuebei, which have counterparts in the sky',
   // 白话解读
   '（{branch}宫），命度在{m}宿': '({branch} palace), the Ascendant in {m}',
-  '{bodies}守命，命宫的性情多从这几颗星看': "{bodies} guard the Life palace; the chart's nature is read mostly from them",
+  '{bodies}守命，命宫的性情多从这几颗星看': "{bodies} in the Life palace; the chart's nature is read mostly from here",
   '命宫无星守，传统上看命宫之主和对宫': 'No body guards the Life palace; traditionally its ruler and the opposite palace are read',
   '七政有 {n} 颗在{zone}': '{n} of the Seven Governors are in the {zone}',
   '，': ', ',

@@ -1,6 +1,6 @@
 // English for the 星盘 page. Western astrology has its own English names, so
 // planets, signs, aspects, elements and houses are translated here (the 天象
-// page uses the same planet names). The bubble explanations stay Chinese for now.
+// page uses the same planet names). The bubble explanations are in chartInfo.ts.
 // Shared words defined elsewhere (组合盘, 星盘, the house-system labels in
 // schools.ts) are not repeated here.
 export const STAR: Record<string, string> = {

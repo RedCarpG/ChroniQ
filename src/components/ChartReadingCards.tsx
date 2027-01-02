@@ -32,7 +32,7 @@ export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
           {r.soulStars.map((s) => (
             <span key={s.name} className="reading-line">
               <strong>{term(s.name)}</strong>
-              {s.brightness && <span className="muted"> {term(s.brightness)}</span>} {STAR_INFO[s.name]?.nature}
+              {s.brightness && <span className="muted"> {term(s.brightness)}</span>} {STAR_INFO[s.name] && t(STAR_INFO[s.name].nature)}
             </span>
           ))}
         </dd>
@@ -50,7 +50,7 @@ export function ZiweiReadingCard({ chart }: { chart: ZiweiChart }) {
               {r.mutagens.map((m) => (
                 <span key={m.mutagen} className="reading-line">
                   <InfoTip label={<strong>{term(`化${m.mutagen}`)}</strong>} title={term(`化${m.mutagen}`)} className="plain">
-                    <span>{MUTAGEN_INFO[m.mutagen]}</span>
+                    <span>{t(MUTAGEN_INFO[m.mutagen])}</span>
                   </InfoTip>{' '}
                   {t('{star}，在{palace}', { star: term(m.star), palace: term(m.palace) })}
                 </span>
@@ -86,16 +86,16 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
         </InfoTip>
       </dt>
       <dd>
-        <strong>{signName(sign)}</strong> {SIGN_INFO[sign]}
+        <strong>{signName(sign)}</strong> {t(SIGN_INFO[sign])}
       </dd>
     </>
   )
   return (
     <ReadingSection id="star-reading">
       <dl className="reading-list">
-        {line(t('太阳'), PLANET_INFO.sun, r.sun.sign)}
-        {line(t('月亮'), PLANET_INFO.moon, r.moon.sign)}
-        {line(t('上升'), PLANET_INFO.asc, r.ascSign)}
+        {line(t('太阳'), t(PLANET_INFO.sun), r.sun.sign)}
+        {line(t('月亮'), t(PLANET_INFO.moon), r.moon.sign)}
+        {line(t('上升'), t(PLANET_INFO.asc), r.ascSign)}
         <dt>{t('元素')}</dt>
         <dd>
           <InfoTip
@@ -113,7 +113,7 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
             <dd>
               {r.crowded.map((c) => (
                 <span key={c.house} className="reading-line">
-                  <strong>{t('第{n}宫', { n: c.house })}</strong> {HOUSE_INFO[c.house - 1]}
+                  <strong>{t('第{n}宫', { n: c.house })}</strong> {t(HOUSE_INFO[c.house - 1])}
                   <span className="muted"> · {list(c.planets.map((p) => t(p.name)))}</span>
                 </span>
               ))}
@@ -128,7 +128,7 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
                 <span key={`${a.a.key}-${a.b.key}`} className="reading-line">
                   {t(a.a.name)} {a.type.glyph} {t(a.b.name)}{' '}
                   <InfoTip label={t(a.type.name)} title={t(a.type.name)}>
-                    <span>{ASPECT_INFO[a.type.key]}</span>
+                    <span>{t(ASPECT_INFO[a.type.key])}</span>
                   </InfoTip>
                   <span className="muted"> {t('差 {orb}°', { orb: a.orb.toFixed(1) })}</span>
                 </span>
@@ -165,7 +165,7 @@ export function QizhengReadingCard({ chart }: { chart: QizhengChart }) {
       <>
         <dt>{label}</dt>
         <dd>
-          <strong>{term(b.mansion.name)}</strong> {term(b.mansion.animal)} · {term(ZONES[b.mansion.zone].name)}，{t(ZONE_NOTE[b.mansion.zone])}
+          <strong>{term(b.mansion.name)}</strong> {term(b.mansion.animal)} · {term(ZONES[b.mansion.zone].name)}{t('，')}{t(ZONE_NOTE[b.mansion.zone])}
         </dd>
       </>
     )

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { buildBazi } from '../bazi'
-import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_NOTE, baziReading } from '../baziReading'
+import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_NOTE, baziReading, decadeOn } from '../baziReading'
 import { DEFAULT_SCHOOLS } from '../schools'
 import { strengthOf } from '../baziBasis'
+import { baziSteps } from '../baziSteps'
 
 const chart = buildBazi({ year: 1990, month: 5, day: 15, hour: 10, minute: 30, gender: 1 }, DEFAULT_SCHOOLS)
 const reading = baziReading(chart, 2026)
@@ -67,5 +68,16 @@ describe('baziReading', () => {
     expect(reading.decade?.to).toBeGreaterThanOrEqual(2026)
     expect(TEN_STAR_NOTE[reading.decade!.tenStar!]).toBeTruthy()
     expect(baziReading(chart, 1990).decade).toBeUndefined()
+  })
+
+  it('changes 大运 on the 交运 day when given the day, as the steps do', () => {
+    const { startYear, ganzhi } = chart.decades[3]
+    const day = (shift: number) => new Date(startYear, chart.start.month - 1, chart.start.day + shift)
+    expect(baziReading(chart, startYear, day(-1)).decade?.ganzhi).toBe(chart.decades[2].ganzhi)
+    expect(baziReading(chart, startYear, day(0)).decade?.ganzhi).toBe(ganzhi)
+    for (const shift of [-1, 0]) {
+      const step = baziSteps(chart, { kind: 'natal' }, '整体', DEFAULT_SCHOOLS, day(shift)).layers.find((l) => l.kind === '大运')!
+      expect(step.label).toContain(chart.decades[decadeOn(chart, day(shift))].ganzhi)
+    }
   })
 })

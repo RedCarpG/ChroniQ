@@ -97,14 +97,21 @@ export interface BaziReading {
   tendency: Tendency
   /** The 十神 groups with the most weight, heaviest first */
   groups: { group: TenStarGroup; count: number }[]
-  /** The 大运 running in the given year, with the 十神 of its 天干 */
+  /** The 大运 running then, with the 十神 of its 天干 */
   decade?: { ganzhi: string; tenStar?: string; from: number; to: number }
 }
 
 /** The 日主's own element and the one that generates it */
 const helps = (me: ElementName, other: ElementName) => other === me || GENERATES[other] === me
 
-export function baziReading(chart: BaziChart, year: number): BaziReading {
+/** Which 大运 runs on a day, from its own 交运 day as the step readings count it; -1 before the first */
+export function decadeOn(chart: BaziChart, date: Date): number {
+  const at = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  return chart.decades.findLastIndex((d) => Date.UTC(d.startYear, chart.start.month - 1, chart.start.day) <= at)
+}
+
+/** `on`: the day the 大运 is read for; given only a year, the one that year belongs to */
+export function baziReading(chart: BaziChart, year: number, on?: Date): BaziReading {
   const me = chart.dayMaster.element
   const counts = Object.entries(chart.elementCount) as [ElementName, number][]
   const top = Math.max(...counts.map(([, n]) => n))
@@ -125,7 +132,7 @@ export function baziReading(chart: BaziChart, year: number): BaziReading {
   const roots: BaziRoot[] = chart.pillars.flatMap((p) =>
     p.hidden.flatMap((h, i) => (h.element === me ? [{ pillar: p.label, stem: h.char, qi: QI[i] ?? '余气' }] : [])),
   )
-  const decade = chart.decades.find((d) => d.startYear <= year && year <= d.endYear)
+  const decade = on ? chart.decades[decadeOn(chart, on)] : chart.decades.find((d) => d.startYear <= year && year <= d.endYear)
   return {
     dayMaster: chart.dayMaster,
     most: counts.filter(([, n]) => n === top).map(([element, n]) => ({ element, count: n })),
