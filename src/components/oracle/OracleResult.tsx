@@ -6,7 +6,8 @@
 // 再问一事 (起新的一卦 for one opened).
 import { useState } from 'react'
 import { KAOBIANZHAN_SOURCE, lineLabel, passageText, reading, yijingText, type Cast, type Hexagram } from '../../lib/oracle/yijing'
-import { useT, useTerm } from '../../settingsContext'
+import { plainOf, RIJIANG_SOURCE } from '../../lib/oracle/yijingPlain'
+import { useSettings, useT, useTerm } from '../../settingsContext'
 import { useRuleSays, useScript } from './readingWords'
 import { shortDate } from './SavedCasts'
 
@@ -65,6 +66,7 @@ export function OracleResult({
   const t = useT()
   const term = useTerm()
   const script = useScript()
+  const { language } = useSettings()
   const says = useRuleSays()
   const r = reading(cast)
   const [full, setFull] = useState(false)
@@ -112,6 +114,7 @@ export function OracleResult({
         {r.passages.map((p, i) => {
           const hex = p.hex === 'ben' ? cast.ben : cast.zhi
           const { label, text } = passageText(cast, p, script)
+          const plain = plainOf(cast, p)
           return (
             <li key={i} className={i === 0 ? 'main' : ''}>
               <h4>
@@ -122,6 +125,19 @@ export function OracleResult({
               <p lang={lang} data-no-hant>
                 {text}
               </p>
+              <div className="o3-plain">
+                {/* The commentary is classical Chinese: no help to someone reading in English */}
+                {language !== 'en' && (
+                  <p>
+                    <span>{t('古注')}</span>「{plain.quote}」
+                    <cite>{RIJIANG_SOURCE}</cite>
+                  </p>
+                )}
+                <p>
+                  <span>{t('大意')}</span>
+                  {language === 'en' ? plain.en : plain.zh}
+                </p>
+              </div>
             </li>
           )
         })}

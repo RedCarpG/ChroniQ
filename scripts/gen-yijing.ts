@@ -65,6 +65,8 @@ function clean(text: string): string {
     .replace(/\{\{\*\|[^}]*\}\}/g, '')
     // 睽 六三「其牛𧤊」: 𧤊 (U+2790A) is in few fonts; the common editions write 掣
     .replace(/\u{2790A}/gu, '掣')
+    // 剝卦辭 is one clause, 「不利有攸往」; the page has a stop in the middle that turns it into its opposite
+    .replace('不利。有攸往', '不利有攸往')
     .trim()
   if (/[{}<>[\]|]/.test(out)) throw new Error(`markup left in: ${out}`)
   return out
@@ -79,7 +81,8 @@ function parse(name: string, wikitext: string, index: number) {
   const blue = wikitext.split('\n').filter((l) => l.includes('color:blue') && !l.includes('易經：'))
   const head = blue.find((l) => l.startsWith('**'))
   if (!head) throw new Error(`${name}: no 卦辭`)
-  const judgment = clean(head).replace(/^[^：]+：/, '')
+  // "**乾：元亨…"; a few (履, 否, 同人) have no name in front of the words
+  const judgment = clean(head.slice(2)).replace(/^[^：]+：/, '')
   const lines: string[] = []
   let extra: { label: string; text: string } | undefined
   for (const l of blue.filter((x) => x.startsWith('*#'))) {

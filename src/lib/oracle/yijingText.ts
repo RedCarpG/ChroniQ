@@ -135,7 +135,7 @@ export const TEXT_HANT: readonly YijingText[] = [
  },
  {
   "name": "履",
-  "judgment": "**履虎尾，不咥人，亨。",
+  "judgment": "履虎尾，不咥人，亨。",
   "lines": [
    "素履，往无咎。",
    "履道坦坦，幽人貞吉。",
@@ -159,7 +159,7 @@ export const TEXT_HANT: readonly YijingText[] = [
  },
  {
   "name": "否",
-  "judgment": "**否之匪人，不利君子貞，大往小來。",
+  "judgment": "否之匪人，不利君子貞，大往小來。",
   "lines": [
    "拔茅茹以其彙，貞吉。亨。",
    "包承，小人吉，大人否。亨。",
@@ -171,7 +171,7 @@ export const TEXT_HANT: readonly YijingText[] = [
  },
  {
   "name": "同人",
-  "judgment": "**同人于野，亨。 利涉大川，利君子貞。",
+  "judgment": "同人于野，亨。 利涉大川，利君子貞。",
   "lines": [
    "同人于門，無咎。",
    "同人于宗，吝。",
@@ -291,7 +291,7 @@ export const TEXT_HANT: readonly YijingText[] = [
  },
  {
   "name": "剝",
-  "judgment": "不利。有攸往。",
+  "judgment": "不利有攸往。",
   "lines": [
    "剝牀以足，蔑貞凶。",
    "剝牀以辨，蔑貞凶。",
@@ -915,7 +915,7 @@ export const TEXT_HANS: readonly YijingText[] = [
  },
  {
   "name": "履",
-  "judgment": "**履虎尾，不咥人，亨。",
+  "judgment": "履虎尾，不咥人，亨。",
   "lines": [
    "素履，往无咎。",
    "履道坦坦，幽人贞吉。",
@@ -939,7 +939,7 @@ export const TEXT_HANS: readonly YijingText[] = [
  },
  {
   "name": "否",
-  "judgment": "**否之匪人，不利君子贞，大往小来。",
+  "judgment": "否之匪人，不利君子贞，大往小来。",
   "lines": [
    "拔茅茹以其汇，贞吉。亨。",
    "包承，小人吉，大人否。亨。",
@@ -951,7 +951,7 @@ export const TEXT_HANS: readonly YijingText[] = [
  },
  {
   "name": "同人",
-  "judgment": "**同人于野，亨。 利涉大川，利君子贞。",
+  "judgment": "同人于野，亨。 利涉大川，利君子贞。",
   "lines": [
    "同人于门，无咎。",
    "同人于宗，吝。",
@@ -1071,7 +1071,7 @@ export const TEXT_HANS: readonly YijingText[] = [
  },
  {
   "name": "剥",
-  "judgment": "不利。有攸往。",
+  "judgment": "不利有攸往。",
   "lines": [
    "剥床以足，蔑贞凶。",
    "剥床以辨，蔑贞凶。",
