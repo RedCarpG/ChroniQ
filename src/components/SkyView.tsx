@@ -122,6 +122,9 @@ const MORE_OPTIONS_KEY = 'chroniq-sky-more-options'
 const HINT_KEY = 'chroniq-sky-hint'
 /** 头顶 / 脚下 / 穹顶, as last chosen in 显示 */
 const VIEW_KEY = 'chroniq-sky-view'
+/** The choice of 视角 kept for this size of screen: a phone keeps its own, and starts under the 穹顶 */
+const onPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 600px)').matches
+const viewKey = () => (onPhone() ? `${VIEW_KEY}-phone` : VIEW_KEY)
 
 /** 时间流动: how fast the time runs, in minutes of sky per second (negative: backwards) */
 const SPEEDS = [-360, -60, -10, -1, 0, 1, 10, 60, 360]
@@ -280,12 +283,12 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   // sky's disc is too small there to read) and from 头顶 elsewhere
   const [startView] = useState(() => {
     try {
-      const v = localStorage.getItem(VIEW_KEY)
+      const v = localStorage.getItem(viewKey())
       if (v === 'up' || v === 'down' || v === 'dome') return v
     } catch {
       // no storage: the default
     }
-    return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 600px)').matches ? 'dome' : 'up'
+    return onPhone() ? 'dome' : 'up'
   })
   const [below, setBelow] = useState(startView === 'down')
   /** The bodies under the horizon in the table too */
@@ -335,8 +338,8 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
     const v = domeView.current
     const scale = Math.min(w, h) / 2 / (2 * Math.tan((v.fov * Math.PI) / 720))
     // How far below the screen's middle the horizon should be, in pixels
-    const drop = frame.top - window.scrollY + frame.height - 44 - h / 2
-    domeView.current = { ...v, alt: Math.max(0, Math.min(v.alt, (2 * Math.atan(drop / (2 * scale)) * 180) / Math.PI)) }
+    const drop = frame.top - window.scrollY + frame.height - 72 - h / 2
+    domeView.current = { ...v, alt: Math.max(0, Math.min(60, (2 * Math.atan(drop / (2 * scale)) * 180) / Math.PI)) }
   }, [domeOn, pointingOn, frame])
   useLayoutEffect(() => {
     const el = windowRef.current
@@ -1205,9 +1208,11 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
   {
     const placed: [number, number][] = []
     for (const d of [...shownDsos].sort((a, b) => a.m.mag - b.m.mag)) {
-      if (!(view.z >= 1.8 || d.m.mag <= 4.6)) continue
+      if (!(view.z >= 1.8 || d.m.mag <= 1.7)) continue
       if (crowded && `dso${d.m.n}` !== chosen) continue
       const [x, y] = at(d.az, d.alt)
+      // A planet's name comes first
+      if (sky.bodies.some((b) => b.alt >= 0 !== below && Math.hypot(at(b.az, b.alt)[0] - x, at(b.az, b.alt)[1] - y) < 44 * k)) continue
       if (placed.some(([px, py]) => Math.abs(px - x) < 40 * k && Math.abs(py - y) < 10 * k)) continue
       placed.push([x, y])
       dsoNamed.add(d.m.n)
@@ -1658,9 +1663,10 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
           <stop offset={1} stopColor={glowColour} stopOpacity={glowStrength} />
         </radialGradient>
         <radialGradient id={`${clipId}-ground`} cx={C} cy={C} r={4 * R} gradientUnits="userSpaceOnUse">
-          <stop offset={0.25} stopColor="#0a0f1d" />
-          <stop offset={0.42} stopColor="#05070f" />
-          <stop offset={1} stopColor="#020308" />
+          {/* By night the sky that has set shows dimly through it; no hard edge but the land's own */}
+          <stop offset={0.25} stopColor="#04040c" stopOpacity={light === 'day' ? 1 : 0.8} />
+          <stop offset={0.34} stopColor="#04040c" stopOpacity={light === 'day' ? 1 : 0.9} />
+          <stop offset={0.5} stopColor="#04040c" stopOpacity={1} />
         </radialGradient>
         <radialGradient id={`${clipId}-dusk`}>
           <stop offset={0} stopColor="#ffa766" stopOpacity={0.75} />
@@ -1897,7 +1903,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
                 {(!crowded || litPaths.includes(p)) && p.hours.map((h, i) => {
                   const [x, y] = at(h.az, h.alt)
                   // a 24-hour window has one hour twice
-                  return <circle key={i} className="hour" cx={x} cy={y} r={1.6 * dot} />
+                  return <circle key={i} className="hour" cx={x} cy={y} r={1.1 * dot} />
                 })}
               </g>
             ))}
@@ -2176,6 +2182,12 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
     </p>
   )
 
+  const upNow = sky.bodies.filter((b) => b.alt >= 0)
+  const sheetLine = pick
+    ? `${'key' in pick || pick.name ? t(pick.name!) : ''} · ${azimuth(pick.az)} · ${pick.alt < 0 ? t('地平线下') : `${pick.alt.toFixed(0)}°`}`
+    : upNow.length
+      ? t('天上有{names}', { names: upNow.map((b) => t(b.name)).join(en ? ', ' : '、') })
+      : t('日月行星都在地平线下')
   const pickers = (
     <>
       <DateParts
@@ -2306,6 +2318,22 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
 
       {/* On the right, always there: the bodies, or what is chosen, in detail */}
       <aside className="sky-bodies" aria-label={t('天体')}>
+        {/* On a phone the sky has the whole screen and this is a sheet under it, its first line showing:
+            what is chosen, or what is up; a tap brings the sheet up, or puts it back */}
+        {folds && (
+          <button
+            type="button"
+            className="sky-sheet-head"
+            onClick={(e) => {
+              const top = e.currentTarget.getBoundingClientRect().top
+              const up = top > window.innerHeight * 0.6
+              window.scrollBy({ top: up ? top - window.innerHeight * 0.3 : -window.scrollY, behavior: reducedMotion() ? 'auto' : 'smooth' })
+            }}
+          >
+            <i aria-hidden="true" />
+            <span>{sheetLine}</span>
+          </button>
+        )}
         {showNight && (
         <SkyNight
           utc={utc}
@@ -2535,7 +2563,11 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
                   className={[b.alt < 0 && 'below', focus === b.key && 'on'].filter(Boolean).join(' ') || undefined}
                   {...focusProps(b.key)}
                   tabIndex={0}
-                  onClick={() => choose(b.key)}
+                  onClick={() => {
+                    choose(b.key)
+                    // Under the dome, turn round to it, as wide as it is seen now: it may be behind one
+                    if (domeOn && !pointingOn && chosen !== b.key && b.alt >= 0) lookAt(domeView, { az: b.az, alt: b.alt, fov: domeView.current.fov })
+                  }}
                   onKeyDown={chooseKeys(b.key)}
                   data-sound="pick"
                 >
@@ -2591,7 +2623,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
                   setDome(v === 'dome')
                   setBelow(v === 'down')
                   try {
-                    localStorage.setItem(VIEW_KEY, v)
+                    localStorage.setItem(viewKey(), v)
                   } catch {
                     // not remembered
                   }

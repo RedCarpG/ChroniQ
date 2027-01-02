@@ -8,8 +8,7 @@ import { useSettings, useT } from '../settingsContext'
 import { DateParts } from './BirthForm'
 import { TitleMark } from './Logo'
 import { BODY_COLOUR } from './bodyColours'
-import { paintSpace, spaceProjection } from './spaceBackdrop'
-import { CHART_LOOK, QUIET, milkyWayMap } from './milkyWayMap'
+import { eclipticCamera, paintGalaxy } from './galaxyPaint'
 import { Group, SMALL_BODY_COUNT, SMALL_BODY_GROUP, smallBodiesAt } from './smallBodies'
 import { Immersive, useNarrow, WhenButton, type Frame } from './Immersive'
 
@@ -332,7 +331,7 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
     const side = Math.max(120, Math.min(frame.width, frame.height))
     return (
       <div className="solar-sky">
-        <SpaceStars />
+        <SpaceStars tilt={tilt} cx={frame.left + frame.width / 2} cy={frame.top + frame.height / 2} radius={(side * R_Z2) / 436} />
         <svg
           ref={orreryRef}
           className={`orrery${focus ? ' has-focus' : ''}`}
@@ -367,11 +366,6 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               <stop offset="0.5" stopColor="#d8d0c2" stopOpacity="0.015" />
               <stop offset="1" stopColor="#d8d0c2" stopOpacity="0" />
             </radialGradient>
-            <radialGradient id="orrery-space">
-              <stop offset="0" stopColor="#04060b" stopOpacity="0.8" />
-              <stop offset="0.82" stopColor="#04060b" stopOpacity="0.55" />
-              <stop offset="1" stopColor="#04060b" stopOpacity="0" />
-            </radialGradient>
             {/* Each planet lit from the Sun: its colour on the near side, shading off across the
                 terminator to its night side (turned towards the Sun as it goes round) */}
             {shown.map((p) => (
@@ -383,7 +377,6 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
               </linearGradient>
             ))}
           </defs>
-          <ellipse className="orrery-bg" cx={C} cy={C} rx={R_Z2 + 14} ry={(R_Z2 + 14) * sq} fill="url(#orrery-space)" />
           <ellipse className="orrery-dust" cx={C} cy={C} rx={R} ry={R * sq} fill="url(#orrery-dust)" />
           {/* The zodiac: where each planet stands among the stars, seen from Earth, is marked on it */}
           <g className="orrery-zodiac">
@@ -780,31 +773,31 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
 }
 
 /**
- * Deep space behind the map: a stretch of the real sky, the Milky Way across it with the stars where
- * they are (spaceBackdrop). Drawn again only when the window changes size.
+ * Deep space behind the map: the real sky seen looking down through the ecliptic, its middle at the Sun,
+ * so the Milky Way turns with the view as it tilts (a date changes nothing out there). Held back, and
+ * darkest about the orbits, which have no disc of their own. Drawn again when the view or the window changes.
  */
-function SpaceStars() {
+function SpaceStars({ tilt, cx, cy, radius }: { tilt: number; cx: number; cy: number; radius: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const draw = () => {
       const canvas = ref.current
-      const ctx = canvas?.getContext('2d')
-      if (!canvas || !ctx) return
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
-      const w = window.innerWidth
-      const h = window.innerHeight
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round(h * dpr)
+      if (!canvas) return
+      const [w, h] = [window.innerWidth, window.innerHeight]
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      // The real Milky Way once its map has loaded (painted again then); the drawn one till then
-      paintSpace(ctx, w, h, dpr, milkyWayMap(w, h, dpr, spaceProjection(w, h), { ...CHART_LOOK, strength: 0.85 * QUIET }, draw))
+      paintGalaxy(canvas, w, h, eclipticCamera(tilt), { cx, cy, again: draw })
     }
     draw()
     window.addEventListener('resize', draw)
     return () => window.removeEventListener('resize', draw)
-  }, [])
-  return <canvas ref={ref} className="space-stars" aria-hidden="true" />
+  }, [tilt, cx, cy])
+  return (
+    <>
+      <canvas ref={ref} className="space-stars" aria-hidden="true" />
+      <div className="space-veil" style={{ '--x': `${cx}px`, '--y': `${cy}px`, '--r': `${radius}px` } as React.CSSProperties} aria-hidden="true" />
+    </>
+  )
 }
 
 function PlanetRow({ p, on, hover }: { p: PlanetPosition; on: boolean; hover: Record<string, unknown> }) {

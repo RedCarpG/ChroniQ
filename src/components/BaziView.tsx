@@ -293,7 +293,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   )
   return (
     <div className="bazi-layout">
-      {birthSky === 'show' && (
+      {/* 天书 has its own night behind every page (GalaxyBackdrop) */}
+      {birthSky === 'show' && !tianshu && (
         <Suspense fallback={null}>
           <BirthSky moment={moment} focus={skyFocus} />
         </Suspense>
