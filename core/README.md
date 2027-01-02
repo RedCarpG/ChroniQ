@@ -40,7 +40,7 @@ almanacText(2026, 11, 3)
 // 八字（gender：1 男，0 女；可加 place 和 trueSolar: true 按真太阳时排）
 const input = { year: 1990, month: 5, day: 17, hour: 10, minute: 30, gender: 1 as const }
 const bazi = buildBazi(input)
-baziText(bazi, baziReading(bazi, 2026)) // 四柱、藏干十神、纳音、神煞、大运、旺衰……
+baziText(bazi, baziReading(bazi, 2026)) // 四柱、藏干十神、纳音、神煞、大运、旺衰……（baziReading 再给一个日期，就按交运日取那天的大运）
 
 // 紫微
 const ziwei = buildZiwei(input, DEFAULT_ZIWEI_SCHOOLS)
