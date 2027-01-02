@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 马善政, the brush hand for the scene's faint ink and marginal note (tianshu.css); only the characters shown are fetched
 import '@fontsource/ma-shan-zheng/400.css'
+import { baziYearOf } from '../ai/prompts'
 import { buildBazi, type BaziInput } from '../lib/bazi'
 import { buildLifeTimeline, yearOf, type PlanetEventKind, type TimelineSystem } from '../lib/lifeTimeline'
 import { DEFAULT_PLACE } from '../lib/place'
@@ -54,7 +55,8 @@ export function TimelinePage({
   const [fullChart, toggleFullChart] = useChartFull()
   const scene = tianshu && !fullChart
   const chart = useMemo(() => (scene ? buildBazi(input, schools) : null), [scene, input, schools])
-  const thisYear = new Date().getFullYear()
+  // From 立春, as on 八字: in January and early February still last year's
+  const thisYear = baziYearOf(new Date())
   const first = line.birthYear
   const clamp = (y: number) => Math.min(line.lastYear, Math.max(first, y))
   const [picked, setPicked] = useState(() => clamp(thisYear))

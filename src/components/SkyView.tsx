@@ -341,6 +341,21 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
     const drop = frame.top - window.scrollY + frame.height - 72 - h / 2
     domeView.current = { ...v, alt: Math.max(0, Math.min(60, (2 * Math.atan(drop / (2 * scale)) * 180) / Math.PI)) }
   }, [domeOn, pointingOn, frame])
+  // Turns the dome to a body picked in the table. On a phone the sheet it was picked from covers the
+  // screen's middle: there the body goes to the middle of the sky left showing above the sheet
+  const faceBody = (b: { az: number; alt: number }) => {
+    const fov = domeView.current.fov
+    const [w, h] = [window.innerWidth, window.innerHeight]
+    const sheet = folds ? document.querySelector('.sky-sheet-head')?.getBoundingClientRect().top : undefined
+    let lift = 0
+    if (sheet !== undefined) {
+      const bar = Math.max(0, document.querySelector('.sky-toolbar')?.getBoundingClientRect().bottom ?? 0)
+      const middle = (bar + Math.max(bar + 120, Math.min(sheet, h))) / 2
+      const scale = Math.min(w, h) / 2 / (2 * Math.tan((fov * Math.PI) / 720))
+      lift = (2 * Math.atan((h / 2 - middle) / (2 * scale)) * 180) / Math.PI
+    }
+    lookAt(domeView, { az: b.az, alt: Math.max(-89, Math.min(89, b.alt - lift)), fov })
+  }
   useLayoutEffect(() => {
     const el = windowRef.current
     if (!el) return
@@ -2566,7 +2581,7 @@ export function SkyView({ place, placeControls, moment }: { place: StarPlace; pl
                   onClick={() => {
                     choose(b.key)
                     // Under the dome, turn round to it, as wide as it is seen now: it may be behind one
-                    if (domeOn && !pointingOn && chosen !== b.key && b.alt >= 0) lookAt(domeView, { az: b.az, alt: b.alt, fov: domeView.current.fov })
+                    if (domeOn && !pointingOn && chosen !== b.key && b.alt >= 0) faceBody(b)
                   }}
                   onKeyDown={chooseKeys(b.key)}
                   data-sound="pick"

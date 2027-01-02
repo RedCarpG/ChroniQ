@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 // 站酷小薇, the scene's lettering, as on 八字 (tianshu.css); only the characters shown are fetched
 import '@fontsource/zcool-xiaowei/400.css'
+import { baziYearOf } from '../ai/prompts'
 import type { BaziChart } from '../lib/bazi'
 import { hanDigits, hanNumber } from '../lib/hanNumber'
 import { yearOf, type LifeTimeline, type PlanetEventKind } from '../lib/lifeTimeline'
@@ -39,7 +40,8 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
   const gap = en ? ' · ' : '　'
 
   const first = line.birthYear
-  const thisYear = Math.min(line.lastYear, Math.max(first, new Date().getFullYear()))
+  // From 立春, as on 八字: in January and early February still last year's
+  const thisYear = Math.min(line.lastYear, Math.max(first, baziYearOf(new Date())))
   const now = yearOf(line, thisYear)
   const px = (X1 - X0) / (line.lastYear + 1 - first)
   const x = (year: number) => X0 + (year - first) * px
