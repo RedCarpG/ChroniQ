@@ -77,7 +77,7 @@ export function BaziReadingCard({ chart, schools }: { chart: BaziChart; schools:
               {t('生扶 {support}、克泄耗 {drain}，生扶占 {pct}%。', { support: r.support, drain: r.drain, pct: Math.round(r.ratio * 100) })}
             </span>
             <span className="muted">
-              {t('算法：年、月、时干各 1 份，月支 3 份，日支 1.5 份，年、时支各 1 份；地支按藏干分，本气 0.6、中气 0.3、余气 0.1。生扶占 62% 以上身强，54% 以上偏强，46–54% 中和，36% 以下身弱，其间偏弱。这是按规则的算法，没有考虑合化，各派判断不一。')}
+              {t('算法：年、月、时干各 1 份，月支 3 份，日支 1.5 份，年、时支各 1 份；地支按藏干分，本气 0.6、中气 0.3、余气 0.1。生扶占 55% 以上身强，43% 以上偏强，37% 以上中和，28% 以上偏弱，再低是身弱。这是按规则的算法，没有考虑合化，各派判断不一。')}
             </span>
           </InfoTip>
         </dd>

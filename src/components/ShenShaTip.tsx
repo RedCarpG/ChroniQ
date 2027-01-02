@@ -10,8 +10,8 @@ export function ShenShaTip({ name }: { name: string }) {
   if (!info) return <>{term(name)}</>
   return (
     <InfoTip label={term(name)} title={term(name)}>
-      <TipLine name={t('查法')}>{info.rule}</TipLine>
-      <TipLine name={t('含义')}>{info.meaning}</TipLine>
+      <TipLine name={t('查法')}>{t(info.rule)}</TipLine>
+      <TipLine name={t('含义')}>{t(info.meaning)}</TipLine>
       <small>{t('传统说法，仅供参考')}</small>
     </InfoTip>
   )

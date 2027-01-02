@@ -4,13 +4,14 @@ import { InfoTip, TipLine } from './InfoTip'
 
 /** A concept label (纳音, 星运, 大运 …) explained on hover. `name` is the 简体 key. */
 export function ConceptTip({ name }: { name: string }) {
+  const t = useT()
   const term = useTerm()
   const entry = CONCEPTS[name]
   if (!entry) return <>{term(name)}</>
   return (
     <InfoTip label={term(name)} title={term(name)}>
-      <span>{entry.what}</span>
-      {entry.read && <span className="muted">{entry.read}</span>}
+      <span>{t(entry.what)}</span>
+      {entry.read && <span className="muted">{t(entry.read)}</span>}
     </InfoTip>
   )
 }
@@ -23,8 +24,8 @@ export function SoundTip({ name }: { name: string }) {
   if (!info) return <>{term(name)}</>
   return (
     <InfoTip label={term(name)} title={`${term('纳音')} · ${term(name)}`}>
-      <TipLine name={t('五行')}>{name.slice(-1)}</TipLine>
-      <TipLine name={t('意象')}>{info}</TipLine>
+      <TipLine name={t('五行')}>{t(name.slice(-1))}</TipLine>
+      <TipLine name={t('意象')}>{t(info)}</TipLine>
       <small>{t('传统意象，仅供参考')}</small>
     </InfoTip>
   )
@@ -44,7 +45,7 @@ export function TerrainTip({ name, stem, branch, kind }: { name: string; stem: s
           ? t('日主{stem}在{branch}处于「{stage}」。', vars)
           : t('本柱天干{stem}在{branch}处于「{stage}」。', vars)}
       </span>
-      <TipLine name={t('含义')}>{info}</TipLine>
+      <TipLine name={t('含义')}>{t(info)}</TipLine>
     </InfoTip>
   )
 }
