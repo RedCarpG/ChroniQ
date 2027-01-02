@@ -23,6 +23,11 @@ const CHAR_FIXES: [RegExp, string][] = [
   // 咸 is the hexagram, 咸池 and the stars 东咸 and 西咸, never salty; 凶 is 吉凶's, never a crime's
   [/鹹/g, '咸'],
   [/兇/g, '凶'],
+  // The 周易 commentary quoted in oracle/yijingPlain.ts, where OpenCC guesses wrong
+  [/發矇之道/g, '發蒙之道'],
+  [/無干蠱/g, '無幹蠱'],
+  [/成複道/g, '成復道'],
+  [/纔不足/g, '才不足'],
 ]
 
 let converter: ((text: string) => string) | null = null

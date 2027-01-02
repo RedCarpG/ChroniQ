@@ -160,6 +160,10 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
 .o3-pass h4 em { margin-left: 8px; padding: 0 5px; font-size: 12px; font-style: normal; letter-spacing: 0; color: var(--o3-red); border: 1px solid rgb(232 96 74 / 0.6); }
 .o3-pass p { margin: 0; font-size: 19px; line-height: 1.7; letter-spacing: 0.06em; }
 .o3-pass li:not(.main) p { font-size: 17px; color: rgb(235 227 207 / 0.82); }
+.o3-plain { display: grid; gap: 8px; margin-top: 10px; padding-left: 12px; border-left: 1px solid var(--o3-gold); }
+.o3-pass li .o3-plain p { font-size: 15px; line-height: 1.75; letter-spacing: 0.02em; }
+.o3-plain cite { display: block; font-style: normal; font-size: 12px; color: var(--o3-faint); }
+.o3-plain span { margin-right: 0.8em; font-size: 13px; color: var(--o3-gold); }
 .o3-res-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .o3-btn { height: 40px; padding: 0 18px; font: 15px var(--o3-xw); letter-spacing: 0.2em; color: var(--o3-ink); background: transparent; border: 1px solid var(--o3-goldl); cursor: pointer; }
 .o3-btn:hover:not(:disabled) { border-color: var(--o3-gold); }

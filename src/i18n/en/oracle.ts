@@ -36,6 +36,8 @@ export const ORACLE: Record<string, string> = {
   '变爻：{lines}': 'Changing lines: {lines}',
   六爻都不变: 'No changing lines',
   要读的经文: 'The words to read',
+  古注: 'Commentary',
+  大意: 'In short',
   为主: 'main',
   原文明说: 'As the text says',
   '由原文推出，见说明': 'Worked out from the text; see the note',
