@@ -144,7 +144,10 @@ export function ziweiStepped(
   now = new Date(),
 ): SteppedAsk {
   const steps = ziweiStepsFor(chart, patterns, input, schools, focus, now)
-  return { steps, about: { question: focus.question, chartText: ziweiText(chart, patterns) }, chart: chartFingerprint(input), name, schools, input }
+  // A chart cast on a supposed 时辰 says so to the AI and by its name in the 命理库
+  const guess = input.hourGuess
+  const chartText = (guess ? `注意：出生时辰不详，这张盘是假设生在${guess}时排的；要说明这是假设，不要据此断定时辰。\n` : '') + ziweiText(chart, patterns)
+  return { steps, about: { question: focus.question, chartText }, chart: chartFingerprint(input), name: guess ? `${name}（假设${guess}时）` : name, schools, input }
 }
 
 /** 今日 with a chart chosen: the day's steps, the day's 黄历 and sky given to the 流日 layer */

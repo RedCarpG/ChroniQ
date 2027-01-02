@@ -61,6 +61,8 @@ export interface StarReading {
   sun: ChartPoint
   moon: ChartPoint
   ascSign: number
+  /** With the 时辰 unknown, the sign or two the Moon is in that day; else none */
+  moonSigns: number[]
   /** Most common element and modality among the ten planets, with how many there */
   elements: { key: string; count: number }[]
   modalities: { key: (typeof MODALITY)[number]; count: number }[]
@@ -83,13 +85,15 @@ const tally = <K,>(keys: K[]) => {
 export function starReading(chart: StarChart): StarReading {
   const of = (key: string) => chart.points.find((p) => p.key === key)!
   const planets = chart.points.filter((p) => PERSONAL.includes(p.key))
-  const ten = chart.points.filter((p) => TEN.includes(p.key))
+  const moonSigns = [...new Set((chart.moonRange ?? []).map((l) => Math.floor(l / 30)))]
+  const ten = chart.points.filter((p) => TEN.includes(p.key) && !(moonSigns.length > 1 && p.key === 'moon'))
   const houses = new Map<number, ChartPoint[]>()
-  for (const p of planets) houses.set(p.house, [...(houses.get(p.house) ?? []), p])
+  for (const p of planets) if (p.house) houses.set(p.house, [...(houses.get(p.house) ?? []), p])
   return {
     sun: of('sun'),
     moon: of('moon'),
     ascSign: Math.floor((((chart.asc % 360) + 360) % 360) / 30),
+    moonSigns,
     elements: tops(tally(ten.map((p) => SIGN_ELEMENT[p.sign] as string))),
     modalities: tops(tally(ten.map((p) => MODALITY[p.sign % 3]))),
     crowded: [...houses].filter(([, list]) => list.length >= 3).map(([house, list]) => ({ house, planets: list })).sort((a, b) => b.planets.length - a.planets.length),

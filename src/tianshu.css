@@ -1017,6 +1017,8 @@
 .bazi-hero-dial { position: relative; }
 /* (.bz-plain on a wide page: on the left, between the birth and the pillars, clear of the dial) */
 @container main (min-width: 1000px) { .bz-plain { display: block; position: absolute; left: 3%; top: 47%; width: clamp(200px, (100cqw - min(600px, var(--scene-h) - 100px)) / 2 - 3cqw - 30px, 270px); margin: 0; transform: translateY(-50%); } }
+/* English takes more lines, and its birth above fewer */
+:root[lang='en'] .bz-plain { top: 44%; }
 /* 今日, and only where there is room: the day's 候 of the 七十二候, in a brush hand */
 @container main (min-width: 1060px) {
   .td-hou {
@@ -1098,14 +1100,21 @@
 .birth-time-none i { font-style: normal; color: var(--muted); }
 .bz-pillars .none { align-content: start; color: var(--muted); }
 .bz-pillars .none em { margin-top: 14px; font-style: normal; font-family: var(--font-title); font-size: 18px; letter-spacing: 0.3em; writing-mode: vertical-rl; }
+.bz-links p { max-width: 250px; margin: 0 0 14px; font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; font-size: 14px; line-height: 1.7; letter-spacing: 0; color: var(--text); text-wrap: pretty; }
+.bz-links p small { display: block; font-size: 13px; color: var(--muted); }
 .st-light.none :is(b, strong) { color: var(--muted); }
 .moon-range { fill: none; stroke: #d8d6e6; stroke-width: 3; stroke-linecap: round; stroke-opacity: 0.6; }
 .ziwei-hours { display: grid; justify-items: center; gap: 14px; max-width: 880px; margin: 0 auto; padding: 8px 12px 90px; text-align: center; }
-.ziwei-hours h2 { margin: 18px 0 0; font-family: 'Ma Shan Zheng', var(--font-title); font-size: 42px; font-weight: 400; letter-spacing: 0.1em; color: #ead6a8; }
+.ziwei-hours h2 { margin: 18px 0 0; font-family: 'Ma Shan Zheng', var(--font-title); font-size: 42px; font-weight: 400; letter-spacing: 0.1em; color: var(--accent); }
+:root[data-style] .ziwei-hours h2 { color: #ead6a8; }
 .ziwei-hours p { margin: 0; font-size: 15px; line-height: 1.7; text-wrap: balance; }
 .ziwei-hours .zh-note { font-size: 13px; color: var(--muted); }
 .ziwei-hours ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; width: 100%; margin: 10px 0; padding: 0; list-style: none; }
-.ziwei-hours li button { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; width: 100%; height: 100%; padding: 14px 16px; border: 1px solid var(--ts-hair); border-radius: 8px; background: rgb(12 11 28 / 0.6); font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+.ziwei-hours li button { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; width: 100%; height: 100%; padding: 14px 16px; border: 1px solid var(--ts-hair); border-radius: 8px; background: var(--card); font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+:root[data-style] .ziwei-hours li button { background: rgb(12 11 28 / 0.6); }
+/* The 晚子时, a thirteenth, across the page under the twelve */
+.ziwei-hours li:last-child { grid-column: 1 / -1; }
+.ziwei-hours li:last-child button { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
 .ziwei-hours li button:hover { border-color: var(--accent); }
 .ziwei-hours b { font-family: var(--font-title); font-size: 24px; font-weight: 400; line-height: 1.2; color: var(--accent); }
 .ziwei-hours small { font-size: 13px; color: var(--muted); }

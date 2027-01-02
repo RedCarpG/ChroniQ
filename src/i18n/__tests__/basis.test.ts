@@ -53,7 +53,7 @@ describe('the program’s basis in English', () => {
     const whens: StepWhen[] = [{ kind: 'natal' }, { kind: 'year', year: 2027 }, { kind: 'year', year: 2031 }, { kind: 'month', year: 2027, month: 8 }, { kind: 'day', year: 2027, month: 1, day: 2 }]
     const bad = new Set<string>()
     births.forEach((b, i) => {
-      const chart = buildBazi(b)
+      const chart = buildBazi(i % 4 ? b : { ...b, hourUnknown: true })
       whens.forEach((when, j) => {
         const schools = { ...DEFAULT_SCHOOLS, yongshen: (i % 3 === 0 ? 'tiaohou' : DEFAULT_SCHOOLS.yongshen) as typeof DEFAULT_SCHOOLS.yongshen }
         const s = baziSteps(chart, when, ASPECTS[(i + j) % ASPECTS.length], schools, NOW)

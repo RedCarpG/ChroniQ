@@ -10,7 +10,6 @@ import {
   SIGN_ELEMENT,
   SIGN_GLYPHS,
   SIGNS,
-  buildStarChart,
   composite,
   progressions,
   synastry,
@@ -33,7 +32,7 @@ import { loadCharts, sameInput } from '../lib/savedCharts'
 import { DEFAULT_PLACE } from '../lib/place'
 import { zodiacFigures, zodiacStars } from '../lib/eclipticStars'
 import { STAR_SCHOOLS } from '../lib/starPrefs'
-import { starChartOfDay } from '../lib/hourUnknown'
+import { natalChart } from '../lib/hourUnknown'
 import { usePick } from './usePick'
 import { ChartPlate } from './chartParts'
 import { useSettings, useT } from '../settingsContext'
@@ -88,7 +87,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const { birthSky } = useSettings()
   // The chart's own birthplace, shared with 八字 / 紫微 and saved with the chart
   const place = input.place ?? DEFAULT_PLACE
-  const chart = useMemo(() => (input.hourUnknown ? starChartOfDay(input, place, settings) : buildStarChart(input, place, settings)), [input, place, settings])
+  const chart = useMemo(() => natalChart(input, place, settings), [input, place, settings])
   // 简洁 / 详细, as on the other charts; 天书's 简洁 is a scene of the natal chart alone (StarHero)
   const [fullChart, toggleFullChart] = useChartFull()
   const tianshu = useSettings().uiStyle === 'tianshu'
@@ -96,10 +95,12 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   // 行运 / 推运: a moment to compare with the natal chart, read in the birthplace's time zone. The
   // comparisons are for 详细: the scene shows the natal chart, the one chosen kept for coming back.
   const [pickedMode, setMode] = useState<'natal' | OverlayKind | 'composite'>('natal')
-  const mode = scene ? 'natal' : pickedMode
-  const [when, setWhen] = useState(nowLocal)
   // 合盘: the other person, remembered between visits
   const [partner, setPartnerState] = useState<Partner>(() => loadPartner(input, place))
+  // 组合盘 is made from the two 天顶, which an unknown 时辰 leaves without
+  const noComposite = !!input.hourUnknown || !!partner.wall.hourUnknown
+  const mode = scene || (pickedMode === 'composite' && noComposite) ? 'natal' : pickedMode
+  const [when, setWhen] = useState(nowLocal)
   const setPartner = (next: Partner) => {
     setPartnerState(next)
     savePartner(next)
@@ -111,7 +112,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const hover = (f: NonNullable<Focus>) => ({ tabIndex: 0, ...pick.props(f) })
   const overlay = useMemo<Overlay | null>(() => {
     if (mode === 'natal' || mode === 'composite') return null
-    if (mode === 'synastry') return synastry(chart, buildStarChart(partner.wall, partner.place, settings))
+    if (mode === 'synastry') return synastry(chart, natalChart(partner.wall, partner.place, settings))
     const [y, m, d] = when.date.split('-').map(Number)
     const [hh, mm] = when.time.split(':').map(Number)
     if (!y || !m || !d) return null
@@ -124,7 +125,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const aiPrompt = useMemo(() => starPrompt(chart, settings, overlay), [chart, settings, overlay])
   const compositeChart = useMemo(
     () =>
-      mode === 'composite' ? composite(chart, buildStarChart(partner.wall, partner.place, settings), settings) : null,
+      mode === 'composite' ? composite(chart, natalChart(partner.wall, partner.place, settings), settings) : null,
     [mode, chart, partner, settings],
   )
   const byKey = (k: ChartPoint['key']) => chart.points.find((p) => p.key === k)!
@@ -134,8 +135,9 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
 
   // The sky at birth behind the page; a natal body pointed at in the wheel or the table is picked out in it
   const moment = useMemo(
-    () => ({ utc: chart.utc, latitude: place.latitude, longitude: place.longitude }),
-    [chart.utc, place.latitude, place.longitude],
+    // Without the 时辰 the chart is noon's, and the sky behind it that evening's, as on the keepsakes (skyHour)
+    () => ({ utc: chart.moonRange ? new Date(chart.utc.getTime() + 9 * 3600_000) : chart.utc, latitude: place.latitude, longitude: place.longitude }),
+    [chart.moonRange, chart.utc, place.latitude, place.longitude],
   )
   const skyFocus = focus && 'planet' in focus && focus.layer === 'natal' ? focus.planet : null
   // 天书's 起盘, in the scene: the Sun, the Moon, the Ascendant, the other bodies in their houses, then
@@ -145,7 +147,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
   const aspects = chart.aspects.filter((a) => !['asc', 'mc'].includes(a.a.key) && !['asc', 'mc'].includes(a.b.key)).length
   const captions = [
     t('第一重 · 太阳在{sign}，核心的你', { sign: signName(t, sun.sign) }),
-    t('第二重 · 月亮在{sign}，内心的你', { sign: signName(t, moon.sign) }),
+    t('第二重 · 月亮在{sign}，内心的你', { sign: moonSigns(chart).map((s) => signName(t, s)).join(t('或')) || signName(t, moon.sign) }),
     chart.moonRange ? t('第三重 · 上升要有时辰才算得出') : t('第三重 · 上升{sign}，外在的你', { sign: signName(t, asc.sign) }),
     chart.moonRange ? t('第四重 · 另外 {count} 颗行星', { count: others }) : t('第四重 · 另外 {count} 颗行星落入十二宫', { count: others }),
     aspects ? t('第五重 · 相位 {count} 条', { count: aspects }) : t('第五重 · 没有主要相位'),
@@ -179,7 +181,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
           ['star-natal', t('本命')],
           ...(overlay ? [['star-overlay', overlayTitle(t, overlay.kind)] as [string, string]] : []),
           ...(compositeChart ? [['star-composite', t('组合盘')] as [string, string]] : []),
-          ...(fullChart ? [['star-houses', t('宫位')] as [string, string]] : []),
+          ...(fullChart ? [['star-houses', chart.moonRange ? t('相位') : t('宫位')] as [string, string]] : []),
         ]}
       />
 
@@ -192,13 +194,13 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
               [
                 [sun, t('太阳')],
                 [moon, t('月亮')],
-                [asc, t('上升')],
+                ...(chart.moonRange ? [] : [[asc, t('上升')] as const]),
               ] as const
             ).map(([pt, label]) => (
               <div key={label} className={`b3 el-${SIGN_ELEMENT[pt.sign]}`}>
                 <small className="muted">{label}</small>
                 <span className="b3-glyph">{SIGN_GLYPHS[pt.sign]}</span>
-                <strong>{signName(t, pt.sign)}</strong>
+                <strong>{pt.key === 'moon' && chart.moonRange ? moonSigns(chart).map((s) => signName(t, s)).join(t('或')) : signName(t, pt.sign)}</strong>
               </div>
             ))}
           </div>
@@ -210,9 +212,10 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
             coords: formatCoords(place.latitude, place.longitude),
             offset: formatOffset(chart.offsetMinutes),
           })}
-          {chart.dst && t('（当时实行夏令时，已换算）')} · {t('回归黄道')} ·{' '}
-          {t(STAR_SCHOOLS.houses.options.find((o) => o.value === settings.houses)?.label ?? '')}
-          {chart.housesFallback && t('（极圈内无法使用普拉西度，已改用等宫制）')}
+          {chart.dst && t('（当时实行夏令时，已换算）')} · {t('回归黄道')}{!chart.moonRange && ' · '}
+          {!chart.moonRange && t(STAR_SCHOOLS.houses.options.find((o) => o.value === settings.houses)?.label ?? '')}
+          {chart.moonRange && ` · ${t('时辰不详，行星按中午算，上升、天顶和宫位不排')}`}
+          {!chart.moonRange && chart.housesFallback && t('（极圈内无法使用普拉西度，已改用等宫制）')}
         </p>
         )}
         <div className="overlay-bar">
@@ -224,7 +227,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
                 ['transit', t('行运')],
                 ['progressed', t('推运')],
                 ['synastry', t('合盘')],
-                ['composite', t('组合盘')],
+                ...(noComposite ? [] : [['composite', t('组合盘')] as const]),
               ] as const
             ).map(([v, label]) => (
               <button key={v} className={mode === v ? 'on' : undefined} onClick={() => mode !== v && smoothUpdate('star', () => setMode(v))}>
@@ -310,7 +313,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
         !tianshu && <p className="muted row-note star-more">{t('十二宫宫头、全部相位和计算说明在「详细」里')}</p>
       ) : (
       <section className="card" id="star-houses">
-        <h3 className="section-title">
+        {!chart.moonRange && <><h3 className="section-title">
           <TitleMark />
           {t('宫位')}
         </h3>
@@ -323,12 +326,13 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
               <span className={`el-${SIGN_ELEMENT[Math.floor(c / 30)]}`}>{formatLon(c, t)}</span>
             </div>
           ))}
-        </div>
+        </div></>}
 
         <h3 className="section-title aspects-title">
           <TitleMark />
           {t('相位')}
         </h3>
+        {chart.moonRange && <p className="muted row-note">{t('时辰不详，只列一整天都成立的相位。')}</p>}
         <AspectList aspects={chart.aspects} hl={hl} hover={hover} active={!!focus} />
         <p className="muted row-note">
           {t('容许度：合、冲 8°，刑、拱 7°，六合 5°，涉及日月再加 2°。')}
@@ -370,7 +374,7 @@ function PointTable({
         <tr>
           <th>{t('星体')}</th>
           <th>{t('位置')}</th>
-          <th>{t('宫')}</th>
+          {!chart.moonRange && <th>{t('宫')}</th>}
         </tr>
       </thead>
       <tbody>
@@ -392,15 +396,15 @@ function PointTable({
               )}
             </td>
             <td className={`el-${SIGN_ELEMENT[p.sign]}`}>
-              <InfoTip label={formatLon(p.lon, t)} title={`${signName(t, p.sign)} ${SIGN_GLYPHS[p.sign]}`}>
+              <InfoTip label={p.key === 'moon' && chart.moonRange ? chart.moonRange.map((l) => formatLon(l, t)).join(' – ') : formatLon(p.lon, t)} title={`${signName(t, p.sign)} ${SIGN_GLYPHS[p.sign]}`}>
                 <TipLine name={t(ELEMENT_NAME[SIGN_ELEMENT[p.sign]])}>{t(SIGN_INFO[p.sign])}</TipLine>
               </InfoTip>
             </td>
-            <td>
+            {p.house > 0 && <td>
               <InfoTip label={String(p.house)} title={houseName(t, p.house)}>
                 <span>{t(HOUSE_INFO[p.house - 1])}</span>
               </InfoTip>
-            </td>
+            </td>}
           </tr>
         ))}
       </tbody>
@@ -444,6 +448,8 @@ function AspectList({
 }
 
 /** ☌合: an aspect's glyph and name (合相 … have their own entries, as titles) */
+/** With the 时辰 unknown, the sign or two the Moon is in that day; else none */
+const moonSigns = (chart: StarChart) => [...new Set((chart.moonRange ?? []).map((l) => Math.floor(l / 30)))]
 /** Points that are not planets: in 详细 only, and not counted in the balance */
 const EXTRA_POINTS: ChartPoint['key'][] = ['node', 'southNode', 'asc', 'mc']
 // 风象 in its own yellow where the look sets one (天书's --air), else in the 金 colour, a yellow in 经典
@@ -534,7 +540,7 @@ function SignBalance({ chart, full, tianshu = false }: { chart: StarChart; full:
           {tally(['阳性', '阴性'], (sign) => sign % 2)}
         </p>
       )}
-      <small className="muted">{t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</small>
+      <small className="muted">{moonMoves ? t('月亮这天换座，没算进去') : t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</small>
     </div>
   )
 }
@@ -609,7 +615,7 @@ function CompositeCard({ chart, partnerName, settings }: { chart: StarChart; par
 interface Partner {
   /** Saved-chart name, or 对方 */
   name: string
-  wall: { year: number; month: number; day: number; hour: number; minute: number }
+  wall: { year: number; month: number; day: number; hour: number; minute: number; hourUnknown?: boolean }
   place: StarPlace
 }
 
@@ -617,8 +623,8 @@ const PARTNER_KEY = 'chroniq-star-partner'
 
 /** A saved chart as a partner, with its birthplace (北京 if it has none). */
 function partnerFrom(name: string, input: BaziInput): Partner {
-  const { year, month, day, hour, minute } = input
-  return { name, wall: { year, month, day, hour, minute }, place: input.place ?? DEFAULT_PLACE }
+  const { year, month, day, hour, minute, hourUnknown } = input
+  return { name, wall: { year, month, day, hour, minute, ...(hourUnknown ? { hourUnknown } : {}) }, place: input.place ?? DEFAULT_PLACE }
 }
 
 /** The last partner, else the first saved chart that isn't the one on screen, else a placeholder. */
@@ -664,7 +670,8 @@ function PartnerPicker({
       c.input.month === w.month &&
       c.input.day === w.day &&
       c.input.hour === w.hour &&
-      c.input.minute === w.minute,
+      c.input.minute === w.minute &&
+      !!c.input.hourUnknown === !!w.hourUnknown,
   )
   const [timeError, setTimeError] = useState(false)
   const change = (next: Partner) => {
@@ -695,7 +702,7 @@ function PartnerPicker({
         </select>
       </label>
       <DateParts label={t('对方出生日期')} value={w} onChange={(d) => edit(d)} />
-      <label>
+      {!w.hourUnknown && <label>
         {t('出生时间')}
         <input
           type="time"
@@ -705,6 +712,10 @@ function PartnerPicker({
             if (time) edit(time)
           }}
         />
+      </label>}
+      <label className="check">
+        <input type="checkbox" checked={!!w.hourUnknown} onChange={(e) => edit(e.target.checked ? { hour: 12, minute: 0, hourUnknown: true } : { hourUnknown: undefined })} />
+        {t('不知道时辰')}
       </label>
       {timeError && <p role="alert">{t('该本地时间因夏令时跳变而不存在，请选择其他时间。')}</p>}
       {toUtc(w, partner.place.timeZone).resolution === 'overlap' && <p role="status">{t('该时间因夏令时回拨出现两次，采用较早的一次。')}</p>}
@@ -1085,7 +1096,7 @@ function StarWheel({
             {...hover({ planet: p.key, layer: 'natal' })}
           >
             <title>
-              {t(p.name)} {retroLon(t, p)} · {houseName(t, p.house)}
+              {t(p.name)} {retroLon(t, p)}{p.house > 0 && ` · ${houseName(t, p.house)}`}
             </title>
             {tianshu ? <circle cx={(tx + lx) / 2} cy={(ty + ly) / 2} r={1.5} className="planet-mark" /> : <line x1={tx} y1={ty} x2={lx} y2={ly} className="planet-tick" />}
             <text x={px} y={py} className="planet-glyph-svg" textAnchor="middle" dominantBaseline="central">
@@ -1109,10 +1120,10 @@ function StarWheel({
             {...hover({ planet: p.key, layer: 'overlay' })}
           >
             <title>
-              {overlayName(t, overlay!.kind, t(p.name))} {retroLon(t, p)} ·{' '}
-              {overlay!.kind === 'synastry'
+              {overlayName(t, overlay!.kind, t(p.name))} {retroLon(t, p)}{p.house > 0 && ' · '}
+              {p.house > 0 && (overlay!.kind === 'synastry'
                 ? t('落我的{house}', { house: houseName(t, p.house) })
-                : t('本命{house}', { house: houseName(t, p.house) })}
+                : t('本命{house}', { house: houseName(t, p.house) }))}
             </title>
             <line x1={tx} y1={ty} x2={lx} y2={ly} className="planet-tick" />
             <text
@@ -1186,6 +1197,9 @@ function OverlayCard({
   const t = useT()
   const { language } = useSettings()
   const syn = o.kind === 'synastry'
+  // Without the birth's 时辰 the chart laid over has no houses
+  const housed = o.points[0].house > 0
+  const partnerHourless = !!o.partner?.moonRange
   const fmt = (d: Date, tz = timeZone) =>
     new Intl.DateTimeFormat(language === 'en' ? 'en' : 'zh-CN', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' }).format(d)
   const tones = (tone: string) => o.aspects.filter((a) => a.type.tone === tone).length
@@ -1198,7 +1212,7 @@ function OverlayCard({
       <p className="muted row-note">
         {syn
           ? t('对方生于 {date}（{place}）。外圈是对方的星体，看它们落在你的哪一宫、与你的星体形成什么相位；下方也列出你的星体落在对方的哪一宫。容许度：合、冲 6°，刑、拱 5°，六合 3°；天王、海王、冥王彼此之间的相位是同一代人共有的，不列出。', {
-              date: fmt(o.target, o.partner!.place.timeZone),
+              date: partnerHourless ? `${new Intl.DateTimeFormat(language === 'en' ? 'en' : 'zh-CN', { timeZone: o.partner!.place.timeZone, dateStyle: 'medium' }).format(o.target)} ${t('时辰不详')}` : fmt(o.target, o.partner!.place.timeZone),
               place: t(o.partner!.place.name),
             })
           : o.kind === 'transit'
@@ -1207,6 +1221,7 @@ function OverlayCard({
                 age: o.age.toFixed(1),
                 date: fmt(o.progressedUtc!),
               })}
+        {(!housed || partnerHourless) && t('时辰不详的一方没有上升和宫位，月亮也不算相位。')}
         {!syn && t('容许度 {orb}。', { orb: o.kind === 'transit' ? '2°' : '1°' })}
       </p>
       <div className="star-layout">
@@ -1215,7 +1230,7 @@ function OverlayCard({
             <tr>
               <th>{overlayLabel(t, o.kind)}</th>
               <th>{t('位置')}</th>
-              <th>{syn ? t('落我宫') : t('本命宫')}</th>
+              {housed && <th>{syn ? t('落我宫') : t('本命宫')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -1233,11 +1248,11 @@ function OverlayCard({
                   {p.retrograde && <span className="retro">℞</span>}
                 </td>
                 <td className={`el-${SIGN_ELEMENT[p.sign]}`}>{formatLon(p.lon, t)}</td>
-                <td>
+                {housed && <td>
                   <InfoTip label={String(p.house)} title={houseName(t, p.house)}>
                     <span>{t(HOUSE_INFO[p.house - 1])}</span>
                   </InfoTip>
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>
@@ -1274,7 +1289,7 @@ function OverlayCard({
               ))}
             </div>
           )}
-          {syn && (
+          {syn && !partnerHourless && (
             <>
               <h4 className="overlay-subtitle reverse-title">
                 <TitleMark />

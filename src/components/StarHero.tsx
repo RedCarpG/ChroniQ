@@ -111,7 +111,11 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
             <i aria-hidden="true">ORIENS</i>
             <b aria-hidden="true">–</b>
             <strong>{t('不详')}</strong>
-            <span>{t('上升')} · {t('要有时辰')}</span>
+            <span>
+              <em>{t('上升')}</em>
+              <span className="st-sep"> · </span>
+              {t('要有时辰')}
+            </span>
           </div>
         )}
       </div>

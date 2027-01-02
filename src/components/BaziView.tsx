@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ChartViewSwitch, useChartFull } from './ChartViewSwitch'
-import { BaziHero } from './BaziHero'
+import { BaziHero, turnText } from './BaziHero'
 import { smoothUpdate } from './smoothUpdate'
 import { FortuneRow } from './FortuneRow'
 import { TitleMark } from './Logo'
@@ -14,6 +14,7 @@ import { baziPrompt, baziYearOf } from '../ai/prompts'
 import { baziStepped, chartName } from '../ai/steps'
 import type { AiAsk } from './AiAnalysis'
 import { everyHour } from '../lib/hourUnknown'
+import { jieTurn } from '../lib/birth'
 import { useScrollHints } from './useScrollHints'
 import {
   ELEMENTS,
@@ -69,6 +70,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       steps: (focus) => baziStepped(chart, input, schools, focus, chartName(input, chart), now),
     }
   }, [chart, schools, input])
+  // And on a day a 节 falls on, the month (at 立春 the year) is not known either
+  const turn = useMemo(() => (input.hourUnknown ? jieTurn(input, schools) : null), [input, schools])
   const hours = useMemo(() => (input.hourUnknown ? everyHour(input).map((i) => buildBazi(i, schools)) : undefined), [input, schools])
   const term = useTerm()
   const t = useT()
@@ -80,6 +83,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
     const { year, month, day, hour, minute } = input
     return { utc: toUtc({ year, month, day, hour, minute }, place.timeZone).date, latitude: place.latitude, longitude: place.longitude }
   }, [input])
+  // The sky drawn behind: without the 时辰, that evening's, as on the keepsakes (skyHour). Noon plus nine hours
+  const above = useMemo(() => (input.hourUnknown ? { ...moment, utc: new Date(moment.utc.getTime() + 9 * 3600_000) } : moment), [moment, input.hourUnknown])
   // A 五星 (or 日, 月) pointed at in its row, picked out in the sky behind
   // The body picked out in the 五星 table and the sky above the birth: hovered, or chosen
   const skyPick = usePick<string>()
@@ -300,7 +305,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
       {/* 天书 has its own night behind every page (GalaxyBackdrop) */}
       {birthSky === 'show' && !tianshu && (
         <Suspense fallback={null}>
-          <BirthSky moment={moment} focus={skyFocus} />
+          <BirthSky moment={above} focus={skyFocus} />
         </Suspense>
       )}
       {/* 天书: the birth is chosen in the 命盘 drawer, the chart being the scene here */}
@@ -360,6 +365,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             schools={schools}
             onMore={() => follow.drawer.onOpenChange(true)}
             hours={hours}
+            turn={turn}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
@@ -395,8 +401,16 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
           </div>
           {fullChart && (
             <Suspense fallback={null}>
-              <FiveStars moment={moment} focus={skyFocus} pick={skyPick.props} />
+              <FiveStars moment={moment} hourless={input.hourUnknown} focus={skyFocus} pick={skyPick.props} />
             </Suspense>
+          )}
+
+          {hours && (
+            <p className="muted row-note hour-note">
+              {t('不知道时辰，只排三柱。时柱、命宫和身宫排不出；五行个数和刑冲合会只按三柱算。')}
+              {turn && ` ${turnText(t, term, turn, chart)}`}
+              {schools.ziHour === 'nextDay' && ` ${t('如果生在 23 点以后，按现在的子时设置，日柱要换成第二天的。')}`}
+            </p>
           )}
 
           <Relations title={term('原局刑冲合会')} items={chart.relations} schools={schools} />
@@ -413,14 +427,14 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
             <ConceptTip name="胎息" />
           </dt>
           <dd>{chart.fetalBreath}</dd>
-          <dt>
+          {!hours && <><dt>
             <ConceptTip name="命宫" />
           </dt>
           <dd>{chart.ownSign}</dd>
           <dt>
             <ConceptTip name="身宫" />
           </dt>
-          <dd>{chart.bodySign}</dd>
+          <dd>{chart.bodySign}</dd></>}
         </dl>
         )}
       </section>
@@ -469,6 +483,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
                 direction: chart.start.forward ? t('顺排') : t('逆排'),
               })}
               <SchoolMark school="childLimit" settings={schools} />
+              {hours && ` ${turn ? t('时辰不详，交运的年份也可能变') : t('时辰不详，按中午估算，前后可能差两个月')}`}
             </p>
             <div className="fortune-row" data-sounds="gong">
               {chart.decades.map((d, i) => (
@@ -607,7 +622,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
 
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')} {...follow.drawer}>
-        <BaziReadingCard chart={chart} schools={schools} />
+        <BaziReadingCard chart={chart} schools={schools} hours={hours} />
         <AiAnalysis id="bazi-ai" prompt={aiPrompt} ask={{ ...aiAsk, full: fullChart && !tempFull.on, goTo: follow.goTo, shown: follow.shown }} />
       </RightDrawer>
       {/* The drawer folded to show a time on the page beneath it: back to it, or to the picks before */}

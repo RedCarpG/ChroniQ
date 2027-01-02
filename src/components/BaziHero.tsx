@@ -15,6 +15,7 @@ import '@fontsource/ma-shan-zheng/400.css'
 import { SolarDay } from 'tyme4ts'
 import type { BaziChart, ElementName } from '../lib/bazi'
 import { baziYearOf } from '../ai/prompts'
+import type { JieTurn } from '../lib/birth'
 import { baziReading, DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_CAUTION, TEN_STAR_NOTE } from '../lib/baziReading'
 import { decadeVerdict } from '../lib/baziSteps'
 import { monthBuildOf } from '../lib/dipper'
@@ -36,7 +37,23 @@ function today() {
   return { branch: month.name, into: span > 0 ? day.subtract(month.from.day) / span : 0, term: day.getTermDay().getSolarTerm().getName() }
 }
 
-export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: castOn = true }: { /** The chart in each of the twelve 时辰, when the hour is not known */ hours?: BaziChart[]; chart: BaziChart; schools: SchoolSettings; /** Opens the 解读 drawer */ onMore: () => void; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
+const pillarNames = (t: ReturnType<typeof useT>, term: ReturnType<typeof useTerm>, ps: JieTurn['before']) => ps.map((p) => `${term(p.label)}${p.ganzhi}`).join(t('、'))
+/** Whether the chart shown is the one before the 节 */
+const castBefore = (turn: JieTurn, chart: BaziChart) => turn.before.every((p) => chart.pillars.some((q) => q.label === p.label && q.stem.char + q.branch.char === p.ganzhi))
+
+/** A birth on the day of a 节, its hour unknown: what its pillars are on either side, and which side is shown */
+export function turnText(t: ReturnType<typeof useT>, term: ReturnType<typeof useTerm>, turn: JieTurn, chart: BaziChart): string {
+  const before = castBefore(turn, chart)
+  const names = (ps: JieTurn['before']) => pillarNames(t, term, ps)
+  return t(before ? '这天 {time}（北京时间）交{term}，之前出生是{before}，之后是{after}，这里先按之前排。' : '这天 {time}（北京时间）交{term}，之前出生是{before}，之后是{after}，这里先按之后排。', {
+    time: turn.time,
+    term: term(turn.name),
+    before: names(turn.before),
+    after: names(turn.after),
+  })
+}
+
+export function BaziHero({ chart, schools, onMore, moment, place, hours, turn, cast: castOn = true }: { /** The 节 that day, which the birth may be on either side of */ turn?: JieTurn | null; /** The chart in each of the twelve 时辰, when the hour is not known */ hours?: BaziChart[]; chart: BaziChart; schools: SchoolSettings; /** Opens the 解读 drawer */ onMore: () => void; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
   const t = useT()
   const term = useTerm()
   const { language } = useSettings()
@@ -52,7 +69,7 @@ export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: c
   const month = chart.pillars[1].branch.char
   // Without the 时辰, 旺衰 is said only where all twelve would say the same
   const sides = new Set(hours?.map((c) => baziReading(c, baziYearOf(new Date())).tendency))
-  const tendency = hours && sides.size > 1 ? t('旺衰要看时辰') : { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[hours ? [...sides][0] : reading.tendency]
+  const tendency = hours && sides.size > 1 ? t('旺衰看时辰') : { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[hours ? [...sides][0] : reading.tendency]
   // In plain words, for a reader new to it: the same sentences as the 白话解读 in the drawer, the decade
   // worded by its 方向 as there
   const decade = reading.decade
@@ -64,7 +81,12 @@ export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: c
   const nature = [after(DAY_MASTER_IMAGE[dm.char]), ...reading.groups.slice(0, 1).map((g) => after(GROUP_NOTE[g.group]))]
   const plain: [string, string][] = [[t('性格'), nature.join(t('；'))]]
   if (decade?.tenStar) plain.push([t('这十年（{from}–{to}）', { from: decade.from, to: decade.to }), t((against ? TEN_STAR_CAUTION : TEN_STAR_NOTE)[decade.tenStar]) + (unsure ? t('。顺不顺手，要看时辰') : '')])
-  if (hours) plain.push([t('缺了时辰'), t('子女、晚年这些看时柱的先不说。换大运的日子，前后可能差两个月')])
+  // What goes without the 时辰, in a line (详细 has the whole of it, turnText)
+  let without: string | undefined
+  if (turn) {
+    const before = castBefore(turn, chart)
+    without = t(before ? '北京时间 {time} 交{term}，在那之后出生，就是{other}。换大运的年份也会变' : '北京时间 {time} 交{term}，在那之前出生，就是{other}。换大运的年份也会变', { time: turn.time, term: term(turn.name), other: pillarNames(t, term, before ? turn.after : turn.before) })
+  } else if (hours) without = t('子女、晚年要看时柱，先不说；换大运的日子可能差两个月')
   const list = (items: string[]) => items.join(t('、'))
   const now = useMemo(today, [])
   const cast = useCasting(chart.pillars.map((p) => p.stem.char + p.branch.char).join('') + chart.gender, 4, castOn)
@@ -83,7 +105,7 @@ export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: c
   const most =
     t('{elements}最多{count}', { elements: list(reading.most.map((m) => t(m.element))), count: num(reading.most[0].count) }) +
     gap +
-    (reading.missing.length ? t(hours ? '三柱里没有{elements}' : '无{elements}', { elements: list(reading.missing.map((e) => t(e))) }) : t('五行俱全'))
+    (reading.missing.length ? t(hours ? '三柱无{elements}' : '无{elements}', { elements: list(reading.missing.map((e) => t(e))) }) : t('五行俱全'))
 
   return (
     <div className="bazi-hero bazi-scene" data-stage={cast.stageAttr}>
@@ -148,6 +170,12 @@ export function BaziHero({ chart, schools, onMore, moment, place, hours, cast: c
         )}
       </div>
       <div className="bz-links cast-l4">
+        {without && (
+          <p>
+            <small>{turn ? t('这天换月') : t('缺了时辰')}</small>
+            {without}
+          </p>
+        )}
         <span>{linked ? t('刑冲合会{count}道', { count: num(linked) }) : t('原局没有刑冲合会')}</span>
         {linked > 0 && <span>{chart.relations.map((r) => term(r.text)).join(' · ')}</span>}
       </div>

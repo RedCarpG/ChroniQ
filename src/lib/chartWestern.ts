@@ -5,7 +5,8 @@ import { LruCache } from './lruCache'
 // Ascendant. Uses astronomy-engine, so the calendar loads it only when asked.
 import * as A from 'astronomy-engine'
 import { toUtc } from './timeZone'
-import { bodyLon, buildStarChart } from './astrology'
+import { bodyLon } from './astrology'
+import { natalChart } from './hourUnknown'
 import type { ChartDay } from './chartDays'
 import { DEFAULT_PLACE } from './place'
 import type { SavedChart } from './savedCharts'
@@ -56,12 +57,12 @@ export function computeWesternYear(chart: SavedChart, year: number): Map<string,
   const add = (k: string, day: ChartDay) => days.set(k, [...(days.get(k) ?? []), day])
   const who = { chartId: chart.id, name: chart.name }
   const place = chart.input.place ?? DEFAULT_PLACE
-  const natal = buildStarChart(chart.input, place, DEFAULT_STAR_SETTINGS)
+  const natal = natalChart(chart.input, place, DEFAULT_STAR_SETTINGS)
   const lon = (k: string) => natal.points.find((p) => p.key === k)!.lon
   const targets: [string, number][] = [
     ['sun', lon('sun')],
-    ['moon', lon('moon')],
-    ['asc', natal.asc],
+    // Neither is known without the hour
+    ...(natal.moonRange ? [] : ([['moon', lon('moon')], ['asc', natal.asc]] as [string, number][])),
   ]
 
   const yearStart = toUtc({ year, month: 1, day: 1, hour: 0, minute: 0 }, place.timeZone).date.getTime()

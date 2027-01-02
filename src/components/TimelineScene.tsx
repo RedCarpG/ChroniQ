@@ -69,9 +69,9 @@ export function TimelineScene({ line, chart, place }: { line: LifeTimeline; char
     now.bazi
       ? t('第二重 · 大运 {ganzhi}，{from}–{to}', { ganzhi: term(now.bazi.label), from: now.bazi.from, to: now.bazi.to })
       : t('第二重 · 童限，{year}年起运', { year: childTo + 1 }),
-    now.ziwei
+    !chart.hourUnknown && now.ziwei
       ? t('第三重 · 大限 {palace}，{from}–{to}', { palace: term(now.ziwei.label), from: now.ziwei.from, to: now.ziwei.to })
-      : t('第三重 · 大限要有时辰'),
+      : chart.hourUnknown ? t('第三重 · 大限要有时辰') : t('第三重 · 还没进大限'),
     t('第四重 · 行星回归与转折重合'),
   ]
 

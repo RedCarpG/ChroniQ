@@ -95,6 +95,15 @@ withoutBirth(baziText(bazi)) // 四种本命盘的文字去掉出生日期、时
 // 四柱和行星位置本身仍能推出大致的出生时间，所以这只是少给，不算匿名
 ```
 
+不知道时辰的（网页 0.6.1 以后的备份里 `input.hourUnknown` 为 `true`，`hour`、`minute` 存 12:00）：
+
+```ts
+buildBazi({ ...input, hourUnknown: true })      // 三柱，文字里写「时辰不详」
+natalChart(input, place, DEFAULT_STAR_SETTINGS) // 没有上升、天顶和宫位；moonRange 是月亮那一天走过的黄经
+buildQizheng(input)                             // 没有命宫和大限；moonDay 是月亮那一天经过的宿
+everyHour(input).map((i) => buildZiwei(i, DEFAULT_ZIWEI_SCHOOLS)) // 紫微要时辰：那天可能的每一张（最后一个是晚子时）
+```
+
 ## Claude Code skill：命理排盘与解读
 
 `core/skill/mingli-chart-reading/` 是一个 Claude Code skill，和这个包一起发布、用同一个版本号。装上以后，用户报出生信息或问运势时，Claude 用 skill 里的脚本排盘，再照盘解读，不自己排。它能排八字（时辰不详时排三柱，加流年、流月、流日）、紫微（加大限、流年）、星盘（本命、行运、推运、合盘）、七政四余、黄历和天象，并回答「今年适合换工作吗」这类问题。解读的要求、流派分歧和英文术语都写在 skill 里。

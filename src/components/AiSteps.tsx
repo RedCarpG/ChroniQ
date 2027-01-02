@@ -270,7 +270,7 @@ export function Tone({ verdict, near }: { verdict: Verdict; near?: Verdict }) {
 
 /** Where 本命 stands, in place of a 方向: the day master's strength, or the 命宫's */
 const natalWord = (t: ReturnType<typeof useT>, s: Steps) =>
-  s.system === 'bazi' ? t('日主{band}', { band: t(s.basis.strength.band) }) : t(`命宫${s.natal.soul.band}`)
+  s.system === 'bazi' ? s.hourUnknown && s.hourUnknown.sameSide < 12 ? t('旺衰要看时辰') : t('日主{band}', { band: t(s.basis.strength.band) }) : t(`命宫${s.natal.soul.band}`)
 
 /** Where a layer's writing stands, marked on its cell in the rail while the layers are folded */
 export type RailMark = 'writing' | 'error' | 'bad'

@@ -72,6 +72,10 @@ export function lunarYearOf(now: Date): number {
   return solarOf(now).getLunarDay().getLunarMonth().getLunarYear().getYear()
 }
 
+/** What every reading of a 八字 without its hour must keep to */
+const NO_HOUR =
+  '出生时辰不详，这张盘只有三柱：不要提时柱、子女宫、命宫、身宫，不要猜时辰；旺衰、喜忌和各层方向凡是「分步依据」里写着「要看时辰」「可能会变」的，要用一句话说明没有把握；起运日期是按中午估的，前后可能差两个月。'
+
 /** What to say when asked about a year (or day) the data does not cover */
 const onlyThis = (what: string) => `上面只给了${what}的数据；如果问到别的年份或日子，直接说明这里没有那段时间的数据，请在页面上换到那个时间再问，不要自己推算，也不要写出那段时间的干支。`
 
@@ -141,7 +145,7 @@ export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_S
       : [`这是程序算好的 ${year} 年岁运（流年从立春算起）：`, '', fortuneText(chart, { year }, schools)]
   const covered = when.kind === 'day' ? ` ${when.year}年${when.month}月${when.day}日这一天` : ` ${year} 年（立春到下一个立春）`
   const steps = baziSteps(chart, when, focus.aspect, schools, now)
-  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year, on)), '', ...data, '', stepsText(steps), '']
+  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year, on)), '', ...data, '', stepsText(steps), '', ...(chart.hourUnknown ? [NO_HOUR, ''] : [])]
   if (!focused(focus))
     return [
       ...head,
@@ -197,7 +201,9 @@ export function ziweiPrompt(
   const stepWhen: ZiweiStepWhen =
     when.kind === 'natal' ? { kind: 'natal' } : when.kind === 'year' ? { kind: 'year', year } : when.kind === 'month' ? { kind: 'month', year: at.year, month: at.month } : { kind: 'day', year: at.year, month: at.month, day: at.day }
   const steps = ziweiSteps(chart, patterns, layers, stepWhen, focus.aspect)
-  const head = ['这是一张紫微斗数命盘：', '', ziweiText(chart, patterns), '', `这是程序算好的${title}：`, '', ziweiHoroscopeText(chart, layers, year), '', stepsText(steps), '']
+  // A chart cast on a supposed 时辰 (ZiweiHours)
+  const supposed = input.hourGuess ? [`注意：出生时辰不详，这张盘是假设生在${input.hourGuess}时排的。开头先说明这是假设，结论都以「如果是${input.hourGuess}时」为前提，不要据此断定时辰。`, ''] : []
+  const head = ['这是一张紫微斗数命盘：', '', ...supposed, ziweiText(chart, patterns), '', `这是程序算好的${title}：`, '', ziweiHoroscopeText(chart, layers, year), '', stepsText(steps), '']
   if (!focused(focus))
     return [
       ...head,
@@ -240,6 +246,7 @@ export function dayPrompt(
   }
   const steps = chart ? baziSteps(chart.bazi, { kind: 'day', year, month, day }, focus.aspect, chart.schools ?? DEFAULT_SCHOOLS) : undefined
   if (steps) lines.push('', stepsText(steps))
+  if (chart?.bazi.hourUnknown) lines.push('', NO_HOUR)
   const covered = `${year}年${month}月${day}日这一天`
   const f: AskFocus = { ...focus, when: { kind: 'day', year, month, day } }
   lines.push('')
@@ -276,11 +283,14 @@ const PASTED_IN_ENGLISH =
 /** The first message for a 星盘, with the 行运, 推运 or 合盘 shown over it if any */
 export function starPrompt(chart: StarChart, settings: StarSettings, overlay?: Overlay | null): string {
   const ask = !overlay
-    ? '请解读这张本命盘：先说太阳、月亮、上升三要素和整体的元素、模式分布；再看行星落的星座和宫位、最紧的几个相位，' +
+    ? chart.moonRange
+      ? '请解读这张本命盘：出生时辰不详，所以没有上升、天顶和宫位，不要提它们，也不要猜时辰。先说太阳，再说月亮（这一天可能换座的，两种都说）和整体的元素、模式分布；再看行星落的星座、最紧的几个相位，' +
+        '分性格、事业、感情、人际、成长课题几方面；有逆行的也说一说。最后用一句话说明，补上时辰还能看出什么。'
+      : '请解读这张本命盘：先说太阳、月亮、上升三要素和整体的元素、模式分布；再看行星落的星座和宫位、最紧的几个相位，' +
       '分性格、事业、感情、人际、成长课题几方面；有逆行、合相集中的宫位、四宫或空宫的特点也说一说。'
     : overlay.kind === 'synastry'
-      ? '请解读这两个人的合盘：对方的行星落在这张盘的哪些宫、形成的主要相位，说两人在哪些方面合得来、哪些地方容易摩擦，给相处的建议。'
-      : `请结合本命盘解读这段${overlay.kind === 'transit' ? '行运' : '推运'}：最紧的几个相位和落宫说明这段时间的主题是什么，哪些方面顺、哪些要留意，给几条建议。本命盘只简要带过。`
+      ? '请解读这两个人的合盘：对方的行星落在这张盘的哪些宫、形成的主要相位，说两人在哪些方面合得来、哪些地方容易摩擦，给相处的建议。' + (chart.moonRange || overlay.partner?.moonRange ? '至少有一方时辰不详：没有给出的上升、宫位和月亮相位不要提。' : '')
+      : `请结合本命盘解读这段${overlay.kind === 'transit' ? '行运' : '推运'}：最紧的几个相位和落宫说明这段时间的主题是什么，哪些方面顺、哪些要留意，给几条建议。本命盘只简要带过。${chart.moonRange ? '出生时辰不详，没有宫位和上升，不要提。' : ''}`
   return ['这是一张西洋占星的星盘（回归黄道）：', '', starChartText(chart, settings, overlay), '', ask].join('\n')
 }
 
@@ -291,7 +301,10 @@ export function qizhengPrompt(chart: QizhengChart, schools: QizhengSchoolSetting
     '',
     qizhengText(chart, schools, now),
     '',
-    '请解读这张盘：先看命宫所在的次、命度所在的宿和守命的星曜，说性格和整体格局；再看日躔、月离（太阳、太阴所在的宿），' +
+    chart.moonDay
+      ? '请解读这张盘：出生时辰不详，命宫、十二宫和大限排不出，不要提，也不要猜时辰。先看日躔（太阳所在的宿）和月离（可能跨两宿的，两种都说），再看五星各自所在的宿和次与它本身五行的生克，有逆行的说一说；' +
+        '再看四余所在的宿，最后看现在天上的七政四余走到哪里，给出这几年的建议，并用一句话说明补上时辰还能看出什么。依流派推算的（如紫炁）只作参考。'
+      : '请解读这张盘：先看命宫所在的次、命度所在的宿和守命的星曜，说性格和整体格局；再看日躔、月离（太阳、太阴所在的宿），' +
       '五星各自所在的宿和次与它本身五行的生克（入庙、得地还是受克），有逆行的说一说；四余落在哪些宫、和七政同宫或对照的关系；' +
       '然后分财帛、官禄、夫妻、迁移、疾厄几宫看；最后看当前大限所在的宫和宫内的星，以及流年（现在天上的七政四余）落在命宫、大限宫的情况，给出这几年的建议。' +
       '盘里没有列出的（命主、度主、神煞等）如果要用，说明是按哪一家的古法推的；' +

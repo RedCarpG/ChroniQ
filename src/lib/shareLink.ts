@@ -30,7 +30,9 @@ export function shareHash({ tab, input }: SharedChart): string {
     q.set('lon', round(place.longitude))
     q.set('tz', place.timeZone)
   }
-  if (input.trueSolar) q.set('ts', '1')
+  if (input.trueSolar && !input.hourUnknown) q.set('ts', '1')
+  // The hour not known: d keeps noon, which is what an older page opens it at
+  if (input.hourUnknown) q.set('hu', '1')
   return `#${q}`
 }
 
@@ -61,6 +63,7 @@ export function parseShareHash(hash: string): SharedChart | null {
   if (place) input.place = place
   else if (Math.abs(lng) <= 180) input.place = placeFromLongitude(lng)
   if (q.get('ts') === '1' || Math.abs(lng) <= 180) input.trueSolar = true
+  if (q.get('hu') === '1') input.hourUnknown = true
   const validated = toBaziInput(input)
   return validated ? { tab, input: validated } : null
 }

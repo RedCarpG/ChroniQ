@@ -176,7 +176,7 @@ export function BirthForm({ input, onChange, schoolsPanel, trueSolar = true, fol
       </label>}
       {input.hourUnknown && <span className="birth-time-none">{t('出生时间')}<i>{t('不详')}</i></span>}
       <label className="check">
-        <input type="checkbox" checked={!!input.hourUnknown} onChange={(e) => change(e.target.checked ? { hour: 12, minute: 0, hourUnknown: true } : { hourUnknown: undefined })} />
+        <input type="checkbox" checked={!!input.hourUnknown} onChange={(e) => change(e.target.checked ? { hour: 12, minute: 0, hourUnknown: true, trueSolar: undefined } : { hourUnknown: undefined })} />
         {t('不知道时辰')}
       </label>
       </div>

@@ -122,7 +122,7 @@ export function TimelinePage({
           <div className="tl-names" aria-hidden="true">
             <span className="tl-name-axis" />
             <span>{term('大运')}</span>
-            <span>{term('大限')}</span>
+            {!input.hourUnknown && <span>{term('大限')}</span>}
             <span>{t('行星')}</span>
             <span>{term('本命年')}</span>
           </div>
@@ -153,7 +153,7 @@ export function TimelinePage({
                 ))}
               </div>
               <div className="tl-row">{line.bazi.map((s) => spanButton(s, 'bazi', term(s.label)))}</div>
-              <div className="tl-row">{line.ziwei.map((s) => spanButton(s, 'ziwei', term(s.label)))}</div>
+              {!input.hourUnknown && <div className="tl-row">{line.ziwei.map((s) => spanButton(s, 'ziwei', term(s.label)))}</div>}
               <div className="tl-row">
                 {line.planets.map((p) => (
                   <button
@@ -260,7 +260,7 @@ export function TimelinePage({
               ))}
           </ul>
           <small className="muted">
-            {t('大运和大限都是十年一换，步调可能一直相近，所以重合未必特别；这些都是传统的说法，仅供参考。')}
+            {input.hourUnknown ? t('不知道时辰，紫微的大限排不出，重合只按大运和行星算；换大运的时间按中午估算。') : t('大运和大限都是十年一换，步调可能一直相近，所以重合未必特别；这些都是传统的说法，仅供参考。')}
           </small>
         </section>
       </div>

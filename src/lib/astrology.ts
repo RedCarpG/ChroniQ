@@ -205,8 +205,9 @@ function houseCusps(system: StarSettings['houses'], asc: number, mc: number, ram
 /** Rounding allowed at a cusp, in degrees: the 上升 is the 1st house's cusp itself, and comes back from norm() a hair before it or after */
 const CUSP_EPS = 1e-9
 
-/** Which house (1–12) a longitude falls in. */
+/** Which house (1–12) a longitude falls in; 0 in a chart without houses (its hour unknown). */
 export function houseOf(lon: number, cusps: number[]): number {
+  if (!cusps.length) return 0
   for (let i = 0; i < 12; i++) {
     const start = cusps[i]
     const span = norm(cusps[(i + 1) % 12] - start)
@@ -340,6 +341,9 @@ const TROPICAL_YEAR_MS = 365.24219 * 86400000
 /** Naibod rate: the Sun's mean daily motion, in degrees per year of life */
 const NAIBOD = 0.98564736
 
+/** The points of a chart that hold: all, but not the Moon of a birth whose hour is unknown, which may be 6° and more from where noon has it */
+const sure = (chart: StarChart, points = chart.points) => (chart.moonRange ? points.filter((p) => p.key !== 'moon') : points)
+
 /** Aspects from overlay points to natal points (planets and angles, no nodes). */
 function crossAspects(
   over: ChartPoint[],
@@ -371,7 +375,7 @@ export function transits(natal: StarChart, target: Date, settings: StarSettings)
     target,
     age: (target.getTime() - natal.utc.getTime()) / TROPICAL_YEAR_MS,
     points,
-    aspects: crossAspects(points, natal.points, OVERLAY_ORB.transit),
+    aspects: crossAspects(points, sure(natal), OVERLAY_ORB.transit),
   }
 }
 
@@ -387,6 +391,9 @@ export function progressions(natal: StarChart, target: Date, settings: StarSetti
   const natalSun = natal.points.find((p) => p.key === 'sun')!.lon
   const progSun = points.find((p) => p.key === 'sun')!.lon
   const arc = settings.progAngles === 'naibod' ? age * NAIBOD : norm(progSun - natalSun + 180) - 180
+  // Without the birth's hour there are no angles to move on
+  if (natal.moonRange)
+    return { kind: 'progressed', target, progressedUtc, age, points, aspects: crossAspects(sure(natal, points), sure(natal), OVERLAY_ORB.progressed) }
   const mc = norm(natal.mc + arc)
   // The ascendant that goes with the progressed MC at the birth latitude.
   const t = A.MakeTime(natal.utc)
@@ -426,11 +433,11 @@ export function synastry(me: StarChart, partner: StarChart): Overlay {
     age: 0,
     points,
     // Outer planet to outer planet is shared by everyone born within a few years: a generation, not the pair.
-    aspects: crossAspects(points, me.points, (type) => type.orb - SYNASTRY_ORB_LESS).filter(
+    aspects: crossAspects(sure(partner, points), sure(me), (type) => type.orb - SYNASTRY_ORB_LESS).filter(
       (x) => !(GENERATIONAL.has(x.a.key) && GENERATIONAL.has(x.b.key)),
     ),
     partner,
-    inPartnerHouses: me.points.map((p) => rehouse(p, partner.cusps)),
+    inPartnerHouses: partner.moonRange ? [] : me.points.map((p) => rehouse(p, partner.cusps)),
   }
 }
 

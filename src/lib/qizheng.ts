@@ -83,6 +83,8 @@ export interface QizhengChart {
   place: Place
   gender: '男' | '女'
   bodies: QizhengBody[]
+  /** With the 时辰 unknown: the Moon as the day begins and ends. The 命宫, and so the palaces, mean nothing then, and the bodies are at noon */
+  moonDay?: [QizhengBody, QizhengBody]
   /** The Ascendant's ecliptic longitude, its 次 (the 命宫) and its 宿 */
   asc: number
   mingCi: number
@@ -154,7 +156,10 @@ export function buildQizheng(input: BaziInput, schools: QizhengSchoolSettings): 
   const t = A.MakeTime(star.utc)
   const mingCi = ciOf(star.asc)
   const bodies = qizhengBodiesAt(star.utc, schools, mingCi)
+  const moonAt = (hour: number, minute: number) =>
+    buildQizheng({ ...input, hour, minute, hourUnknown: undefined }, schools).bodies.find((b) => b.key === 'moon')!
   return {
+    ...(input.hourUnknown ? { moonDay: [moonAt(0, 0), moonAt(23, 59)] as [QizhengBody, QizhengBody] } : {}),
     utc: star.utc,
     offsetMinutes: star.offsetMinutes,
     dst: star.dst,

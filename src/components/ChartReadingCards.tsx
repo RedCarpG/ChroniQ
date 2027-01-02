@@ -77,6 +77,8 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
   const t = useT()
   const r = useMemo(() => starReading(chart), [chart])
   const signName = (sign: number) => t('{sign}座', { sign: t(SIGNS[sign]) })
+  // The 时辰 unknown: no 上升, and the Moon may be in either of two signs
+  const moons = r.moonSigns
   const list = (items: string[]) => items.join(t('、'))
   const line = (label: string, tip: string, sign: number) => (
     <>
@@ -94,15 +96,36 @@ export function StarReadingCard({ chart }: { chart: StarChart }) {
     <ReadingSection id="star-reading">
       <dl className="reading-list">
         {line(t('太阳'), t(PLANET_INFO.sun), r.sun.sign)}
-        {line(t('月亮'), t(PLANET_INFO.moon), r.moon.sign)}
-        {line(t('上升'), t(PLANET_INFO.asc), r.ascSign)}
+        {moons.length > 1 ? (
+          <>
+            <dt>{t('月亮')}</dt>
+            <dd>
+              {moons.map((s) => (
+                <span key={s} className="reading-line">
+                  <strong>{signName(s)}</strong> {t(SIGN_INFO[s])}
+                </span>
+              ))}
+              <span className="muted">{t('月亮这天换座，是哪一个要看时辰。')}</span>
+            </dd>
+          </>
+        ) : (
+          line(t('月亮'), t(PLANET_INFO.moon), r.moon.sign)
+        )}
+        {chart.moonRange ? (
+          <>
+            <dt>{t('上升')}</dt>
+            <dd>{t('要有时辰才算得出，宫位也是。')}</dd>
+          </>
+        ) : (
+          line(t('上升'), t(PLANET_INFO.asc), r.ascSign)
+        )}
         <dt>{t('元素')}</dt>
         <dd>
           <InfoTip
             label={t('{elements}最多（{count} 颗）', { elements: list(r.elements.map((e) => t(ELEMENT_NAME[e.key as Element]))), count: r.elements[0].count })}
             title={t('元素')}
           >
-            <span>{t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</span>
+            <span>{moons.length > 1 ? t('月亮这天换座，没算进去') : t('按太阳到冥王星十颗星计，不含交点、上升和天顶')}</span>
           </InfoTip>
           {t('；')}
           {list(r.modalities.map((m) => t('{modality}星座', { modality: t(m.key) })))} {t('{count} 颗', { count: r.modalities[0].count })}
@@ -161,6 +184,17 @@ export function QizhengReadingCard({ chart }: { chart: QizhengChart }) {
     .sort((a, b) => b.n - a.n)
   const light = (label: string, key: 'sun' | 'moon') => {
     const b = by(key)
+    // The Moon goes on about one 宿 a day: without the 时辰, the two it may be in
+    const [from, to] = chart.moonDay ?? []
+    if (key === 'moon' && from && to && from.mansion.char !== to.mansion.char)
+      return (
+        <>
+          <dt>{label}</dt>
+          <dd>
+            <strong>{[from, to].map((m) => term(m.mansion.name)).join(t('或'))}</strong> <span className="muted">{t('要看时辰')}</span>
+          </dd>
+        </>
+      )
     return (
       <>
         <dt>{label}</dt>
@@ -175,11 +209,11 @@ export function QizhengReadingCard({ chart }: { chart: QizhengChart }) {
       <dl className="reading-list">
         <dt>{term('命宫')}</dt>
         <dd>
-          <strong>{t('{ci}之次', { ci: term(ming.name) })}</strong> {t('（{branch}宫），命度在{m}宿', { branch: term(ming.branch), m: term(chart.ascMansion.char) })}
+          {chart.moonDay ? t('要有时辰才排得出，大限也是。') : <><strong>{t('{ci}之次', { ci: term(ming.name) })}</strong> {t('（{branch}宫），命度在{m}宿', { branch: term(ming.branch), m: term(chart.ascMansion.char) })}
           {t('；')}
           {inMing.length
             ? t('{bodies}守命，命宫的性情多从这几颗星看', { bodies: inMing.map((b) => term(QIZHENG_INFO[b.key].name)).join(t('、')) })
-            : t('命宫无星守，传统上看命宫之主和对宫')}
+            : t('命宫无星守，传统上看命宫之主和对宫')}</>}
         </dd>
         {light(term('日躔'), 'sun')}
         {light(term('月离'), 'moon')}

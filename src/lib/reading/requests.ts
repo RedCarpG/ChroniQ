@@ -46,7 +46,7 @@ export function layerSummary(s: Steps, i: number): string {
   if (l.kind === '本命') {
     if (s.system === 'bazi') {
       const b = s.basis
-      return `${NUM[i]} 本命：日主${b.dayMaster.char}${b.dayMaster.element}${b.strength.band}，${b.pattern.name}；喜 ${b.favor.like.map((x) => x.element).join('、')}，忌 ${b.favor.avoid.map((x) => x.element).join('、') || '无'}${b.favor.depends.length ? `，看情况 ${b.favor.depends.map((x) => x.element).join('、')}` : ''}。`
+      return `${NUM[i]} 本命：日主${b.dayMaster.char}${b.dayMaster.element}${b.strength.band}，${b.pattern.name}；喜 ${b.favor.like.map((x) => x.element).join('、')}，忌 ${b.favor.avoid.map((x) => x.element).join('、') || '无'}${b.favor.depends.length ? `，看情况 ${b.favor.depends.map((x) => x.element).join('、')}` : ''}${s.hourUnknown && s.hourUnknown.sameSide < 12 ? `；时辰不详，只按三柱算，十二个时辰里有 ${s.hourUnknown.sameSide} 个落在同一边` : ''}。`
     }
     const n = s.natal
     return `${NUM[i]} 本命：命宫${n.soul.branch}${n.soul.band}（${n.soul.because[0] ?? '无主星'}）${n.aspect ? `；${s.aspect}看${n.aspect.name}宫，${n.aspect.band}` : ''}。`
@@ -104,6 +104,7 @@ export function layerRequest(s: Steps, i: number, ask: AskAbout = {}): string {
     `- ${LENGTH[l.depth]}`,
     s.aspect === '整体' ? '- 没有限定方面：说这一层整体的事和节奏。' : `- 只谈${s.aspect}（依据里「${s.aspect}：」那一行），别的方面不展开。`,
     ...(l.depth === 'line' ? [] : ['- 小结前面另起两行：「要留意：」一句，「能做的：」一句（什么时候、先做什么）。', ...nowLine(s)]),
+    ...(s.system === 'bazi' && s.hourUnknown ? ['- 出生时辰不详：不要提时柱、子女宫、命宫、身宫，也不要猜时辰；依据里写着「要看时辰」「可能会变」的，用一句话说明。'] : []),
     '- 最后一句以「小结：」开头，一句话。',
   )
   return lines.join('\n')
@@ -120,6 +121,7 @@ export function conclusionRequest(s: Steps, notes: (string | undefined)[], ask: 
   lines.push('', `程序合成的结论：${conclusionLead(s)}${s.near ? `（接近${s.near}）` : ''}`)
   if (months) lines.push(months)
   lines.push('', '怎么写：', `- 第一句照抄「${conclusionLead(s)}。」，再用一两句话直接回答${ask.question?.trim() ? '这个问题' : '这段时间怎么样'}。`)
+  if (s.system === 'bazi' && s.hourUnknown) lines.push('- 出生时辰不详，只按三柱看：用一句话提醒，补上时辰结论可能会变。')
   if (months) lines.push('- 提一句比较顺和要留意的月份（照上面的流月；「已过的流月」不要当成往后的建议）。')
   lines.push('- 然后写「能做的事」两三条，具体到什么时候、先做什么。')
   return lines.join('\n')

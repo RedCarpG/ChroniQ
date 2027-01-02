@@ -443,10 +443,13 @@ export function BirthSky({
  */
 export function FiveStars({
   moment,
+  hourless,
   focus,
   pick,
 }: {
   moment: BirthMoment
+  /** The 时辰 is not known (the moment is noon): no heights, no day or night, the Moon over the whole day */
+  hourless?: boolean
   focus: string | null
   /** Props that light up a body (usePick's) */
   pick: (key: string) => Record<string, unknown>
@@ -468,23 +471,23 @@ export function FiveStars({
           return (
             <div
               key={f.key}
-              className={`five-star${b.alt > 0 ? ' up' : ''}${focus === f.key ? ' on' : ''}`}
+              className={`five-star${!hourless && b.alt > 0 ? ' up' : ''}${focus === f.key ? ' on' : ''}`}
               style={{ '--el': ELEMENT_COLOUR[f.element] } as CSSProperties}
               tabIndex={0}
-              title={t('{name}（{west}）· {mansion} · {height}', {
-                name: term(f.name),
-                west: t(f.west),
-                mansion: where(b),
-                height: height(b),
-              })}
+              title={
+                hourless
+                  ? `${term(f.name)} · ${t(f.west)} · ${where(b)}`
+                  : t('{name}（{west}）· {mansion} · {height}', { name: term(f.name), west: t(f.west), mansion: where(b), height: height(b) })
+              }
               {...point(f.key)}
             >
               <span className="fs-name">
-                <i aria-hidden="true">{b.alt > 0 ? '✦' : '✧'}</i>
+                {!hourless && <i aria-hidden="true">{b.alt > 0 ? '✦' : '✧'}</i>}
                 {term(f.name)}
               </span>
               <span className="fs-where">
-                {where(b)} · {height(b)}
+                {where(b)}
+                {!hourless && ` · ${height(b)}`}
               </span>
             </div>
           )
@@ -496,20 +499,23 @@ export function FiveStars({
         </span>
         {' · '}
         <span tabIndex={0} {...point('moon')}>
-          {t('月离{mansion}', { mansion: where(moon) })}
+          {t('月离{mansion}', { mansion: hourless ? moonText(moment, t, term) : where(moon) })}
         </span>
-        {' · '}
-        {sun.alt > -0.8 ? t('昼生') : t('夜生')}
+        {!hourless && ` · ${sun.alt > -0.8 ? t('昼生') : t('夜生')}`}
       </p>
     </div>
   )
 }
+/** The 宿 the Moon is in over the day whose noon this is: 女或虚宿 */
+function moonText(noon: BirthMoment, t: ReturnType<typeof useT>, term: ReturnType<typeof useTerm>): string {
+  const over = [...new Set([-12, 0, 11.98].map((h) => mansionOf(skyOf({ ...noon, utc: new Date(noon.utc.getTime() + h * 3600_000) }).bodies.find((b) => b.key === 'moon')!.ra).mansion.name))]
+  return over.map((name, i) => term(i < over.length - 1 ? name.replace('宿', '') : name)).join(t('或'))
+}
+
 /**
  * 出生那一刻 (天书's 八字, beside the dial): where the Sun and the Moon stood among the 二十八宿, the
  * 节气 the day fell in, the hour, and whether it was by day or by night — the sky the chart is drawn on.
  */
-/** The 宿 the Moon is in over the day whose noon this is */
-const moonOver = (noon: BirthMoment) => [...new Set([-12, 0, 11.98].map((h) => mansionOf(skyOf({ ...noon, utc: new Date(noon.utc.getTime() + h * 3600_000) }).bodies.find((b) => b.key === 'moon')!.ra).mansion.name))]
 export function MomentNote({ moment, date, hour }: { moment: BirthMoment; date: { year: number; month: number; day: number }; hour: string }) {
   const t = useT()
   const term = useTerm()
@@ -527,7 +533,7 @@ export function MomentNote({ moment, date, hour }: { moment: BirthMoment; date: 
       </span>
       <ul>
         <li>{t('日躔{mansion}', { mansion: where('sun') })}</li>
-        <li>{t('月离{mansion}', { mansion: hour ? where('moon') : moonOver(moment).map(term).join(t('或')) })}</li>
+        <li>{t('月离{mansion}', { mansion: hour ? where('moon') : moonText(moment, t, term) })}</li>
         <li>{t('{term}第{n}天', { term: term(termDay.getSolarTerm().getName()), n: language === 'en' ? day : hanNumber(day) })}</li>
         {hour && <li>
           {term(hour)} · {sun.alt > -0.8 ? t('昼生') : t('夜生')}

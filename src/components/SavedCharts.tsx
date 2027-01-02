@@ -293,7 +293,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const describe = (i: BaziInput, lang: Lang) => {
   const t = (text: string) => translate(lang, text)
   return (
-    `${i.year}-${pad(i.month)}-${pad(i.day)} ${pad(i.hour)}:${pad(i.minute)} ${i.gender === 1 ? t('男') : t('女')}` +
+    `${i.year}-${pad(i.month)}-${pad(i.day)} ${i.hourUnknown ? t('时辰不详') : `${pad(i.hour)}:${pad(i.minute)}`} ${i.gender === 1 ? t('男') : t('女')}` +
     (i.place ? ` · ${t(i.place.name)}${i.trueSolar ? t('（真太阳时）') : ''}` : '')
   )
 }

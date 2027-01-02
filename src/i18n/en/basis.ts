@@ -157,6 +157,10 @@ RULES.push(
   rule('(?<=^|\\n|   )看情况：', 'Depends: '),
   rule('avourable: 无', 'avourable: none'),
 
+  // The 时辰 unknown: read from three pillars
+  rule('时辰不详：旺衰和喜忌只按三柱算，十二个时辰里有 (\\d+) 个落在同一边(，可以照说|，解读时要说明补上时辰可能会变)', (_, n, x) => `Time unknown: strength and favourable elements are from three pillars only; ${n} of the twelve possible hours fall on the same side${x === '，可以照说' ? '' : ', so the real time may change them'}`),
+  rule('时辰不详：十二个时辰里有 (\\d+) 个得出同一方向(，大致可信|，这一层要看时辰)?', (_, n, x) => `time unknown: ${n} of the twelve possible hours give the same direction${x === '，大致可信' ? ', fairly reliable' : x ? ', so this layer depends on the time' : ''}`),
+
   // A 八字 layer: label, 天干 and 地支
   rule(`([①-⑥]) (流月|流日) (${S}${B})（(\\d+)月(\\d+)日(起?)）：`, (_, n, k, gz, m, d, from) => `${n} ${k} ${gz} (${from ? 'from ' : ''}${monthDay(m, d)}): `),
   rule(`天干(${S})(${E})(${G})(为喜|为忌|看情况)（([^（）]+)）`, (_, s, e, g, st, x) => `stem ${s} ${w(e)} is ${g}, ${w(st)} (${x})`),
