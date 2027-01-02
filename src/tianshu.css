@@ -21,145 +21,81 @@
   unicode-range: U+5DF1;
 }
 
-:root[data-style='east'], :root[data-style='west'] {
+:root[data-style] {
+  /* One night for every 天书 page, the galaxy's: a blue-black, pale violet lines, a little gold for what
+     matters. The five elements as mineral pigments (cinnabar, azurite, malachite, ochre, moon white), each
+     flat and low in chroma; nothing inside a chart glows or is filled with a gradient */
+  --bg: #04050d;
+  --surface: #0d0f20;
+  --surface-2: #171a31;
+  --card: transparent;
+  --on-accent: #0b0b18;
+  --text: #f3effa;
+  --muted: #bab7d0;
+  --border: rgb(206 198 240 / 0.14);
+  --accent: #e6cd98;
+  --accent-soft: rgb(230 205 152 / 0.12);
+  --edge: rgb(206 190 226 / 0.34);
+  --wood: #9dc0a6;
+  --fire: #d99583;
+  --earth: #d6b87e;
+  --metal: #ece7f0;
+  /* 星盘's 风象: a pale yellow, as the West colours air; 八字's 金 stays white */
+  --air: #e0d6a0;
+  --water: #9fb6dc;
+  --violet: #b9a8da;
+  --good: #9dc0a6;
+  --bad: #e39a88;
+  --ts-line: #d8d0f2;
+  --ts-hair: rgb(206 198 240 / 0.17);
+  --ts-glow: transparent;
+  --ts-vermilion: #d99583;
+  --shadow: none;
+}
+/* 问事's candlelit table keeps its own warm night: wood, paper and brass */
+:root[data-night] {
+  --bg: #0a0807;
+  --surface: #17120e;
+  --surface-2: #211a14;
+  --on-accent: #140e0a;
   --text: #ebe3cf;
   --muted: rgb(235 227 207 / 0.72);
   --border: rgb(235 227 207 / 0.12);
   --accent: #dcbc7c;
   --accent-soft: rgb(220 188 124 / 0.12);
   --edge: rgb(220 188 124 / 0.4);
-  --wood: #79c08e;
-  --fire: #ef6b55;
-  --earth: #d9a95e;
-  --metal: #efe6cf;
-  /* 星盘's 风象: a pale yellow, as the West colours air (fire red, earth green, water blue), cooler than the
-     gold; 八字's 金 stays white */
-  --air: #ece08a;
-  --water: #7ea6f0;
+  --wood: #79c08e; --fire: #ef6b55; --earth: #d9a95e; --metal: #efe6cf; --water: #7ea6f0;
   --ts-hair: rgb(235 227 207 / 0.12);
   --ts-glow: rgb(220 188 124 / 0.55);
   --ts-vermilion: #e0503a;
-  --shadow: none;
-}
-:root[data-style='east'] {
-  --bg: #0a0807;
-  --surface: #17120e;
-  --surface-2: #211a14;
-  --card: transparent;
-  --on-accent: #140e0a;
-  --sf-bg: linear-gradient(180deg, #120d0a, #0a0807 60%, #070605);
-  --sf-star: #f4e6cc;
-  --sf-star-cool: #f0d9b0;
-  --sf-haze: #9a7a58;
-  --sf-line: #c9a46a;
-}
-:root[data-style='west'] {
-  --bg: #06061a;
-  --surface: #0e0f2a;
-  --surface-2: #161838;
-  --card: transparent;
-  --on-accent: #0a0a22;
-  --sf-bg: linear-gradient(180deg, #0a0a26, #06061a 55%, #04040f);
 }
 
-/* The atmosphere (TianshuAtmosphere), over the stars and under the page */
-.ts-atmos { position: fixed; inset: 0; z-index: -1; height: 100lvh; overflow: hidden; pointer-events: none; }
-.ts-mist { position: absolute; inset: 0; }
-/* A veil over the whole night, so the sky stays behind the chart and never competes with it. Over it, as
-   a film lights its subject (电影感 A, 2026-12-10): a warm light pooled where the page's subject stands
-   (--key-x, --key-y: the day on 今日, the dial on 八字) and the edges of the night darkened, the words
-   and the chart above them left as they are. The calendar, a page to work in, keeps the plain veil */
-.ts-atmos { --key-x: 50%; --key-y: 46%; --key-at: var(--key-x) var(--key-y); --key-r: 44vmin; --key: rgb(255 196 132 / 0.3); --veil: rgb(5 4 3 / 0.5); --vig: rgb(2 2 4 / 0.68); --vig-edge: rgb(2 2 4 / 0.94); --lamp: 255 206 146; }
-.ts-west { --key: rgb(214 220 255 / 0.22); --veil: rgb(3 3 12 / 0.48); --lamp: 214 222 255; }
-.ts-atmos::after {
-  content: ''; position: absolute; inset: 0;
+/* The night behind the page (GalaxyBackdrop): the galaxy, held back so the chart leads, and a veil over it
+   centred on the dial (--gx-x, --gx-r; moved down the page with it), which leaves the galaxy's own light close
+   round the dial and darkens with the distance. Without a dial the veil is even */
+.gx { position: fixed; inset: 0; z-index: -1; height: 100lvh; overflow: hidden; contain: strict; pointer-events: none; background: #04050d; }
+.gx-sky { position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); filter: saturate(0.82); }
+:is(.gx-today, .gx-timeline) .gx-sky { filter: brightness(0.75) saturate(0.82); }
+@media (prefers-reduced-motion: no-preference) { .gx-sky { animation: gx-in 0.9s ease both; } }
+@keyframes gx-in { from { opacity: 0; } }
+.gx-veil {
+  --gx-x: 50vw; --gx-r: 300px;
+  position: absolute; left: 0; top: -300lvh; width: 100%; height: 600lvh;
   background:
-    radial-gradient(circle var(--key-r) at var(--key-at), var(--key), transparent),
-    radial-gradient(ellipse 80% 78% at 50% 46%, transparent 38%, var(--vig) 76%, var(--vig-edge)),
-    var(--veil);
+    linear-gradient(90deg, rgb(3 4 12 / 0.5), transparent 30% 70%, rgb(3 4 12 / 0.5)),
+    radial-gradient(circle at var(--gx-x) 50%, rgb(132 112 206 / 0.17) var(--gx-r), rgb(122 102 196 / 0.085) calc(1.17 * var(--gx-r)), rgb(110 92 186 / 0.03) calc(1.4 * var(--gx-r)), transparent calc(1.7 * var(--gx-r))),
+    radial-gradient(circle at var(--gx-x) 50%, rgb(3 4 12 / 0.02) var(--gx-r), rgb(3 4 12 / 0.3) calc(1.25 * var(--gx-r)), rgb(3 4 12 / 0.56) calc(1.6 * var(--gx-r)), rgb(3 4 12 / 0.68) calc(2.3 * var(--gx-r)));
 }
-.ts-page-calendar::after { background: rgb(5 4 3 / 0.3); }
-.ts-page-today { --key-y: 40%; --key-r: 40vmin; }
-/* (七政: a little less, so the 宿 names in the lit sectors keep 3:1) */
-.ts-page-qizheng { --key-y: 50%; --key: rgb(255 196 132 / 0.1); }
-.ts-page-timeline { --key-y: 58%; --key-r: 50vmin; }
-/* ⑩ A page switch (电影感, 2026-12-10): the night goes dark for a moment and the light comes up again
-   from where the new page's subject stands (--key-x, --key-y), spreads and settles into the key light. Behind
-   the page like the rest of the night; only opacity and scale; none on the calendar or with 减少动态效果 */
-.ts-lamp { position: absolute; inset: 0; z-index: 1; display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .ts-lamp { display: block; }
-  .ts-lamp::before { content: ''; position: absolute; inset: 0; background: rgb(2 2 3); animation: ts-lamp-dark 1.4s cubic-bezier(0.5, 0, 0.3, 1) both; }
-  .ts-lamp::after {
-    /* the light's own square round its centre, scaled from there: a layer the size of the screen,
-       scaled down from the centre, would cut the light off at its edge (the top, on a wide screen) */
-    content: ''; position: absolute; left: var(--key-x); top: var(--key-y); width: 120vmin; height: 120vmin; margin: -60vmin 0 0 -60vmin;
-    background: radial-gradient(closest-side, rgb(var(--lamp) / 0.72), rgb(var(--lamp) / 0.26) 42%, rgb(var(--lamp) / 0.06) 72%, transparent);
-    animation: ts-lamp-up 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
-  }
+.gx-veil.even { background: rgb(4 5 14 / 0.78); }
+.gx-today .gx-veil.even, .gx-timeline .gx-veil.even { background: linear-gradient(90deg, rgb(3 4 12 / 0.5), rgb(3 4 12 / 0.16) 30% 70%, rgb(3 4 12 / 0.5)); }
+/* A shooting star: a short streak of light crossing the upper sky once */
+.gx-meteor {
+  position: absolute; width: 140px; height: 1.5px; border-radius: 2px; opacity: 0; rotate: 21deg;
+  background: linear-gradient(90deg, transparent, rgb(243 239 250 / 0.9));
+  animation: gx-meteor 1.1s ease-out forwards;
 }
-.ts-page-calendar .ts-lamp { display: none; }
-@keyframes ts-lamp-dark { from { opacity: 0.9; } 30% { opacity: 0.75; } to { opacity: 0; } }
-@keyframes ts-lamp-up { from { opacity: 0; scale: 0.25; } 35% { opacity: 1; scale: 0.7; } to { opacity: 0; scale: 1.05; } }
-@media (max-width: 739.98px) {
-  /* a phone: the scene runs down the page, its subject near the top of the first screen */
-  .ts-atmos { --key-y: 30%; --key-r: 60vmin; }
-  .ts-page-bazi, .ts-page-qizheng { --key-y: 74%; }
-}
-.ts-east .ts-mist {
-  background:
-    radial-gradient(ellipse 55% 38% at 50% 26%, rgb(224 80 58 / 0.18), transparent 70%),
-    radial-gradient(ellipse 70% 45% at 12% 6%, rgb(130 88 52 / 0.32), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 92% 70%, rgb(96 62 40 / 0.26), transparent 70%),
-    radial-gradient(ellipse 120% 80% at 50% 40%, transparent 45%, rgb(0 0 0 / 0.55));
-}
-.ts-west .ts-mist {
-  background:
-    radial-gradient(ellipse 60% 35% at 50% 26%, rgb(111 143 240 / 0.2), transparent 70%),
-    radial-gradient(ellipse 55% 30% at 85% 6%, rgb(140 90 220 / 0.24), transparent 70%),
-    radial-gradient(ellipse 60% 32% at 8% 62%, rgb(90 60 180 / 0.16), transparent 70%),
-    radial-gradient(ellipse 120% 80% at 50% 40%, transparent 45%, rgb(0 0 0 / 0.5));
-}
-.ts-motes { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ts-motes circle { animation: ts-mote 9s ease-in-out infinite alternate; }
-@keyframes ts-mote { from { opacity: 0.1; } to { opacity: 0.85; } }
-.ts-grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: overlay; opacity: 0.28; }
-@media (prefers-reduced-motion: reduce) { .ts-motes circle { animation: none; } }
-@media print { .ts-atmos { display: none; } }
-/* 八字: the sky of the birth is the scene (BirthSky), so the mist all but lifts, leaving a warm edge */
-.ts-page-bazi .ts-mist {
-  background:
-    radial-gradient(ellipse 70% 45% at 10% 4%, rgb(130 88 52 / 0.16), transparent 70%),
-    radial-gradient(ellipse 120% 85% at 50% 42%, transparent 55%, rgb(0 0 0 / 0.5));
-}
-.ts-page-bazi .ts-motes { opacity: 0.35; }
-/* 八字's fog: wider than the screen, drifting slowly from side to side (drawn once, moved as a whole) */
-.ts-fog { position: absolute; left: -15%; top: -8%; width: 130%; height: 116%; opacity: 0.24; will-change: transform; animation: ts-fog-drift 80s ease-in-out infinite alternate; }
-@keyframes ts-fog-drift { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
-@media (prefers-reduced-motion: reduce) { .ts-fog { animation: none; } }
-/* 星盘: the west's violet stays at the edges, thinner, so the sky of the birth reads through it */
-.ts-page-star .ts-mist {
-  background:
-    radial-gradient(ellipse 55% 30% at 85% 4%, rgb(140 90 220 / 0.16), transparent 70%),
-    radial-gradient(ellipse 60% 32% at 6% 64%, rgb(90 60 180 / 0.1), transparent 70%),
-    radial-gradient(ellipse 120% 85% at 50% 42%, transparent 55%, rgb(0 0 0 / 0.45));
-}
-.ts-page-star .ts-motes { opacity: 0.35; }
-
-/* The sky of the birth (八字 and 星盘), held back, so the chart drawn over it leads. It and the
-   night over it are a little larger than the screen, so their edges never show as they move (useParallax) */
-:root[data-style] .birth-sky { opacity: 0.62; scale: 1.04; }
-:root[data-style] .ts-atmos { scale: 1.03; }
-/* 星盘's sky draws the Western figures across the whole page: fainter and unnamed, so they do not cross the words;
-   the zodiac's own are drawn in the wheel (.zodiac-figures) */
-:root[data-style='west'][data-theme] { --bs-figure: rgb(216 191 140 / 0.14); --bs-label: rgb(216 191 140 / 0); --bs-milky-alpha: 0.5; }
-
-/* 八字's sky of the birth in the east's warm light: the Milky Way and the stars warm, the 二十八宿 in gold */
-:root[data-style='east'][data-theme] {
-  --bs-star: #f3e2c2; --bs-star-alpha: 0.8; --bs-milky-alpha: 0.5;
-  --bs-mw-haze: #9a7650; --bs-mw-body: #d6b98a; --bs-mw-core: #f4e4c4; --bs-mw-grain: #ead6b0;
-  --bs-figure: rgb(216 191 140 / 0.24); --bs-label: rgb(216 191 140 / 0.4);
-}
+@keyframes gx-meteor { 0% { opacity: 0; translate: 0 0; } 15% { opacity: 1; } 100% { opacity: 0; translate: 380px 150px; } }
+@media print { .gx { display: none; } }
 
 /* The top bar, as an old plate's head: the mark and the name in gold; the pages as words, the one shown
    marked with a diamond rather than underlined; no rule under the bar. The lettering and the ◆ are 天书's
@@ -207,15 +143,15 @@
 /* (these three have data-ui but no data-style: they keep their own night, and take 天书's gold, type and panels) */
 /* The bar over the sky: nearly solid, with the gold hairline under it */
 :root[data-ui='tianshu'] .app.immersive .topbar {
-  background: linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat, rgb(9 13 26 / 0.86);
+  background: linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat, rgb(10 9 25 / 0.86);
 }
 /* Panels and bars solid enough that the sky never reads through their words; a gold hairline for an edge */
 :root[data-ui='tianshu'] .app.immersive :is(.imm-glass, .imm-panel:not(.closed), .imm-sheet) {
-  background: rgb(9 13 26 / 0.9); border-color: rgb(220 188 124 / 0.3); border-radius: 10px;
+  background: rgb(10 9 25 / 0.9); border-color: rgb(220 188 124 / 0.3); border-radius: 10px;
 }
-:root[data-ui='tianshu'] .app.immersive :is(.imm-when-pop, .sky-search-list, .sky-place-pop) { background: rgb(9 13 26 / 0.97); border-color: rgb(220 188 124 / 0.3); border-radius: 10px; }
-:root[data-ui='tianshu'] .app.immersive :is(.imm-panel-tab, .imm-zoom) { background: rgb(9 13 26 / 0.9); border-color: rgb(220 188 124 / 0.3); }
-:root[data-ui='tianshu'] .app.immersive .sky-search input { border-color: rgb(220 188 124 / 0.35); background: rgb(9 13 26 / 0.86); }
+:root[data-ui='tianshu'] .app.immersive :is(.imm-when-pop, .sky-search-list, .sky-place-pop) { background: rgb(10 9 25 / 0.97); border-color: rgb(220 188 124 / 0.3); border-radius: 10px; }
+:root[data-ui='tianshu'] .app.immersive :is(.imm-panel-tab, .imm-zoom) { background: rgb(10 9 25 / 0.9); border-color: rgb(220 188 124 / 0.3); }
+:root[data-ui='tianshu'] .app.immersive .sky-search input { border-color: rgb(220 188 124 / 0.35); background: rgb(10 9 25 / 0.86); }
 /* Titles as 天书 sets them: spaced and in gold, a fading hairline under a panel's head */
 :root[data-ui='tianshu'] .app.immersive :is(.section-title, .imm-panel-head h3) { font-weight: 500; letter-spacing: 0.24em; color: var(--accent); }
 :root[data-ui='tianshu'] .app.immersive .imm-panel:not(.closed) .imm-panel-head {
@@ -232,11 +168,6 @@
 }
 :root[data-ui='tianshu'] .app.immersive .sky-toolbar { text-shadow: 0 1px 3px rgb(2 3 8 / 0.9), 0 0 8px rgb(2 3 8 / 0.6); }
 :root[data-ui='tianshu'] .app.immersive .sky-toolbar .section-title { font-size: 15px; }
-@media (max-width: 600px) {
-  :root[data-ui='tianshu'] .app.immersive .sky-toolbar {
-    padding: 8px 10px; border: 1px solid rgb(220 188 124 / 0.3); border-radius: 10px; background: rgb(9 13 26 / 0.9); text-shadow: none;
-  }
-}
 /* 问事 takes the east's night (settings.ts applyStyle): its bar and buttons are the table's warm ink, not the sky's blue */
 :root[data-ui='tianshu'][data-style='east'] .app.page-oracle .topbar {
   background: linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat, rgb(20 14 10 / 0.9);
@@ -330,63 +261,70 @@
 :root[data-style] .section-title, :root[data-style] .chart-reading h3 { letter-spacing: 0.24em; color: var(--accent); font-weight: 500; }
 :root[data-style] .bazi-form { background: none; border: 0; box-shadow: none; }
 :root[data-style] .seg.small button.on { color: var(--accent); }
+:root[data-style] .seg.chart-view, :root[data-style] .seg.chart-view.chart-view button.on { box-shadow: none; }
+
+/* The light round a dial runs past its scene, never making the page wider */
+:root[data-style] body { overflow-x: hidden; overflow-x: clip; }
+/* Words that stand on the sky itself, outside a disc: a tight dark edge, so a star behind never breaks a
+   stroke */
+:root[data-style] :is(.bz-verse, .bz-margin, .bz-plain, .bz-pillars, .bz-links, .st-title, .st-elements, .st-three, .st-aspects, .today-scene, .tl-scene, .ts-cast) { text-shadow: 0 1px 4px rgb(4 5 14 / 0.9); }
 
 /* ---------- 八字 (BaziHero, BaziDial) ---------- */
 /* Lettered in 站酷小薇 (BaziHero imports it): slender, sharp-ended strokes, as 瘦金 has; the Latin stays in
    Cormorant. One weight only, so nothing here is set bold */
 .bazi-hero { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; font-family: var(--font-title); }
-.bazi-hero { position: relative; display: grid; justify-items: center; margin: 0 -16px; overflow: hidden; overflow: clip; }
+.bazi-hero { position: relative; display: grid; justify-items: center; margin: 0 -16px; }
 .bazi-hero-dial { width: min(600px, 112%); margin: -4px 0 -14px; }
-/* The dial: fine lines of gold light over a see-through plate, its edge softened into the fog; what the
-   chart does not use faint, its own glowing, the day pillar (the 日主's own) in gold */
+/* The dial: hairlines over a pane of dark glass (ChartPlate); what the chart does not use faint, its own in
+   flat gold. No fills, no glows: the only light is outside the disc */
 .bazi-dial { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-title); }
-.bazi-dial .bd-plate { fill: rgb(10 8 6 / 0.42); filter: blur(5px); }
-.bazi-dial .bd-ring { fill: none; stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 0.7; }
-.bazi-dial .bd-ring.strong { stroke-opacity: 0.85; stroke-width: 1.1; filter: drop-shadow(0 0 3px rgb(220 188 124 / 0.7)); }
-.bazi-dial .bd-ring.faint { stroke-opacity: 0.35; }
+
+.bazi-dial .bd-ring { fill: none; stroke: var(--ts-line); stroke-opacity: 0.2; stroke-width: 0.6; }
+
+.bazi-dial .bd-ring.faint { stroke-opacity: 0.12; }
 .bazi-dial .bd-ring.dotted { stroke-dasharray: 1 5; stroke-linecap: round; }
-.bazi-dial .bd-spoke { stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.5; }
-.bazi-dial .bd-tick { stroke: var(--accent); stroke-opacity: 0.32; stroke-width: 0.5; }
-.bazi-dial .bd-tick.major { stroke-opacity: 0.6; stroke-width: 0.7; }
+.bazi-dial .bd-spoke { stroke: var(--ts-line); stroke-opacity: 0.12; stroke-width: 0.5; }
+.bazi-dial .bd-tick { stroke: var(--ts-line); stroke-opacity: 0.3; stroke-width: 0.5; }
+.bazi-dial .bd-tick.major { stroke-opacity: 0.5; stroke-width: 0.7; }
 .bazi-dial .bd-turn { transform-origin: 300px 300px; animation: bd-turn 240s linear infinite; }
 @keyframes bd-turn { to { transform: rotate(360deg); } }
-/* The 六十甲子: faint, a hairline between them; the pillars' own glowing vermilion, the day's gold */
+/* The 六十甲子: faint, a hairline between them; the pillars' own in gold */
 .bazi-dial .bd-sector { fill: none; }
-.bazi-dial .bd-cell-line { stroke: var(--accent); stroke-opacity: 0.12; stroke-width: 0.5; }
-.bazi-dial .bd-jiazi text { text-anchor: middle; font-size: 13.5px; font-weight: 400; fill: var(--accent); fill-opacity: 0.24; }
+.bazi-dial .bd-cell-line { stroke: var(--ts-line); stroke-opacity: 0.09; stroke-width: 0.5; }
+.bazi-dial .bd-jiazi text { text-anchor: middle; font-size: 13.5px; font-weight: 400; fill: #d2cfee; fill-opacity: 0.55; }
 .bazi-dial .bd-jiazi.mine path { fill: none; }
-.bazi-dial .bd-jiazi.mine text { fill: #ffd9cc; fill-opacity: 1; filter: drop-shadow(0 0 3px #ff5a3c) drop-shadow(0 0 12px rgb(255 90 60 / 0.9)); }
-.bazi-dial .bd-jiazi.mine.day text { font-size: 15px; fill: #fff3d6; filter: drop-shadow(0 0 4px #e8c27a) drop-shadow(0 0 12px rgb(232 194 122 / 0.85)); }
-.bazi-dial .bd-pillar-name { text-anchor: middle; font-size: 12px; letter-spacing: 1px; fill: #f2b8a4; }
-.bazi-dial .bd-pillar-name.day { fill: var(--accent); font-size: 13px; }
+.bazi-dial .bd-jiazi.mine text { font-size: 17px; fill: var(--accent); fill-opacity: 1; }
+
+.bazi-dial .bd-pillar-name { text-anchor: middle; font-size: 14px; letter-spacing: 1px; fill: #f3e2ba; transform-origin: 300px 300px; transform: scale(1.045); }
+
 /* The 地支: letters only, faint; those the pillars stand on lit */
 .bazi-dial .bd-branch rect { fill: none; }
-.bazi-dial .bd-branch text { text-anchor: middle; font-size: 20px; font-weight: 400; fill: var(--accent); fill-opacity: 0.38; }
-.bazi-dial .bd-branch.mine text { fill: #fff0d8; fill-opacity: 1; filter: drop-shadow(0 0 6px rgb(220 188 124 / 0.9)); }
-/* From each pillar's 甲子 to the heart: dashed vermilion light; the day's a solid line of gold */
-.bazi-dial .bd-thread { stroke: #ffb19c; stroke-width: 0.6; stroke-dasharray: 2 4; filter: drop-shadow(0 0 3px #e0503a); }
-.bazi-dial .bd-thread.day { stroke: #f3d9a0; stroke-width: 1; stroke-dasharray: none; filter: drop-shadow(0 0 4px rgb(232 194 122 / 0.9)); }
-.bazi-dial .bd-month-line { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--ts-glow)); }
+.bazi-dial .bd-branch text { text-anchor: middle; font-size: 22px; font-weight: 400; fill: #c9c4dc; fill-opacity: 0.8; }
+.bazi-dial .bd-branch.mine text { font-size: 28px; fill: var(--accent); fill-opacity: 1; }
+/* From each pillar's 甲子 to the heart: fine and dashed; the day's a solid line of gold */
+.bazi-dial .bd-thread { stroke: var(--ts-line); stroke-opacity: 0.4; stroke-width: 0.5; stroke-dasharray: 2 4; }
+.bazi-dial .bd-thread.day { stroke: var(--accent); stroke-opacity: 0.5; stroke-width: 0.6; stroke-dasharray: none; }
+.bazi-dial .bd-month-line { fill: none; stroke: var(--accent); stroke-opacity: 0.8; stroke-width: 0.9; stroke-linecap: round; }
 .bazi-dial .bd-note { font-size: 11.5px; letter-spacing: 2px; text-anchor: middle; fill: currentColor; }
 .bazi-dial .bd-month .bd-note { fill: var(--accent); }
 .bazi-dial .bd-link { fill: currentColor; }
-.bazi-dial .bd-link-line { fill: none; stroke: currentColor; stroke-width: 1; stroke-opacity: 0.9; filter: drop-shadow(0 0 3px currentColor); }
+.bazi-dial .bd-link-line { fill: none; stroke: currentColor; stroke-width: 0.7; stroke-opacity: 0.6; }
 .bazi-dial .bd-link.soft .bd-link-line { stroke-dasharray: 3 4; stroke-opacity: 0.7; }
-/* The names, with a dark edge, so a line under them does not cross their letters */
-.bazi-dial .bd-link-name { font-size: 11.5px; letter-spacing: 1.5px; text-anchor: middle; fill: currentColor; paint-order: stroke; stroke: rgb(10 8 6 / 0.9); stroke-width: 3.2px; stroke-linejoin: round; }
-/* The heart: a ring of light, the 日主 in it */
-.bazi-dial .bd-heart { fill: rgb(10 8 6 / 0.62); stroke: var(--accent); stroke-width: 1; filter: drop-shadow(0 0 8px rgb(220 188 124 / 0.8)); }
-.bazi-dial .bd-heart-line { fill: none; stroke: var(--accent); stroke-opacity: 0.3; }
-.bazi-dial .bd-day-master { font-size: 78px; font-weight: 400; text-anchor: middle; fill: var(--text); color: var(--text); filter: drop-shadow(0 0 16px rgb(235 227 207 / 0.6)); }
+.bazi-dial .bd-link-name { font-size: 13px; letter-spacing: 1.5px; text-anchor: middle; fill: currentColor; }
+/* The eight trigrams about the heart (后天), and the 日主 written with a brush */
+.bazi-dial .bd-trigrams path { fill: none; stroke: var(--accent); stroke-opacity: 0.5; stroke-width: 2.2; }
+.bazi-dial .bd-trigrams text { font-size: 12px; text-anchor: middle; fill: #d9cdea; fill-opacity: 0.7; }
+
+.bazi-dial .bd-day-master { font-family: 'Ma Shan Zheng', 'XiaoWei Hui', 'ZCOOL XiaoWei', serif; font-size: 190px; font-weight: 400; text-anchor: middle; fill: #ead6a8; color: #ead6a8; filter: url(#bd-dry); }
 /* The chart's own breathe, slowly: the pillars' 甲子 and the 日主 */
 .bazi-dial :is(.bd-jiazi.mine text, .bd-day-master) { animation: bd-breathe 5s ease-in-out infinite alternate; }
 .bazi-dial .bd-jiazi.mine.day text { animation-delay: -2.5s; }
 @keyframes bd-breathe { from { opacity: 0.78; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bazi-dial :is(.bd-jiazi.mine text, .bd-day-master) { animation: none; } }
 /* 此刻 on the rim: a small light, breathing */
-.bazi-dial .bd-now { color: #f6deb0; }
-.bazi-dial .bd-now circle { fill: currentColor; filter: drop-shadow(0 0 5px currentColor); animation: bd-breathe-dot 4s ease-in-out infinite alternate; }
-.bazi-dial .bd-now .bd-note { font-size: 10px; opacity: 0.75; }
+.bazi-dial .bd-now { color: var(--muted); }
+.bazi-dial .bd-now circle { fill: currentColor; animation: bd-breathe-dot 4s ease-in-out infinite alternate; }
+.bazi-dial .bd-now .bd-note { font-size: 10px; fill: var(--text); }
 @keyframes bd-breathe-dot { from { opacity: 0.5; } to { opacity: 1; } }
 /* 起盘's first layer: the 日主 written, its outline drawn and then filled */
 .bazi-hero[data-stage='1'] .bazi-dial .bd-day-master { stroke: currentColor; stroke-width: 0.8; stroke-dasharray: 320; animation: bd-write 1.1s ease-out both; }
@@ -407,7 +345,7 @@
 /* Words set down the page in columns, right to left */
 .bz-verse, .bz-margin { writing-mode: vertical-rl; display: flex; flex-direction: column; font-family: var(--font-title); letter-spacing: 0.3em; line-height: 1.5; }
 .bz-verse { gap: 12px; margin: 4px 0 18px; }
-.bz-verse b { font-size: 30px; font-weight: 400; color: var(--accent); text-shadow: 0 0 18px rgb(220 188 124 / 0.35); }
+.bz-verse b { font-family: 'Ma Shan Zheng', 'XiaoWei Hui', 'ZCOOL XiaoWei', serif; font-size: 46px; font-weight: 400; line-height: 1.25; letter-spacing: 0.12em; color: #ead6a8; }
 .bz-verse span { font-size: 16px; color: var(--text); }
 .bz-verse small { font-size: 13px; color: var(--muted); }
 .bz-margin { order: 9; gap: 10px; margin-top: 18px; font-size: 14px; color: var(--muted); }
@@ -430,8 +368,8 @@
 .bz-pillars small { font-size: 12px; letter-spacing: 0.3em; color: var(--muted); }
 .bz-pillars .dm { position: relative; }
 .bz-pillars .dm small { color: var(--accent); }
-.bz-pillars .dm::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg); background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.bz-pillars b { font-family: var(--font-title); font-size: 40px; font-weight: 400; line-height: 1.1; text-shadow: 0 0 16px currentColor; }
+.bz-pillars .dm::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg); background: var(--accent); }
+.bz-pillars b { font-family: var(--font-title); font-size: 46px; font-weight: 400; line-height: 1.1; }
 .bz-pillars > div > small + b { margin-top: 6px; }
 .bz-links { display: grid; justify-items: center; gap: 4px; margin-top: 16px; font-family: var(--font-title); font-size: 13px; letter-spacing: 0.2em; color: var(--muted); text-align: center; }
 .bz-links span:first-child { color: var(--text); }
@@ -447,6 +385,12 @@
   :root[lang='en'] .bz-margin { align-items: flex-start; max-width: 330px; text-align: left; text-wrap: balance; }
   :root[lang='en'] .bz-margin .bazi-moment ul { justify-content: flex-start; }
 }
+/* On a phone the dial comes first and the words under it */
+@container main (max-width: 739.98px) {
+  .bazi-scene .bazi-hero-dial { order: -1; }
+  .bz-verse { margin: 20px 0 4px; }
+  .bz-verse b { font-size: 42px; }
+}
 /* A narrower column (a smaller window, or the 解读 drawer open beside it): in English the lines at the top
    corners would reach the dial's ring, so they wrap shorter and the dial gives them room */
 @container main (min-width: 740px) and (max-width: 1039.98px) {
@@ -458,72 +402,79 @@
 /* ---------- 时间轴 (TimelineScene): one life as a long scroll, in 八字's places ---------- */
 .tl-head .birth-chip { margin-left: auto; }
 .timeline-page .card.scene .tl-head { justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 0; }
-.tl-scene { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; --tl-xian: #b99be8; position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; font-family: var(--font-title); }
+.tl-scene { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; --tl-xian: var(--violet); position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; font-family: var(--font-title); }
 /* The scroll keeps its size on a phone and slides sideways */
 .tl-scroll-scene { width: 100%; overflow-x: auto; scrollbar-width: none; }
 .tl-scroll-scene::-webkit-scrollbar { display: none; }
 .tl-scroll-svg { display: block; width: 100%; min-width: 760px; height: auto; overflow: visible; color: var(--accent); }
 .tl-scroll-svg text { font-family: var(--font-title); text-anchor: middle; fill: var(--text); }
 .tl-scroll-svg :is(.tl-s-yun, .tl-s-xian) .tl-s-name { font-size: 12px; letter-spacing: 0.2em; text-anchor: end; fill: var(--muted); }
-.tl-s-axis line:not(.rule) { stroke: rgb(220 188 124 / 0.4); stroke-width: 0.6; }
+.tl-s-axis line:not(.rule) { stroke: rgb(206 198 240 / 0.4); stroke-width: 0.6; }
 .tl-s-axis line.major { stroke-width: 1; }
 .tl-s-axis .rule { stroke-width: 1.2; }
-.tl-s-decade text { font-size: 13px; fill: rgb(235 227 207 / 0.6); }
+.tl-s-decade text { font-size: 13px; fill: rgb(243 239 250 / 0.6); }
 .tl-scroll-svg .tl-s-decade .age { font-size: 11px; fill: var(--muted); }
-.tl-s-meets rect { fill: rgb(220 188 124 / 0.07); }
+.tl-s-meets rect { fill: rgb(230 205 152 / 0.07); }
 .tl-s-halo { color: var(--accent); }
 /* 大运 in gold over the line, 大限 in 紫微's violet under it; the ones this year falls in, lit */
 .tl-s-yun path, .tl-s-xian path { fill: none; stroke-width: 0.8; }
-.tl-s-yun path { stroke: rgb(220 188 124 / 0.32); }
-.tl-s-xian path { stroke: rgb(185 155 232 / 0.32); }
-.tl-scroll-svg :is(.tl-s-yun, .tl-s-xian) text { font-size: 18px; letter-spacing: 0.12em; fill: rgb(235 227 207 / 0.8); }
+.tl-s-yun path { stroke: rgb(206 198 240 / 0.32); }
+.tl-s-xian path { stroke: rgb(185 168 218 / 0.32); }
+.tl-scroll-svg :is(.tl-s-yun, .tl-s-xian) text { font-size: 18px; letter-spacing: 0.12em; fill: rgb(243 239 250 / 0.8); }
 .tl-scroll-svg .tl-s-xian text { font-size: 15px; }
 .tl-s-yun .child path { stroke-dasharray: 2 3; }
 .tl-scroll-svg .tl-s-yun .child text { font-size: 12px; fill: var(--muted); }
 .tl-s-yun .on path { stroke: var(--accent); stroke-width: 1.4; }
-.tl-s-yun .on rect { fill: rgb(220 188 124 / 0.18); }
-.tl-scroll-svg .tl-s-yun .on text { font-size: 30px; fill: var(--accent); filter: drop-shadow(0 0 10px rgb(220 188 124 / 0.5)); }
+.tl-s-yun .on rect { fill: rgb(230 205 152 / 0.18); }
+.tl-scroll-svg .tl-s-yun .on text { font-size: 30px; fill: var(--accent); }
 .tl-s-xian .on path { stroke: var(--tl-xian); stroke-width: 1.4; }
-.tl-s-xian .on rect { fill: rgb(185 155 232 / 0.16); }
-.tl-scroll-svg .tl-s-xian .on text { font-size: 21px; fill: #d6c2f5; filter: drop-shadow(0 0 8px rgb(185 155 232 / 0.5)); }
+.tl-s-xian .on rect { fill: rgb(185 168 218 / 0.16); }
+.tl-scroll-svg .tl-s-xian .on text { font-size: 21px; fill: var(--violet); }
 /* The slow planets: Saturn gold, Uranus pale blue, Jupiter's return a ring */
-.tl-s-planets circle { fill: #e8c88a; }
-.tl-s-planets .uranusOpposition { fill: #9fe0ea; }
-.tl-s-planets .jupiterReturn { fill: var(--bg); stroke: rgb(220 188 124 / 0.7); stroke-width: 1; }
-.tl-s-planets .own { fill: rgb(235 227 207 / 0.4); }
-.tl-scroll-svg .tl-s-close { font-size: 12px; letter-spacing: 0.1em; text-anchor: start; fill: #e8c88a; }
+.tl-s-planets circle { fill: var(--earth); }
+.tl-s-planets .uranusOpposition { fill: var(--water); }
+.tl-s-planets .jupiterReturn { fill: var(--bg); stroke: rgb(206 198 240 / 0.7); stroke-width: 1; }
+.tl-s-planets .own { fill: rgb(243 239 250 / 0.4); }
+.tl-scroll-svg .tl-s-close { font-size: 12px; letter-spacing: 0.1em; text-anchor: start; fill: var(--earth); }
 /* This year: a needle of light */
-.tl-s-now line { stroke: #f3dfb0; stroke-width: 0.8; }
-.tl-s-now .glow { stroke: var(--accent); stroke-width: 3; opacity: 0.7; filter: blur(3px); }
-.tl-s-now rect { fill: #f3dfb0; filter: drop-shadow(0 0 5px var(--accent)); }
+.tl-s-now line { stroke: var(--accent); stroke-width: 0.8; }
+.tl-s-now .glow { display: none; }
+.tl-s-now rect { fill: var(--accent); }
 .tl-scroll-svg .tl-s-now text { font-size: 12px; letter-spacing: 0.3em; fill: var(--accent); }
 /* At the foot: what comes next */
 .tl-soon { display: grid; justify-items: center; gap: 4px; margin-top: 16px; font-size: 13px; letter-spacing: 0.2em; color: var(--muted); }
 .tl-soon span:first-child { color: var(--text); }
-.tl-ink { display: none; }
 @container main (min-width: 740px) {
   .tl-scene { min-height: 730px; align-content: start; }
   .tl-scroll-scene { margin-top: 300px; }
   .tl-soon { position: absolute; left: 3%; bottom: 14px; justify-items: start; margin: 0; }
-  /* the 大运 now, brushed large and faint over the page */
-  .tl-ink {
-    display: block; position: absolute; left: 50%; top: 10px; translate: -50% 0; pointer-events: none; user-select: none; white-space: nowrap;
-    font-family: 'Ma Shan Zheng', serif; font-size: 240px; line-height: 1; color: #e8d6b0; opacity: 0.05; mix-blend-mode: screen;
-  }
 }
 @container main (min-width: 740px) { .bz-links.tl-meets { max-width: 380px; } }
-@container main (min-width: 1060px) { .bz-note.tl-note { right: auto; left: calc(3% + 110px); top: 8px; bottom: auto; } }
 
 /* ---------- 七政四余 (QizhengView): the sky's round chart in gold light, in 八字's places ---------- */
 :root[data-style] #qizheng-chart.scene .qz-toolbar { justify-content: flex-end; }
-:root[data-style] .qz-wheel { --z-east: #79c08e; --z-south: #ef6b55; --z-west: #e9dfc8; --z-north: #7aa3e6; font-family: var(--font-title); }
-:root[data-style] .qz-wheel .qz-plate { fill: rgb(10 8 6 / 0.42); filter: blur(5px); }
-:root[data-style] .qz-wheel .qz-ring.strong { filter: drop-shadow(0 0 3px rgb(220 188 124 / 0.7)); }
-:root[data-style] .qz-mansion.lit text { filter: drop-shadow(0 0 5px currentColor); }
-:root[data-style] .qz-body .qz-dot { filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 9px currentColor); }
-:root[data-style] .qz-body .qz-char { filter: drop-shadow(0 0 7px currentColor); }
-:root[data-style] .qz-body .qz-thread { filter: drop-shadow(0 0 3px currentColor); }
-:root[data-style] .qz-wheel .qz-heart { fill: rgb(10 8 6 / 0.7); filter: drop-shadow(0 0 8px rgb(220 188 124 / 0.8)); }
+:root[data-style] .qz-wheel { --z-east: var(--wood); --z-south: var(--fire); --z-west: var(--metal); --z-north: var(--water); font-family: var(--font-title); }
+
+:root[data-style] .qz-wheel .qz-ring { stroke: var(--ts-line); stroke-opacity: 0.18; stroke-width: 0.6; }
+:root[data-style] .qz-wheel .qz-ring.heart { stroke-opacity: 0.3; }
+:root[data-style] .qz-wheel .qz-ring.faint { stroke-opacity: 0.14; }
+:root[data-style] .qz-wheel .qz-ci line, :root[data-style] .qz-mansion line { stroke: var(--ts-line); stroke-opacity: 0.2; }
+:root[data-style] .qz-mansion text { fill: #c9c4dc; fill-opacity: 0.62; }
+/* A 宿 with a body in it: a thin arc of its quarter's colour along the rim, no wash */
+:root[data-style] .qz-mansion.lit path { fill: transparent; }
+:root[data-style] .qz-mansion .qz-edge { fill: none; stroke: currentColor; stroke-opacity: 0.9; stroke-width: 1.5; }
+:root[data-style] .qz-mansion.lit text { fill: currentColor; fill-opacity: 1; }
+:root[data-style] .qz-body .qz-thread { stroke-opacity: 0.5; stroke-width: 0.6; }
+:root[data-style] .qz-body.four .qz-thread { stroke-dasharray: 1.5 4; stroke-opacity: 0.34; }
+/* Round the wheel, the asterisms of those 宿 as the old charts draw them */
+.qz-sky > g { color: var(--z-north); }
+.qz-sky > .z-east { color: var(--z-east); } .qz-sky > .z-south { color: var(--z-south); } .qz-sky > .z-west { color: var(--z-west); }
+.qz-sky path { fill: none; stroke: currentColor; stroke-opacity: 0.55; stroke-width: 0.8; }
+.qz-sky circle { fill: currentColor; fill-opacity: 0.95; }
+.qz-sky text { font-size: 13px; text-anchor: middle; fill: currentColor; }
+@container main (max-width: 739.98px) { .qz-sky { display: none; } }
+/* Beside the 详细 table there is no room for them */
+.qz-detail-wheel .qz-sky { display: none; }
 :root[data-style] .qz-wheel .qz-heart-name { fill: var(--accent); }
 :root[data-style] :is(.qz-scene, .qz-table, .qz-notes) { font-family: var(--font-title); }
 /* The bodies' lights breathe slowly (opacity only) */
@@ -535,8 +486,8 @@
 :root[lang='en'] .qz-seven em { writing-mode: horizontal-tb; letter-spacing: 0.04em; }
 .qz-four { max-width: 320px; }
 .qz-four > span:first-child { font-size: 14px; letter-spacing: 0.3em; color: var(--accent); }
-.qz-four-row b { margin-inline-end: 10px; font-weight: 400; font-size: 17px; color: #c3a5f0; text-shadow: 0 0 10px rgb(195 165 240 / 0.5); }
-.qz-four small { margin-top: 6px; font-size: 11px; line-height: 1.7; letter-spacing: 0.08em; }
+.qz-four-row b { margin-inline-end: 10px; font-weight: 400; font-size: 17px; color: var(--violet); }
+.qz-four small { margin-top: 6px; font-size: 11px; line-height: 1.7; letter-spacing: 0.08em; color: var(--text); }
 .qz-scene .bazi-hero-dial { width: min(620px, 100%); }
 
 /* 简洁 ↔ 详细 (smoothUpdate 'chart-view'): the scene and the full chart crossfade */
@@ -563,6 +514,11 @@
 
 .ts-kicker { font-family: 'Cormorant Garamond', var(--font-title); font-size: 12px; letter-spacing: 0.5em; text-transform: uppercase; color: var(--accent); margin-left: 0.5em; }
 
+/* A body or a star in a chart (chartParts Spark): a point and four hairs */
+.spark path { fill: none; stroke: currentColor; stroke-opacity: 0.75; stroke-width: 0.6; }
+.spark circle { fill: #fbf7ee; }
+.zw-sf .spark { color: var(--accent); }
+
 /* ---------- 紫微 ---------- */
 /* Lettered in 站酷小薇, as 八字's scene is (ZiweiView imports it); one weight, so nothing set bold */
 :root[data-style] #ziwei-board { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; }
@@ -572,61 +528,67 @@
    about the pole, drawn as the 八字 dial is, in fine lines of gold light */
 #ziwei-board.scene .zw-toolbar { justify-content: flex-end; }
 .zw-wheel { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-title); }
-.zw-wheel .zw-plate { fill: rgb(10 8 6 / 0.42); filter: blur(5px); }
-.zw-wheel .zw-ring { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 0.7; }
-.zw-wheel .zw-ring.strong { stroke-opacity: 0.85; stroke-width: 1.1; filter: drop-shadow(0 0 3px rgb(220 188 124 / 0.7)); }
-.zw-wheel .zw-tick { stroke: var(--accent); stroke-opacity: 0.32; stroke-width: 0.5; }
-.zw-wheel .zw-tick.major { stroke-opacity: 0.6; stroke-width: 0.7; }
+
+.zw-wheel .zw-ring { fill: none; stroke: var(--ts-line); stroke-opacity: 0.18; stroke-width: 0.6; }
+
+.zw-wheel .zw-tick { stroke: var(--ts-line); stroke-opacity: 0.3; stroke-width: 0.5; }
+.zw-wheel .zw-tick.major { stroke-opacity: 0.5; stroke-width: 0.7; }
 .zw-wheel .zw-turn { transform-origin: 300px 300px; animation: bd-turn 240s linear infinite; }
-.zw-wheel .zw-spoke { stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.6; }
+.zw-wheel .zw-spoke { stroke: var(--ts-line); stroke-opacity: 0.13; stroke-width: 0.5; }
 /* A palace: its name round the rim, its main stars within; pointed at, its 三方四正 lit */
 .zw-sector { cursor: pointer; outline: none; transition: opacity 0.5s ease; }
 .zw-sector .zw-cell { fill: transparent; transition: fill 0.3s ease; }
-.zw-sector:is(:hover, :focus-visible) .zw-cell { fill: rgb(220 188 124 / 0.06); }
-.zw-sector .zw-name { font-size: 15px; letter-spacing: 3px; fill: var(--muted); }
-.zw-sector:is(.sf-self, .sf-opposite, .sf-trine, .lit) .zw-name { fill: var(--accent); filter: drop-shadow(0 0 5px rgb(220 188 124 / 0.8)); }
-.zw-sector.soul .zw-cell { fill: rgb(224 80 58 / 0.16); }
-.zw-sector.soul .zw-name { fill: #ff8a73; filter: drop-shadow(0 0 6px #e0503a); }
-.zw-wheel.sf-on .zw-sector:not(.sf-self, .sf-opposite, .sf-trine),
+.zw-sector:is(:hover, :focus-visible) .zw-cell { fill: rgb(230 205 152 / 0.06); }
+.zw-sector .zw-name { font-size: 16px; letter-spacing: 3px; fill: #c9c4dc; fill-opacity: 0.7; }
+.zw-sector:is(.sf-self, .sf-opposite, .sf-trine, .lit) .zw-name { fill: var(--accent); fill-opacity: 1; }
+.zw-sector.soul .zw-cell { fill: transparent; }
+.zw-sector.soul .zw-name { font-size: 19px; fill: var(--accent); fill-opacity: 1; }
+/* The 命宫 and its 三方四正: a thin arc of gold along the rim, no wash */
+.zw-edge { fill: none; stroke: var(--accent); stroke-opacity: 0; stroke-width: 1; }
+.zw-sector:is(.sf-opposite, .sf-trine, .lit) .zw-edge { stroke-opacity: 0.5; }
+.zw-sector:is(.soul, .sf-self) .zw-edge { stroke-opacity: 0.95; stroke-width: 1.8; }
+.zw-wheel.sf-picked .zw-sector:not(.sf-self, .sf-opposite, .sf-trine),
 .zw-wheel.pt-on .zw-sector:not(.lit) { opacity: 0.42; }
 /* The palace picked (not the 命宫's resting light): a fine gold line round its cell and a faint wash, its
    name a shade brighter than its 三方四正's, in the chart's own quiet light */
-.zw-wheel.sf-picked .zw-sector.sf-self .zw-cell { fill: rgb(220 188 124 / 0.07); stroke: rgb(220 188 124 / 0.6); stroke-width: 0.9; }
-.zw-wheel.sf-picked .zw-sector.soul.sf-self .zw-cell { fill: rgb(224 80 58 / 0.2); stroke: rgb(255 138 115 / 0.55); }
+.zw-wheel.sf-picked .zw-sector.sf-self .zw-cell { fill: rgb(206 198 240 / 0.07); stroke: rgb(206 198 240 / 0.6); stroke-width: 0.9; }
+.zw-wheel.sf-picked .zw-sector.soul.sf-self .zw-cell { fill: rgb(230 205 152 / 0.2); stroke: rgb(230 205 152 / 0.55); }
 .zw-wheel.sf-picked .zw-sector.sf-self .zw-name { fill: #ecd9ac; }
 /* Its 三方四正: the same line and wash, a step fainter */
-.zw-wheel.sf-picked .zw-sector:is(.sf-opposite, .sf-trine) .zw-cell { fill: rgb(220 188 124 / 0.035); stroke: rgb(220 188 124 / 0.3); stroke-width: 0.7; }
-.zw-wheel.sf-picked .zw-sector:is(.sf-opposite, .sf-trine) .zw-name { filter: drop-shadow(0 0 4px rgb(220 188 124 / 0.6)); }
-.zw-star text { font-weight: 400; fill: var(--text); filter: drop-shadow(0 0 6px rgb(235 227 207 / 0.3)); }
-.zw-mut rect { fill: var(--good); filter: drop-shadow(0 0 4px currentColor); }
-.zw-mut.wm-禄 { color: #3d8d5a; } .zw-mut.wm-禄 rect { fill: #3d8d5a; }
-.zw-mut.wm-权 { color: #8a4fbf; } .zw-mut.wm-权 rect { fill: #8a4fbf; }
-.zw-mut.wm-科 { color: var(--water); } .zw-mut.wm-科 rect { fill: var(--water); }
-.zw-mut.wm-忌 { color: var(--bad); } .zw-mut.wm-忌 rect { fill: var(--bad); }
-.zw-star .zw-mut text { fill: #fff; filter: none; }
-.zw-star .zw-mut:is(.wm-禄, .wm-科, .wm-忌) text { fill: var(--on-accent); }
+.zw-wheel.sf-picked .zw-sector:is(.sf-opposite, .sf-trine) .zw-cell { fill: rgb(206 198 240 / 0.035); stroke: rgb(206 198 240 / 0.3); stroke-width: 0.7; }
+.zw-star text { font-weight: 400; fill: var(--text); }
+.zw-sector.soul .zw-star > text { fill: var(--accent) !important; }
+/* 四化: a small open box in its own pigment */
+.zw-mut rect { fill: none; stroke: currentColor; stroke-opacity: 0.6; stroke-width: 0.7; }
+.zw-star .zw-mut text { fill: currentColor; }
+.zw-mut.wm-禄 { color: var(--wood); } .zw-mut.wm-权 { color: var(--violet); } .zw-mut.wm-科 { color: var(--water); } .zw-mut.wm-忌 { color: var(--fire); }
 .zw-wheel .zw-empty { font-size: 12px; letter-spacing: 2px; fill: var(--muted); opacity: 0.6; }
 /* 三方四正 as light, and the pole at the heart */
-.zw-sf polygon, .zw-sf line { fill: rgb(220 188 124 / 0.05); stroke: #f0d9a6; stroke-opacity: 0.85; stroke-width: 1.2; filter: drop-shadow(0 0 5px rgb(220 188 124 / 0.75)); }
-.zw-sf line { stroke-opacity: 0.7; stroke-dasharray: 4 5; }
-.zw-heart { fill: rgb(10 8 6 / 0.7); stroke: var(--accent); stroke-width: 1; filter: drop-shadow(0 0 8px rgb(220 188 124 / 0.8)); }
-.zw-pole { fill: #fff3d6; filter: drop-shadow(0 0 4px #fff3d6) drop-shadow(0 0 10px rgb(255 243 214 / 0.7)); animation: bd-breathe-dot 4s ease-in-out infinite alternate; }
-.zw-pole-name { font-size: 13px; letter-spacing: 4px; fill: var(--accent); opacity: 0.8; }
+.zw-sf polygon, .zw-sf line { fill: none; stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.7; }
+.zw-sf line { stroke: var(--ts-line); stroke-opacity: 0.3; stroke-width: 0.6; stroke-dasharray: 4 5; }
+
+.zw-pole { color: var(--metal); animation: bd-breathe-dot 4s ease-in-out infinite alternate; }
+.zw-pole-name { font-size: 13px; letter-spacing: 4px; fill: #b9b3d2; }
+/* 紫微垣 at the heart, as the old charts draw it: the two walls, 北斗, the officials between */
+.zw-enclosure path { fill: none; stroke: #d9cdea; stroke-opacity: 0.34; stroke-width: 0.5; }
+.zw-enclosure circle { fill: #d9cdea; fill-opacity: 0.55; }
+.zw-enclosure .wall path { stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 0.9; }
+.zw-enclosure .wall circle { fill: var(--accent); fill-opacity: 0.95; }
+.zw-enclosure .dipper path { stroke: #f0e9dc; stroke-opacity: 0.6; stroke-width: 0.9; }
+.zw-enclosure .dipper circle { fill: #f0e9dc; fill-opacity: 0.95; }
 @media (prefers-reduced-motion: reduce) { .zw-wheel :is(.zw-turn, .zw-pole) { animation: none; } }
 /* The 生年四化 at the foot, as 八字's pillars stand: the 化, its tag, the star, the palace it is in */
-.zw-four i { margin: 6px 0 4px; padding: 0 4px; font-style: normal; font-size: 12px; line-height: 1.5; border-radius: 2px; box-shadow: 0 0 8px currentColor; }
+.zw-four i { margin: 6px 0 4px; padding: 0 4px; font-style: normal; font-size: 12px; line-height: 1.5; border-radius: 2px; }
 .zw-four em { margin-top: 8px; font-style: normal; font-size: 11px; letter-spacing: 0.3em; color: var(--muted); }
 /* The 格局, each lighting its palaces when pointed at */
 .zw-pattern-name { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 20px; letter-spacing: 0.3em; color: var(--accent); }
-.zw-pattern-name:is(:hover, .on) { text-shadow: 0 0 12px var(--ts-glow); }
 :root[data-style] .zw-toolbar { gap: 8px 16px; }
 /* The board: no plate, hairlines between the palaces */
 :root[data-style] .ziwei-board { background: none; border: 0; border-radius: 0; gap: 0; overflow: visible; }
 /* Fine lines of gold between the palaces, as the 八字 compass is drawn; the 命宫 with a vermilion glow inside */
-:root[data-style] .palace { background: none; border: 0.5px solid rgb(220 188 124 / 0.2); }
-:root[data-style] .palace.soul { box-shadow: inset 0 0 28px rgb(224 80 58 / 0.22); }
-:root[data-style] .palace.soul .palace-name { color: #ff8a73; text-shadow: 0 0 10px var(--ts-vermilion); }
-:root[data-style] .stars-major .star-name { text-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent); }
+:root[data-style] .palace { background: none; border: 0.5px solid rgb(206 198 240 / 0.2); }
+:root[data-style] .palace.soul { box-shadow: inset 0 0 0 1px rgb(230 205 152 / 0.6); }
+:root[data-style] .palace.soul .palace-name { color: var(--fire); }
 :root[data-style] .stars-major, :root[data-style] .stars-minor { gap: 3px 12px; }
 :root[data-style] .palace { padding: 9px 9px 8px; }
 @container zw (max-width: 620px) {
@@ -635,9 +597,11 @@
   :root[data-style] .palace-stars .tip-label { line-height: 1.16; }
 }
 :root[data-style] .palace-name { letter-spacing: 0.12em; }
-:root[data-style] .mutagen { border-radius: 2px; box-shadow: 0 0 8px currentColor; }
-:root[data-style] .m-禄 { color: var(--on-accent); background: #3d8d5a; }
-:root[data-style] .m-忌 { color: var(--on-accent); }
+:root[data-style] .mutagen { border: 1px solid color-mix(in srgb, currentColor 60%, transparent); border-radius: 2px; background: none; }
+:root[data-style] .m-权 { color: var(--violet); }
+:root[data-style] .m-科 { color: var(--water); }
+:root[data-style] .m-禄 { color: var(--wood); }
+:root[data-style] .m-忌 { color: var(--fire); }
 /* The heart of the board: a ring sized to the space it has, the chart's particulars inside it */
 :root[data-style] .ziwei-center {
   position: relative; background: none; isolation: isolate; container-type: size;
@@ -645,9 +609,9 @@
 }
 :root[data-style] .ziwei-center::before {
   content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 94cqmin; aspect-ratio: 1; transform: translate(-50%, -50%);
-  border-radius: 50%; border: 1px solid rgb(220 188 124 / 0.4);
-  box-shadow: 0 0 12px rgb(220 188 124 / 0.35), inset 0 0 0 7px rgb(10 8 7 / 0.4), inset 0 0 0 8px rgb(220 188 124 / 0.14);
-  background: rgb(10 8 6 / 0.5);
+  border-radius: 50%; border: 1px solid rgb(206 198 240 / 0.24);
+  box-shadow: 0 0 12px rgb(206 198 240 / 0.35), inset 0 0 0 7px rgb(6 7 18 / 0.4), inset 0 0 0 8px rgb(206 198 240 / 0.14);
+  background: rgb(6 7 18 / 0.5);
 }
 :root[data-style] .ziwei-center .zc-birth, :root[data-style] .ziwei-center .zc-extra { display: none; }
 :root[data-style] .zc-title { justify-content: center; font-size: clamp(13px, 7cqmin, 18px); letter-spacing: 0.12em; }
@@ -662,24 +626,22 @@
 }
 
 /* 三方四正 as light: the triangle glowing, the 对宫 dashed */
-:root[data-style] .sf-lines polygon, :root[data-style] .sf-lines line { stroke: #f0d9a6; stroke-opacity: 0.85; stroke-width: 1.2; fill: rgb(220 188 124 / 0.06); }
-:root[data-style] .sf-lines { filter: drop-shadow(0 0 5px rgb(220 188 124 / 0.75)); }
+:root[data-style] .sf-lines polygon, :root[data-style] .sf-lines line { stroke: var(--accent); stroke-opacity: 0.5; stroke-width: 0.9; fill: none; }
 :root[data-style] .palace.sf-self, :root[data-style] .palace.sf-opposite, :root[data-style] .palace.sf-trine { box-shadow: none; }
-:root[data-style] .palace.sf-self .palace-name, :root[data-style] .palace.sf-opposite .palace-name, :root[data-style] .palace.sf-trine .palace-name { color: var(--accent); text-shadow: 0 0 10px var(--ts-glow); }
-:root[data-style] .palace.soul.sf-self .palace-name { color: #ff8a73; }
+:root[data-style] .palace.sf-self .palace-name, :root[data-style] .palace.sf-opposite .palace-name, :root[data-style] .palace.sf-trine .palace-name { color: var(--accent); }
+:root[data-style] .palace.soul.sf-self .palace-name { color: var(--fire); }
 :root[data-style] .sf-active:not(.sf-resting) .palace:not(.sf-self, .sf-opposite, .sf-trine) { opacity: 0.38; }
 /* The palace picked: a fine gold line round it and a faint wash, its name a shade brighter */
-:root[data-style] .sf-active:not(.sf-resting) .palace.sf-self { box-shadow: inset 0 0 0 1px rgb(220 188 124 / 0.5); background-color: rgb(220 188 124 / 0.05); }
-:root[data-style] .sf-active:not(.sf-resting) .palace.soul.sf-self { box-shadow: inset 0 0 0 1px rgb(255 138 115 / 0.5); }
+:root[data-style] .sf-active:not(.sf-resting) .palace.sf-self { box-shadow: inset 0 0 0 1px rgb(206 198 240 / 0.5); background-color: rgb(206 198 240 / 0.05); }
+:root[data-style] .sf-active:not(.sf-resting) .palace.soul.sf-self { box-shadow: inset 0 0 0 1px rgb(230 205 152 / 0.5); }
 :root[data-style] .sf-active:not(.sf-resting) .palace.sf-self .palace-name { color: #ecd9ac; }
-:root[data-style] .sf-active:not(.sf-resting) .palace:is(.sf-opposite, .sf-trine) { box-shadow: inset 0 0 0 1px rgb(220 188 124 / 0.26); background-color: rgb(220 188 124 / 0.025); }
-:root[data-style] .sf-active:not(.sf-resting) .palace:is(.sf-opposite, .sf-trine) .palace-name { text-shadow: 0 0 8px var(--ts-glow); }
+:root[data-style] .sf-active:not(.sf-resting) .palace:is(.sf-opposite, .sf-trine) { box-shadow: inset 0 0 0 1px rgb(206 198 240 / 0.26); background-color: rgb(206 198 240 / 0.025); }
 /* Resting (nothing picked): the 命宫's light, without the tags; in 天书 the board is 详细's, for reading, so
    no palace is dimmed until one is pointed at */
 .sf-resting .sf-tag { display: none; }
 /* 详细's board, for reading: a dark plate under the palaces so the sky does not show through the small
    stars, those in the plain serif (站酷小薇 is too fine at that size), and everything a size up */
-:root[data-style] .ziwei-board { background: rgb(10 8 6 / 0.62); }
+:root[data-style] .ziwei-board { background: rgb(6 7 18 / 0.62); }
 :root[data-style] #ziwei-board .ziwei-board :is(.stars-major, .stars-minor, .stars-adj, .palace-foot, .star-name) { font-family: 'Noto Serif SC', 'Songti SC', serif; }
 :root[data-style] #ziwei-board .ziwei-board .stars-major .star-name { font-weight: 600; }
 /* nothing pointed at: every palace in full (the base style dims all but the 三方四正) */
@@ -692,7 +654,7 @@
   :root[data-style] .ziwei-board .stars-adj { font-size: 12px; }
   :root[data-style] .ziwei-board .palace-name { font-size: 16px; }
 }
-:root[data-style] .sf-tag { background: rgb(220 188 124 / 0.14); }
+:root[data-style] .sf-tag { background: rgb(230 205 152 / 0.14); }
 /* 起盘 on the board: the palaces not yet come wait in the dark (over the resting light, which would keep
    them half lit), and the 生年四化 come in last */
 :root[data-style] #ziwei-board:is([data-stage='1'], [data-stage='2']) .palace.cast-l3,
@@ -704,7 +666,7 @@
 /* 简洁: the scene (StarHero), laid out as 八字's is but read across: the wheel in the middle, the chart's
    name and the four elements at the top corners, the big three and the closest aspects at the foot */
 #star-natal.scene .overlay-bar { justify-content: flex-end; }
-.star-scene { position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; }
+.star-scene { position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; }
 /* On a phone the wheel stops short of the screen's edges: AC and the constellations' names on the left
    are drawn just outside it */
 .star-scene .st-wheel { width: min(600px, 100% - 20px); }
@@ -713,7 +675,7 @@
 .star-scene .star-wheel .planet-deg { display: none; }
 .st-title { order: -1; margin: 0 0 14px; text-align: center; }
 .st-title h3 { display: grid; margin: 8px 0 0; font-family: var(--font-title); font-size: clamp(24px, 6vw, 34px); font-weight: 500; letter-spacing: 0.24em; line-height: 1.35; }
-.st-title h3 span:first-child { color: var(--text); text-shadow: 0 0 18px rgb(160 180 255 / 0.45); }
+.st-title h3 span:first-child { color: var(--text); }
 .st-title h3 span + span { font-size: 0.8em; color: var(--accent); }
 .st-title p { margin: 8px 0 0; font-size: 13px; letter-spacing: 0.16em; color: var(--muted); }
 /* The four elements, smaller, without the planets under each: what they come to is said under them */
@@ -727,7 +689,7 @@
 .st-three { display: flex; gap: 30px; margin-top: 18px; }
 .st-light { display: grid; justify-items: center; cursor: default; }
 .st-light i { font-style: normal; font-family: 'Cormorant Garamond', var(--font-title); font-size: 11px; letter-spacing: 0.4em; margin-left: 0.4em; color: var(--accent); }
-.st-light b { margin-top: 2px; font-size: 40px; font-weight: 400; line-height: 1.25; text-shadow: 0 0 16px currentColor; }
+.st-light b { margin-top: 2px; font-size: 40px; font-weight: 400; line-height: 1.25; }
 .st-light strong { font-family: var(--font-title); font-size: 16px; font-weight: 500; letter-spacing: 0.16em; color: var(--text); }
 .st-light span { margin-top: 3px; font-size: 11.5px; letter-spacing: 0.08em; color: var(--muted); }
 .st-light:hover strong { color: var(--accent); }
@@ -746,8 +708,8 @@
 .st-aspects ul { display: grid; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; }
 .st-aspects li { color: var(--text); cursor: default; }
 .st-aspects li b { margin: 0 3px; font-weight: 400; }
-.st-aspects li.tone-soft b { color: #9fb4ff; }
-.st-aspects li.tone-hard b { color: #ff8a73; }
+.st-aspects li.tone-soft b { color: var(--water); }
+.st-aspects li.tone-hard b { color: var(--fire); }
 .st-aspects li.tone-major b { color: var(--accent); }
 .st-aspects li small { margin-left: 8px; font-size: 11px; color: var(--muted); }
 .st-aspects li:is(:hover, .on) { color: var(--accent); }
@@ -791,33 +753,47 @@
   .st-elements .sa-el b { font-size: 24px; }
   .st-elements .sa-el i { letter-spacing: 0.14em; }
 }
-/* The wheel, engraved in gold and lit */
-:root[data-style] .star-wheel { --plate: transparent; background: radial-gradient(circle closest-side, rgb(6 6 26 / 0.66) 92%, transparent 100%); border-radius: 50%; }
-:root[data-style] .star-wheel .sign-band { stroke: rgb(220 188 124 / 0.32); }
-:root[data-style] .star-wheel .band-fire { fill: rgb(239 107 85 / 0.08); }
-:root[data-style] .star-wheel .band-earth { fill: rgb(121 192 142 / 0.07); }
-:root[data-style] .star-wheel .band-air { fill: rgb(236 224 138 / 0.07); }
-:root[data-style] .star-wheel .band-water { fill: rgb(126 166 240 / 0.09); }
-:root[data-style] .star-wheel .ring { stroke: rgb(220 188 124 / 0.45); }
-:root[data-style] .star-wheel .cusp { stroke: rgb(235 227 207 / 0.35); }
-:root[data-style] .star-wheel .cusp.angle { stroke: rgb(235 227 207 / 0.75); }
-:root[data-style] .star-wheel .tick { stroke: var(--accent); opacity: 0.5; }
-:root[data-style] .star-wheel .planet-glyph-svg { filter: drop-shadow(0 0 5px currentColor); }
+/* The wheel, as a plate in an old star atlas: hairlines, the signs in flat pigments, the constellations in
+   their ring under Latin names, the sun's rays about it */
+@font-face {
+  /* ♈–♓ and ☉–♇ from one hand, whatever the device has */
+  font-family: 'Astro Glyphs';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/noto-sans-symbols/files/noto-sans-symbols-symbols-400-normal.woff2') format('woff2');
+  unicode-range: U+2609, U+260A, U+260B, U+263D-2653, U+26B3-26B8;
+}
+:root[data-style] .star-wheel { --plate: transparent; background: none; overflow: visible; }
+:root[data-style] :is(.star-wheel .sign-glyph, .star-wheel .planet-glyph-svg, .st-light b, .planet-glyph) { font-family: 'Astro Glyphs', 'Cormorant Garamond', 'Noto Serif SC', serif; }
+:root[data-style] .star-wheel .sign-band { fill: transparent; stroke: rgb(216 208 242 / 0.2); stroke-width: 0.4; }
+.star-wheel .sign-edge { fill: none; stroke: currentColor; stroke-opacity: 0.8; stroke-width: 0.9; }
+.star-wheel .sign-latin { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 6.4px; letter-spacing: 0.2em; fill: var(--accent); fill-opacity: 0.85; pointer-events: none; }
+:root[data-style] .star-wheel .ring { stroke: rgb(216 208 242 / 0.16); }
+:root[data-style] .star-wheel .cusp { stroke: rgb(216 208 242 / 0.2); stroke-width: 0.4; }
+:root[data-style] .star-wheel .cusp.angle { stroke: var(--accent); stroke-opacity: 0.8; stroke-width: 0.7; }
+:root[data-style] .star-wheel .tick { stroke: var(--ts-line); stroke-width: 0.35; opacity: 0.4; }
+:root[data-style] .star-wheel :is(.house-num, .angle-label) { font-family: 'Cormorant Garamond', serif; font-size: 12px; fill: #c9c4dc; }
+:root[data-style] .star-wheel .angle-label { font-weight: 600; fill: var(--accent); }
+.star-wheel .planet-mark { fill: currentColor; }
 /* The zodiac's constellations in the signs' ring, where the stars really are; their names just outside */
-.star-wheel .zodiac-figures path { fill: none; stroke: #e9dcb8; stroke-width: 0.6; stroke-opacity: 0.42; stroke-linejoin: round; pointer-events: none; }
-.star-wheel .zodiac-name { font-family: var(--font-title); font-size: 8.5px; letter-spacing: 0.18em; fill: var(--accent); opacity: 0.6; pointer-events: none; }
-:root[data-style] .star-wheel .zodiac-stars { opacity: 0.9; }
-:root[data-style] .star-wheel .aspect-line { stroke-width: 1; filter: drop-shadow(0 0 3px currentColor); }
-:root[data-style] .star-wheel .aspect-line.tone-soft { stroke: #9fb4ff; color: #9fb4ff; }
-:root[data-style] .star-wheel .aspect-line.tone-hard { stroke: #ff8a73; color: #ff8a73; }
+.star-wheel .zodiac-figures path { fill: none; stroke: #dcd5ee; stroke-width: 0.35; stroke-opacity: 0.32; stroke-linejoin: round; pointer-events: none; }
+.star-wheel .zodiac-name { font-family: var(--font-title); font-size: 8.5px; letter-spacing: 0.18em; fill: #c9c2dc; pointer-events: none; }
+:root[data-style] .star-wheel .zodiac-stars { opacity: 0.75; }
+:root[data-style] .star-wheel .aspect-line { stroke-width: 0.6; }
+:root[data-style] .star-wheel .aspect-line.tone-soft { stroke: var(--water); color: var(--water); }
+:root[data-style] .star-wheel .aspect-line.tone-hard { stroke: var(--fire); color: var(--fire); }
 :root[data-style] .star-wheel .aspect-line.tone-major { color: var(--accent); }
+/* The sun's rays, only where there is room for them outside the wheel */
+.sun-rays { display: none; }
+.sun-rays path { fill: none; stroke: var(--accent); stroke-opacity: 0.34; stroke-width: 0.55; }
+.sun-rays circle { fill: none; stroke: var(--accent); stroke-opacity: 0.4; stroke-width: 0.5; }
+@container main (min-width: 740px) { .star-scene .sun-rays { display: block; } }
 /* The four elements, as the alchemists drew them */
 .sign-alchemy { margin-top: 18px; }
 .sign-alchemy-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; }
 .sa-el { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 0 2px; }
-.sa-el svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; filter: drop-shadow(0 0 6px currentColor); }
+.sa-el svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .sa-el b { font-family: 'Cormorant Garamond', var(--font-title); font-size: 36px; font-weight: 500; line-height: 1; margin-top: 6px;; font-variant-numeric: lining-nums; }
-.sa-el.most b { text-shadow: 0 0 18px currentColor; }
 .sa-el .tip-label { font-size: 12px; letter-spacing: 0.16em; color: var(--text); }
 .sa-el i { font-style: normal; font-family: 'Cormorant Garamond', var(--font-title); font-size: 10px; letter-spacing: 0.32em; color: var(--muted); }
 .sa-el small { margin-top: 4px; font-size: 11px; line-height: 1.5; color: var(--muted); }
@@ -837,24 +813,22 @@
 }
 .td-day { display: flex; align-items: flex-start; gap: 34px; }
 .td-num { display: grid; justify-items: center; }
-.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: var(--text);
-  /* lit: a fine bright rim, a warm bloom, and the light spilling wide round it (电影感) */
-  text-shadow: 0 0 2px rgb(255 238 214 / 0.55), 0 0 40px rgb(255 214 160 / 0.48), 0 0 120px rgb(255 196 132 / 0.3); }
+.td-num b { font-variant-numeric: lining-nums; font-family: 'Cormorant Garamond', serif; font-size: clamp(120px, 18.4cqi, 200px); font-weight: 400; line-height: 0.92; color: #ead6a8; }
 .td-num span { margin-top: 14px; font-variant-numeric: lining-nums; font-size: 14px; letter-spacing: 0.3em; color: var(--muted); white-space: nowrap; word-break: keep-all; }
 .td-moon { display: grid; justify-items: center; gap: 8px; margin-top: 46px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.td-moon svg { width: 76px; height: 76px; overflow: visible; filter: drop-shadow(0 0 10px rgb(239 226 191 / 0.22)); }
+.td-moon svg { width: 76px; height: 76px; overflow: visible; }
 .td-moon .moon-glow { fill: rgb(255 244 222); opacity: 0.75; }
 .td-moon small { font-size: 12px; letter-spacing: 0.16em; }
 .td-moon:hover small { color: var(--accent); }
 .td-lunar { writing-mode: vertical-rl; display: flex; flex-direction: column; gap: 10px; letter-spacing: 0.3em; line-height: 1.5; }
-.td-lunar b { font-size: 38px; font-weight: 400; color: var(--accent); text-shadow: 0 0 18px rgb(220 188 124 / 0.35); }
+.td-lunar b { font-size: 38px; font-weight: 400; color: var(--accent); }
 .td-lunar small { font-size: 15px; color: var(--muted); }
 /* The year's, month's and day's pillars, the day's set apart in gold as 八字's 日柱 is */
 .td-pillars { display: flex; gap: 40px; }
 .td-pillars > div { display: grid; justify-items: center; }
 .td-pillars small { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); }
 .td-pillars .d small { color: var(--accent); }
-.td-pillars b { font-size: 40px; font-weight: 400; line-height: 1.12; text-shadow: 0 0 16px currentColor; }
+.td-pillars b { font-size: 40px; font-weight: 400; line-height: 1.12; }
 .td-pillars > div > small + b { margin-top: 6px; }
 /* Down the sides, in columns: the day's particulars on the left, the 宜 and 忌 on the right */
 .td-margin, .td-yiji > div { writing-mode: vertical-rl; display: flex; flex-direction: column; letter-spacing: 0.3em; line-height: 1.5; }
@@ -868,8 +842,8 @@
    six items fit in two, so the 宜 and 忌 never reach the date in the middle */
 .td-list { max-height: 13em; word-break: keep-all; line-height: 1.7; }
 .td-yiji i { writing-mode: horizontal-tb; display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border: 1px solid currentColor; border-radius: 3px; font-style: normal; font-size: 20px; letter-spacing: 0; }
-.td-yi { color: var(--text); } .td-yi i { color: #8fc79a; box-shadow: 0 0 10px rgb(143 199 154 / 0.3); }
-.td-ji { color: var(--muted); } .td-ji i { color: #ff8a73; box-shadow: 0 0 10px rgb(255 138 115 / 0.3); }
+.td-yi { color: var(--text); } .td-yi i { color: var(--good); }
+.td-ji { color: var(--muted); } .td-ji i { color: var(--fire); }
 .td-hint { margin: 0; font-size: 12.5px; letter-spacing: 0.08em; color: var(--muted); text-wrap: pretty; }
 /* On a phone the line breaks after its comma, so no word is left alone on the next line */
 @media (max-width: 600px) { .td-hint { text-wrap: balance; } }
@@ -951,12 +925,12 @@
 /* ---------- 日历: the month in gold lines ---------- */
 /* No tiles: the days on the night, a faint gold hairline between them; the lunar dates in 站酷小薇; the day
    picked framed in gold light rather than filled; the weekend and the tones only a warm wash */
-:root[data-style='east'] { --weekend: rgb(220 188 124 / 0.045); }
+:root[data-style='east'] { --weekend: rgb(230 205 152 / 0.045); }
 :root[data-style] .app.page-calendar { --font-lunar: 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', serif; }
 :root[data-style] .grid.days { gap: 0; }
-:root[data-style] .grid.days .day { border: 0; border-radius: 0; box-shadow: inset -1px -1px 0 rgb(220 188 124 / 0.1); }
-:root[data-style] .grid.days .day:hover { background: rgb(220 188 124 / 0.06); }
-:root[data-style] .month-outline path { fill: rgb(10 8 6 / 0.35); stroke: rgb(220 188 124 / 0.5); stroke-width: 1; }
+:root[data-style] .grid.days .day { border: 0; border-radius: 0; box-shadow: inset -1px -1px 0 rgb(206 198 240 / 0.1); }
+:root[data-style] .grid.days .day:hover { background: rgb(230 205 152 / 0.06); }
+:root[data-style] .month-outline path { fill: rgb(6 7 18 / 0.35); stroke: rgb(206 198 240 / 0.5); stroke-width: 1; }
 :root[data-style] .day .num { font-family: 'Cormorant Garamond', var(--font-title); font-size: 24px; font-weight: 500; font-variant-numeric: lining-nums; }
 :root[data-style] .day .sub { font-family: var(--font-lunar); font-size: 13px; letter-spacing: 0.1em; }
 :root[data-style] .day .gz { font-family: var(--font-lunar); letter-spacing: 0.12em; }
@@ -965,20 +939,20 @@
 @media (max-width: 480px) { :root[data-style] .day .sub { letter-spacing: 0; } }
 :root[data-style] .day.weekend .num { color: #c9b48a; }
 :root[data-style] .week-titles div { font-family: var(--font-lunar); letter-spacing: 0.3em; }
-:root[data-style] .week-titles { border-bottom: 1px solid rgb(220 188 124 / 0.3); margin-bottom: 4px; }
+:root[data-style] .week-titles { border-bottom: 1px solid rgb(206 198 240 / 0.3); margin-bottom: 4px; }
 /* The day picked (today, at first): a frame of gold light, its number gold */
 :root[data-style] .grid.days .day.selected {
-  background: radial-gradient(circle at 50% 45%, rgb(220 188 124 / 0.16), transparent 72%);
-  box-shadow: inset 0 0 0 1px rgb(220 188 124 / 0.75), inset 0 0 16px rgb(220 188 124 / 0.18), 0 0 16px rgb(220 188 124 / 0.3);
+  background: rgb(230 205 152 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(206 198 240 / 0.75), inset 0 0 16px rgb(206 198 240 / 0.18), 0 0 16px rgb(206 198 240 / 0.3);
 }
-:root[data-style] .day.selected .num { color: var(--accent); text-shadow: 0 0 14px rgb(220 188 124 / 0.6); }
+:root[data-style] .day.selected .num { color: var(--accent); }
 :root[data-style] .day.selected :is(.sub, .gz) { color: var(--text); }
 :root[data-style] .day.selected .mine-line { color: var(--text); }
-:root[data-style] .day.today:not(.selected) { box-shadow: inset 0 0 0 1px rgb(220 188 124 / 0.45); }
+:root[data-style] .day.today:not(.selected) { box-shadow: inset 0 0 0 1px rgb(206 198 240 / 0.45); }
 /* The day's detail: the lunar date in gold, the pillars as lit characters, without plates */
 :root[data-style] .detail .lunar-line { font-family: 'Noto Serif SC', var(--font-title); font-weight: 500; font-size: 19px; letter-spacing: 0.12em; color: var(--accent); }
 :root[data-style] .day-pillar { background: none; padding: 2px 0; }
-:root[data-style] .day-pillar .char { font-family: var(--font-lunar); font-size: 36px; font-weight: 400; line-height: 1.12; text-shadow: 0 0 14px currentColor; }
+:root[data-style] .day-pillar .char { font-family: var(--font-lunar); font-size: 36px; font-weight: 400; line-height: 1.12; }
 :root[data-style] .detail-hero .big { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-variant-numeric: lining-nums; }
 
 /* ---------- Motion: only position, scale and opacity, so nothing is drawn again; none with 减少动态效果 ---------- */
@@ -1022,14 +996,14 @@
 .day-frame { display: none; }
 :root[data-style] .day-frame {
   display: block; position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0;
-  box-shadow: inset 0 0 0 1px rgb(220 188 124 / 0.75), inset 0 0 16px rgb(220 188 124 / 0.18), 0 0 16px rgb(220 188 124 / 0.3);
-  background: radial-gradient(circle at 50% 45%, rgb(220 188 124 / 0.14), transparent 72%);
+  box-shadow: inset 0 0 0 1px rgb(206 198 240 / 0.75), inset 0 0 16px rgb(206 198 240 / 0.18), 0 0 16px rgb(206 198 240 / 0.3);
+  background: rgb(230 205 152 / 0.1);
 }
 :root[data-style] .day-frame.shown { opacity: 1; }
 :root[data-style] .day-frame.placed { transition: translate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s; }
 @media (prefers-reduced-motion: reduce) { :root[data-style] .day-frame.placed { transition: none; } }
 /* the day's own frame and wash give way to it */
-:root[data-style] .grid.days .day.selected { background: none; box-shadow: inset -1px -1px 0 rgb(220 188 124 / 0.1); }
+:root[data-style] .grid.days .day.selected { background: none; box-shadow: inset -1px -1px 0 rgb(206 198 240 / 0.1); }
 /* ⑥ 紫微: a palace's 三方四正 drawn when it is pointed at, the 三合's triangle in one stroke, the 对宫's
    line fading in (keyed by the palace, so only a change draws; nothing moves while it is held) */
 @keyframes ts-draw { from { stroke-dashoffset: 1; } }
@@ -1038,101 +1012,46 @@
   :root[data-style] :is(.zw-sf, .sf-lines) polygon { stroke-dasharray: 1; animation: ts-draw 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   :root[data-style] :is(.zw-sf, .sf-lines) line { animation: ts-fade 0.45s ease 0.1s both; }
 }
-/* ⑧ The candle-light under the pointer: one soft disc behind the page, moved (never drawn again) by
-   useParallax with the pointer, eased; mouse only, and gone when the mouse leaves */
-.ts-glow {
-  position: fixed; left: 0; top: 0; z-index: -1; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
-  pointer-events: none; opacity: 0; transition: opacity 0.6s;
-  background: radial-gradient(circle, rgb(220 188 124 / 0.085), rgb(220 188 124 / 0.03) 35%, transparent 65%);
-}
-.ts-glow.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce), (hover: none) { .ts-glow { display: none; } }
-/* ⑨ A shooting star: a short streak of light crossing the upper sky once */
-.ts-meteor {
-  position: fixed; z-index: -1; width: 140px; height: 1.5px; border-radius: 2px; pointer-events: none; opacity: 0; rotate: 21deg;
-  background: linear-gradient(90deg, transparent, rgb(255 243 214 / 0.9)); filter: drop-shadow(0 0 4px #fff3d6);
-  animation: ts-meteor 1.1s ease-out forwards;
-}
-@keyframes ts-meteor { 0% { opacity: 0; translate: 0 0; } 15% { opacity: 1; } 100% { opacity: 0; translate: 380px 150px; } }
-@media print { .ts-glow, .ts-meteor { display: none; } }
-
-/* ---------- Ink and paper (the east): decoration only, faint, never read as the chart ---------- */
-/* 宣纸's fibres over the night (TianshuAtmosphere), drawn once; not printed */
-.ts-paper { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.07; mix-blend-mode: screen; pointer-events: none; }
-/* The 八字 scene: the 日主 brushed large and faint over the dial's heart */
 .bazi-hero-dial { position: relative; }
-.bz-ink {
-  position: absolute; left: 50%; top: 50%; translate: -50% -52%; pointer-events: none; user-select: none;
-  font-family: 'Ma Shan Zheng', serif; font-size: min(300px, 50vw); line-height: 1; color: #e8d6b0; opacity: 0.06; mix-blend-mode: screen;
-}
-/* and in the margin, a reader's note in brown ink: what 《滴天髓》 says of the 日主; smaller and fainter than
-   the scene's own words, and only where there is room for it */
-.bz-note { display: none; }
 /* (.bz-plain on a wide page: on the left, between the birth and the pillars, clear of the dial) */
 @container main (min-width: 1000px) { .bz-plain { display: block; position: absolute; left: 3%; top: 47%; width: clamp(200px, (100cqw - min(600px, var(--scene-h) - 100px)) / 2 - 3cqw - 30px, 270px); margin: 0; transform: translateY(-50%); } }
+/* 今日, and only where there is room: the day's 候 of the 七十二候, in a brush hand */
 @container main (min-width: 1060px) {
-  .bz-note {
-    display: flex; position: absolute; right: calc(3% + 6px); bottom: 92px; margin: 0; flex-direction: column; gap: 10px;
-    writing-mode: vertical-rl; font-family: 'Ma Shan Zheng', serif; font-size: 17px; line-height: 1.35; letter-spacing: 0.14em;
-    color: #b98a5a; opacity: 0.62; pointer-events: none; user-select: none;
+  .td-hou {
+    display: flex; gap: 8px; position: absolute; left: calc(3% + 4px); top: calc(280px + var(--td-drop, 0px)); margin: 0; writing-mode: vertical-rl; pointer-events: none; user-select: none;
+    font-family: 'Ma Shan Zheng', serif; font-size: 15px; letter-spacing: 0.14em; line-height: 1.35; color: var(--muted);
   }
-  .bz-note span:first-child { font-size: 14px; opacity: 0.8; }
-}
-/* A dry brush stroke under the section titles, in the same brown ink, as a scholar's mark; a picture, drawn once */
-:root[data-style='east'] :is(.section-title, .chart-reading h3) { position: relative; }
-:root[data-style='east'] :is(.section-title, .chart-reading h3)::after {
-  content: ''; position: absolute; left: -4px; bottom: -11px; width: 120px; height: 12px; pointer-events: none; opacity: 0.55;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.06' numOctaves='2' seed='2' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='3'/%3E%3CfeComposite in2='n' operator='in'/%3E%3C/filter%3E%3Cpath d='M3 7 C 30 3 70 5 116 3' stroke='%23c69a62' stroke-width='7' stroke-linecap='round' fill='none' filter='url(%23d)'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
-}
-/* Each page's own motif, in the same faint manner, and only where there is room (decoration, never content):
-   紫微 its 星斗, 北斗 and 南斗, with the line 斗数 begins with; 今日 the day's 候 of the 七十二候; 时间轴 (in
-   its scene) 《论语》's line for the age; 星盘, engraved, the Emerald Tablet's line */
-.zw-dipper, .zw-motto, .td-hou, .st-motto { display: none; }
-@container main (min-width: 1060px) {
-  .zw-dipper { display: block; position: absolute; width: 150px; height: auto; overflow: visible; pointer-events: none; opacity: 0.6; }
-  .zw-dipper polyline { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 0.8; }
-  .zw-dipper circle { fill: #140e0a; stroke: var(--accent); stroke-width: 1; }
-  .zw-dipper text { font-family: 'XiaoWei Hui', 'ZCOOL XiaoWei', serif; font-size: 12px; letter-spacing: 3px; fill: var(--accent); opacity: 0.8; }
-  .zw-dipper.bei { left: calc(3% + 10px); top: 42%; }
-  .zw-dipper.nan { right: calc(3% + 70px); top: 50%; }
-  .zw-motto, .td-hou {
-    display: block; position: absolute; margin: 0; writing-mode: vertical-rl; pointer-events: none; user-select: none;
-    font-family: 'Ma Shan Zheng', serif; letter-spacing: 0.14em; line-height: 1.35; color: #b98a5a; opacity: 0.62;
-  }
-  .zw-motto { left: calc(3% + 180px); top: 44%; font-size: 17px; }
-  .td-hou { left: calc(3% + 4px); top: calc(280px + var(--td-drop, 0px)); display: flex; gap: 8px; font-size: 15px; }
   .td-hou b { font-weight: 400; font-size: 22px; }
-  .st-motto {
-    display: block; position: absolute; left: 3%; top: 46%; max-width: 175px; margin: 0; pointer-events: none; user-select: none;
-    font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; line-height: 1.5; letter-spacing: 0.06em; color: var(--accent); opacity: 0.45;
-  }
-  .st-motto small { display: block; margin-top: 6px; font-style: normal; font-size: 10px; letter-spacing: 0.4em; text-transform: uppercase; }
 }
-/* 繁體: 马善政 has the simplified characters only, and a note half in it and half in a fallback is broken;
-   there the notes are in one 楷 hand that has the traditional ones */
-:root[lang='zh-Hant'] :is(.bz-note, .zw-motto, .td-hou, .bz-ink, .tl-ink) { font-family: 'Kaiti TC', 'BiauKai', 'DFKai-SB', 'STKaiti', 'KaiTi', serif; }
-@media print { .ts-paper, .bz-ink, .tl-ink, .bz-note, .zw-dipper, .zw-motto, .td-hou, .st-motto { display: none; } }
+/* 繁體: 马善政 has the simplified characters only, and a line half in it and half in a fallback is broken;
+   there the brushed words are in one 楷 hand that has the traditional ones */
+:root[lang='zh-Hant'] :is(.td-hou, .bz-verse b, .bazi-dial .bd-day-master) { font-family: 'Kaiti TC', 'BiauKai', 'DFKai-SB', 'STKaiti', 'KaiTi', 'ZCOOL XiaoWei', serif; }
 
 /* ---------- 打印: 天书's charts on paper ----------
    styles.css's print palette turns the words dark; here the charts drawn in light (八字, 紫微, 七政) turn with
    them: no dark plate, lines and lit letters in ink. 星盘 takes its colours from the palette and needs little. */
 @media print {
   html:root:root { --muted: #5f5750; --edge: #d9c6a0; --on-accent: #fff; --air: #8a7a14; --ts-hair: #ddd5ca; --ts-glow: transparent; --ts-vermilion: #b23a2e; --plate: #fff; }
-  :root[data-style] :is(.bazi-dial .bd-plate, .zw-wheel .zw-plate, .qz-wheel .qz-plate) { fill: none; }
-  :root[data-style] :is(.bazi-dial .bd-heart, .zw-heart, .qz-wheel .qz-heart) { fill: #fff; }
+  :is(.chart-plate, .sun-rays, .qz-sky) { display: none !important; }
+  :root:root { --ts-line: #6b6055; }
+  .spark circle { fill: currentColor; }
+  .bazi-dial .bd-day-master, .bz-verse b { fill: var(--accent); color: var(--accent); }
+  .bazi-dial .bd-trigrams text, .zw-sector .zw-name, .star-wheel .zodiac-name, :root[data-style] .qz-mansion:not(.lit) text { fill: var(--text); }
+  :root[data-style] .star-wheel :is(.house-num, .sign-latin) { fill: var(--text); }
+  .star-wheel .zodiac-figures path, .zw-enclosure path { stroke: var(--text); }
+  .zw-enclosure circle, .zw-enclosure .dipper circle { fill: var(--text); }
+  .zw-enclosure .dipper path { stroke: var(--text); }
+  .zw-pole-name { fill: var(--text); }
   .bazi-dial .bd-jiazi text { fill: var(--text); fill-opacity: 0.45; }
   .bazi-dial .bd-branch text { fill: var(--text); fill-opacity: 0.6; }
   .bazi-dial :is(.bd-jiazi.mine text, .bd-branch.mine text, .bd-pillar-name, .bd-pillar-name.day) { fill: var(--accent); fill-opacity: 1; }
   .bazi-dial :is(.bd-thread, .bd-thread.day) { stroke: var(--accent); }
-  .bazi-dial .bd-link-name { stroke: #fff; }
   .bazi-dial .bd-now { display: none; }
   .zw-wheel .zw-sector { opacity: 1 !important; }
   .zw-wheel .zw-sector.soul .zw-name { fill: var(--accent); }
   .zw-sf polygon { fill: none; stroke: var(--earth); }
   .zw-sf line { stroke: var(--earth); }
-  .zw-pole { fill: var(--accent); }
   .zw-mut.wm-权 { color: #8a4fbf; }
-  .zw-star .zw-mut text, .zw-star .zw-mut:is(.wm-禄, .wm-科, .wm-忌) text { fill: #fff; }
   :root[data-style] .qz-wheel { --z-east: #2f7d4f; --z-south: #b23a2e; --z-west: #7a6a3a; --z-north: #2d6cb5; }
   :root[data-style] .ziwei-center::before { background: none; box-shadow: none; }
   :root[data-style] .palace { border-color: #cdbf9f; }
@@ -1151,3 +1070,21 @@
 .birth-ask-go:disabled { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--muted); cursor: default; }
 .birth-ask-now { justify-self: center; min-height: 36px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
 .birth-ask-now:hover { color: var(--text); }
+
+/* 天象, 观月, 太阳系: the same violet night as the chart pages (styles.css gives them a blue one) */
+:root[data-ui='tianshu'] :is(.app.immersive, .imm-backdrop) {
+  --bg: #0a0919; --surface: #13112a; --surface-2: #1b1838; --card: rgb(16 14 36 / 0.8);
+  --border: #342e54; --muted: #9c97b4; --accent: #e6cd98;
+}
+/* Chosen words and the main action: gold on one flat tint, not a wash that fades out (用户: 不要廉价的渐变色) */
+:root[data-ui='tianshu'] :is(.seg button.on, .ghost.toggle.on, .ghost.toggle.on:hover) { background: none; }
+:root[data-ui='tianshu'] .primary { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* 太阳系: names in the titles' serif, the signs in the same glyphs as the 星盘 */
+:root[data-ui='tianshu'] .orrery-name { font-family: var(--font-title); font-weight: 500; font-size: 10.5px; }
+:root[data-ui='tianshu'] :is(.orrery-grid, .orrery-sign path) { stroke: rgb(206 198 240 / 0.13); }
+:root[data-ui='tianshu'] .orrery-sign path { fill: none; }
+:root[data-ui='tianshu'] .orrery-sign text { font-family: 'Astro Glyphs', var(--font-title); font-size: 12px; fill: rgb(230 205 152 / 0.72); }
+:root[data-ui='tianshu'] .orrery-table .sign-short { font-family: 'Astro Glyphs', system-ui, sans-serif; }
+:root[data-ui='tianshu'] :is(.sky-labels text, .sky-dso-name) { font-variant-numeric: lining-nums; }
+/* The brush is for Chinese: English titles keep the titles' serif, with the star's or mansion's name after it */
+:root[lang='en'][data-style='east'] .bz-verse b { font-family: 'Cormorant Garamond', 'Ma Shan Zheng', serif; letter-spacing: 0.02em; }

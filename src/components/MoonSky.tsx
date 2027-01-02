@@ -16,6 +16,7 @@ import type { Frame } from './Immersive'
 import { MoonGlobe } from './MoonGlobe'
 import { MOON_FEATURES, type MoonFeature } from '../lib/moonFeatures'
 import { addBloomStops } from './bloom'
+import { milkyWayMap } from './milkyWayMap'
 
 const RAD = Math.PI / 180
 
@@ -65,6 +66,8 @@ interface Props {
 
 export function MoonSky({ utc, latitude, longitude, moon, frame, fov, onFov, onScrub, features, en, name, globeLabel }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // The Milky Way's map has loaded: a paint with it
+  const [, setMapLoaded] = useState(false)
   const [screen, setScreen] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   useEffect(() => {
     const on = () => setScreen({ w: window.innerWidth, h: window.innerHeight })
@@ -118,7 +121,7 @@ export function MoonSky({ utc, latitude, longitude, moon, frame, fov, onFov, onS
     const sh = moon.frame.shadow
     const shade = Math.min(1, Math.max(0.12, (Math.hypot(sh.x, sh.y) - sh.umbra + 1) / 2))
     const sunTurn = Math.atan2(-moon.frame.sun[1], moon.frame.sun[0])
-    drawSky(ctx, w, h, cam, view, { utc, latitude, longitude, lit: moon.lit * shade, phase: moon.lit, sunTurn, moonX, moonY, moonPx, bodies, faint, en, name })
+    drawSky(ctx, w, h, cam, view, { utc, latitude, longitude, lit: moon.lit * shade, phase: moon.lit, sunTurn, moonX, moonY, moonPx, bodies, faint, en, name, mapReady: () => setMapLoaded(true) })
   })
 
   // A drag across moves the time (about five minutes a pixel zoomed in, more zoomed out); two fingers
@@ -253,17 +256,28 @@ interface Scene {
   faint: readonly number[] | null
   en: boolean
   name: (zh: string) => string
+  mapReady: () => void
 }
 
+/** How wide the Milky Way is seen behind a close view of the Moon, degrees: at the Moon's own scale it
+ *  would be one featureless patch, so it stays the stretch of sky the Moon stands in */
+const GALAXY_FOV = 80
+const SERIF = "'Noto Serif SC', 'Songti SC', serif"
+
 function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camera, view: DomeView, s: Scene) {
-  // ---- Space behind it all, the same at any hour (no daylight blue), near black and only a little blue
+  // ---- Space behind it all, the same at any hour (no daylight blue), near black and only a little violet
   // (电影感): a little lighter about the Moon ----
   const space = ctx.createRadialGradient(s.moonX, s.moonY, 0, s.moonX, s.moonY, Math.max(w, h) * 0.9)
-  space.addColorStop(0, '#0d121f')
-  space.addColorStop(0.5, '#080a14')
-  space.addColorStop(1, '#030409')
+  space.addColorStop(0, '#100e22')
+  space.addColorStop(0.5, '#090815')
+  space.addColorStop(1, '#04040c')
   ctx.fillStyle = space
   ctx.fillRect(0, 0, w, h)
+  const turn = horizonMatrix(s.utc, s.latitude, s.longitude)
+  const wideCam = turnCamera({ ...cam, scale: cameraFor({ ...view, fov: Math.max(view.fov, GALAXY_FOV) }, w, h).scale }, turn)
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const map = milkyWayMap(w, h, dpr, { kind: 'dome', cx: cam.cx, cy: cam.cy, scale: wideCam.scale, r: wideCam.r, u: wideCam.u, f: wideCam.f }, { strength: 0.7 - 0.25 * s.lit }, s.mapReady)
+  if (map) ctx.drawImage(map, 0, 0, w, h)
 
   // ---- The Moon's light in the sky: a soft halo about the disc, and the sky brightened for some
   // degrees round it (a whole telescope view lies inside that, faintly lit) ----
@@ -291,14 +305,14 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
     ctx.fillRect(s.moonX - 18, s.moonY - 18, 36, 36)
   }
   if (s.moonPx < 24) {
-    ctx.font = '600 13px system-ui, sans-serif'
+    ctx.font = `500 14px ${SERIF}`
     ctx.textAlign = 'left'
     ctx.fillStyle = 'rgba(240,232,210,0.9)'
     ctx.fillText(s.name('月亮'), s.moonX + Math.max(8, s.moonPx), s.moonY - Math.max(8, s.moonPx))
   }
 
   // ---- The stars, as J2000 directions with the camera turned to them ----
-  const turned = turnCamera(cam, horizonMatrix(s.utc, s.latitude, s.longitude))
+  const turned = turnCamera(cam, turn)
   // All the stars to magnitude 6, as from space; only close to the Moon are they lost in its light
   const limit = 6
   const p: [number, number] = [0, 0]
@@ -330,7 +344,7 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
 
   // ---- The Sun and the planets (not the Moon, drawn by MoonGlobe) ----
   const deg = cam.scale * 2 * Math.tan(RAD / 4) * 2
-  ctx.font = '600 12px system-ui, sans-serif'
+  ctx.font = `500 13px ${SERIF}`
   ctx.textAlign = 'left'
   for (const b of s.bodies) {
     if (b.key === 'moon') continue
@@ -373,13 +387,13 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
   }
   const ground = ctx.createLinearGradient(0, 0, 0, h)
   // A see-through shade, as on the 天象 page's dome: the sky below still shows dimly through it
-  ground.addColorStop(0, 'rgba(6,9,10,0.6)')
-  ground.addColorStop(1, 'rgba(3,5,7,0.72)')
+  ground.addColorStop(0, 'rgba(4,4,12,0.66)')
+  ground.addColorStop(1, 'rgba(4,4,12,0.8)')
   ctx.fillStyle = ground
   ctx.fill('evenodd')
   if (s.moonPx > 3) drawMoonGlow(ctx, s)
-  ctx.strokeStyle = 'rgba(220,190,130,0.6)'
-  ctx.lineWidth = 1
+  ctx.strokeStyle = 'rgba(206,198,240,0.3)'
+  ctx.lineWidth = 0.7
   ctx.beginPath()
   let pen = false
   for (let az = 0; az <= 360; az += 1) {
@@ -396,7 +410,7 @@ function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Camer
   for (const [zh, en, az] of COMPASS) {
     if (!projectDir(cam, dirOf(az, 0), p) || p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) continue
     const major = az % 90 === 0
-    ctx.font = major ? '600 15px system-ui, sans-serif' : '12px system-ui, sans-serif'
+    ctx.font = major ? `18px ${SERIF}` : `12px ${SERIF}`
     ctx.fillStyle = major ? 'rgba(235,205,140,0.95)' : 'rgba(220,195,150,0.7)'
     ctx.fillText(s.en ? en : zh, p[0], p[1] + (major ? 18 : 15))
   }

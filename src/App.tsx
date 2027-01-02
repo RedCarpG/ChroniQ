@@ -20,7 +20,7 @@ import { loadQizhengSchools, saveQizhengSchools, type QizhengSchoolSettings } fr
 import { loadStarSettings, saveStarSettings, type StarSettings } from './lib/starPrefs'
 import { DEFAULT_PLACE, type Place } from './lib/place'
 import { toUtc } from './lib/timeZone'
-import { TianshuAtmosphere } from './components/TianshuAtmosphere'
+import { GalaxyBackdrop } from './components/GalaxyBackdrop'
 import { useSectionSnap } from './components/useSectionSnap'
 import { applyScale, applyStyle, languageFromSearch, loadSettings, saveSettings, searchWithoutLanguage, TIANSHU_REALM, type Settings } from './lib/settings'
 import { SettingsContext } from './settingsContext'
@@ -297,14 +297,14 @@ export function App() {
   // 天象, 观月 and 太阳系 are drawn over the whole screen, their controls laid over it (Immersive)
   // (and 问事, a scene)
   const immersive = tab === 'sky' || tab === 'moon' || tab === 'solar' || tab === 'oracle'
+  // 界面风格: the 天书 look draws the 命理 and 历法 pages by night, before the Milky Way (GalaxyBackdrop)
+  const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
   // The decorative stars (starfield.ts) step aside on those pages, which draw a sky of their own,
-  // and on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
-  const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show')
+  // on 天书's for its galaxy, and in 经典 on the 八字 and 星盘 pages for the sky of the moment of birth (BirthSky)
+  const realSky = immersive || ((tab === 'bazi' || tab === 'qizheng' || tab === 'star') && settings.birthSky === 'show') || !!realm
   useEffect(() => {
     document.querySelector('.starfield')?.classList.toggle('aside', realSky)
   }, [realSky])
-  // 界面风格: the 天书 look draws the 命理 pages by night, over an atmosphere of its own (TianshuAtmosphere)
-  const realm = settings.uiStyle === 'tianshu' ? TIANSHU_REALM[tab] : undefined
   // 问事 as the 3D table is always night, whatever the colour mode (RFC-oracle-3d §4, decision H)
   const nightPage = tab === 'oracle'
   useEffect(() => applyStyle(settings.uiStyle, tab, settings.theme, nightPage), [settings.uiStyle, tab, settings.theme, nightPage])
@@ -538,7 +538,7 @@ export function App() {
             </Suspense>
           )}
         </main>
-        {realm && <TianshuAtmosphere realm={realm} page={tab} />}
+        {realm && <GalaxyBackdrop page={tab} />}
         <PageNav page={tab} onPick={goTab} className="at-foot" />
         {!footShown && (
           <button

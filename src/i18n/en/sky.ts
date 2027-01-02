@@ -216,6 +216,8 @@ export const SKY: Record<string, string> = {
   '整页变暗红，不破坏暗适应': 'The whole page in dim red, to keep your eyes dark-adapted',
   图层: 'Layers',
   只看地平线上的: 'Only those above the horizon',
+  '天上有{names}': 'Up now: {names}',
+  日月行星都在地平线下: 'The Sun, Moon and planets are all below the horizon',
   '另有 {n} 个在地平线下 ›': '{n} more below the horizon ›',
   日月行星的轨迹: 'Paths of the Sun, Moon and planets',
   今晚观星时段: 'Hours for stargazing tonight',

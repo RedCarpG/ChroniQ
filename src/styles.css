@@ -275,7 +275,7 @@ main { view-transition-name: page; container: main / inline-size; }
   /* A light shade under it over the sky, solid in the middle and lighter at the sides, and its gold edge */
   background:
     linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat,
-    linear-gradient(90deg, rgb(9 13 26 / 0.42), rgb(9 13 26 / 0.62) 30%, rgb(9 13 26 / 0.62) 70%, rgb(9 13 26 / 0.42));
+    linear-gradient(90deg, rgb(10 9 25 / 0.42), rgb(10 9 25 / 0.62) 30%, rgb(10 9 25 / 0.62) 70%, rgb(10 9 25 / 0.42));
   backdrop-filter: blur(4px);
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
@@ -288,7 +288,7 @@ main { view-transition-name: page; container: main / inline-size; }
 .app.page-sky:not(.bar-folded) .sky-bodies { padding-top: calc(var(--topbar-h, 46px) + 10px); }
 .topbar-fold {
   display: flex; align-items: center; justify-content: center; width: 46px; height: 18px; padding: 0 0 4px; border: 1px solid var(--border);
-  border-top: 0; border-radius: 0 0 10px 10px; background: rgb(9 13 26 / 0.75); color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer;
+  border-top: 0; border-radius: 0 0 10px 10px; background: rgb(10 9 25 / 0.75); color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer;
 }
 .topbar-fold:hover { color: var(--accent); }
 .topbar-fold.down { position: fixed; top: 0; left: 50%; z-index: 30; transform: translateX(-50%); }
@@ -907,7 +907,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .drawer.open .drawer-panel { box-shadow: 8px 0 32px rgb(0 0 0 / 0.18); }
 /* The 天象 page's drawer (only its 显示): see-through, on the sky, a shade at the edge and under the text */
 .drawer.bare .drawer-panel {
-  background: linear-gradient(90deg, rgb(9 13 26 / 0.74), rgb(9 13 26 / 0.52) 80%, rgb(9 13 26 / 0.28)); border-right: 0;
+  background: linear-gradient(90deg, rgb(10 9 25 / 0.74), rgb(10 9 25 / 0.52) 80%, rgb(10 9 25 / 0.28)); border-right: 0;
   backdrop-filter: blur(3px);
   text-shadow: 0 1px 3px rgb(2 3 8 / 0.9), 0 0 8px rgb(2 3 8 / 0.6);
   /* Light words on the dark, whatever the page's own theme (its muted grey was lost on the night) */
@@ -915,10 +915,10 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 }
 .drawer.bare.open .drawer-panel { box-shadow: none; }
 /* Off only: on, the track keeps its gold, or the dark knob is lost against it */
-.drawer.bare .drawer-panel .sky-switch:not(.on) .sky-switch-track { background: rgb(9 13 26 / 0.45); }
+.drawer.bare .drawer-panel .sky-switch:not(.on) .sky-switch-track { background: rgb(10 9 25 / 0.45); }
 /* Its tab (显示) on the night sky as well: a dark shade, not the page's light surface */
 .drawer.bare .drawer-handle.quiet {
-  background: linear-gradient(180deg, transparent, rgb(9 13 26 / 0.6) 20%, rgb(9 13 26 / 0.6) 80%, transparent);
+  background: linear-gradient(180deg, transparent, rgb(10 9 25 / 0.6) 20%, rgb(10 9 25 / 0.6) 80%, transparent);
   color: rgb(222 226 240 / 0.7); text-shadow: 0 1px 3px rgb(2 3 8 / 0.8);
 }
 .drawer.bare .drawer-handle.quiet::after { background: linear-gradient(180deg, transparent, rgb(255 255 255 / 0.18), transparent); }
@@ -1626,7 +1626,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 21; width: min(300px, 86vw); margin: 0; padding: 4px;
   list-style: none; animation: sky-info-in 0.2s ease;
 }
-.app.page-sky .sky-search-list { background: rgb(9 13 26 / 0.94); }
+.app.page-sky .sky-search-list { background: rgb(10 9 25 / 0.94); }
 .sky-search-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .sky-search-list li small { margin-left: auto; white-space: nowrap; }
 .sky-search-list li.on { background: var(--accent-soft); }
@@ -1648,7 +1648,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(330px, 86vw); margin: 0;
   display: flex; flex-direction: column; gap: 8px; padding: 12px; animation: sky-info-in 0.2s ease;
 }
-.app.page-sky .sky-place-pop { background: rgb(9 13 26 / 0.94); }
+.app.page-sky .sky-place-pop { background: rgb(10 9 25 / 0.94); }
 .sky-place-pop .sky-place { gap: 6px 8px; }
 .sky-place-pop .sky-place label { gap: 3px; font-size: 12px; }
 .sky-place-pop .row-note { margin: 0; font-size: 12px; }
@@ -1710,7 +1710,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-options .seg { justify-self: start; }
 .sky-options .seg button { white-space: nowrap; }
 .sky-history-pick { display: flex; flex-wrap: wrap; gap: 6px; }
-.sky-backdrop { position: fixed; inset: 0; z-index: 0; background: #020308; animation: cal-fade 0.5s ease both; }
+.sky-backdrop { position: fixed; inset: 0; z-index: 0; background: #04040c; animation: cal-fade 0.5s ease both; }
 .sky-backdrop.unplaced { visibility: hidden; }
 /* The map's layers together, moved and scaled as one while a zoom or drag is under way (SkyView) */
 .sky-zoomer { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -1761,6 +1761,21 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
   .sky-window { width: 100%; aspect-ratio: 1; flex: none; }
   .sky-bodies { overflow: visible; }
 }
+/* On a phone the sky is the whole screen, down to the land along its foot, with only words over it; the
+   bodies are a sheet that rises over it as the page is scrolled, its first line showing above the bar */
+@media (max-width: 600px) {
+  .sky-window { aspect-ratio: auto; height: calc(100svh / var(--ui-zoom) - 276px); min-height: 300px; }
+  .app.page-sky .sky-stage > .sky-bodies {
+    pointer-events: auto; margin: 0 -16px; padding: 0 20px 24px; min-height: 46svh; gap: 12px; text-shadow: none;
+    border-radius: 18px 18px 0 0; background: rgb(8 8 22 / 0.985); box-shadow: 0 -1px 0 rgb(206 198 240 / 0.22);
+  }
+  .sky-sheet-head {
+    position: relative; display: block; width: calc(100% + 40px); min-height: 58px; margin: 0 -20px; padding: 20px 20px 10px; border: 0; background: none; text-align: start;
+    font-family: var(--font-title); font-size: 15px; letter-spacing: 0.06em; line-height: 1.5; font-variant-numeric: lining-nums; color: var(--text);
+  }
+  .sky-sheet-head i { position: absolute; left: 50%; top: 9px; width: 34px; height: 3px; margin-left: -17px; border-radius: 2px; background: rgb(206 198 240 / 0.34); }
+  .sky-backdrop::after { content: ''; position: absolute; inset: 0 0 auto; height: 170px; pointer-events: none; background: linear-gradient(rgb(4 5 13 / 0.78), rgb(4 5 13 / 0.5) 55%, transparent); }
+}
 @media print { .sky-backdrop { display: none; } }
 
 /* ---------- 全屏页 (Immersive): 观月 and 太阳系 drawn over the whole screen ----------
@@ -1785,7 +1800,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .imm-bottom { grid-column: 1; grid-row: 3; min-width: 0; }
 /* Glass: what lies over the backdrop, dark enough to read on the brightest of it */
 .imm-glass, .imm-panel:not(.closed), .imm-sheet {
-  background: rgb(9 13 26 / 0.66); border: 1px solid rgb(38 49 80 / 0.85); border-radius: 14px;
+  background: rgb(10 9 25 / 0.66); border: 1px solid rgb(52 46 84 / 0.85); border-radius: 14px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .imm-toolbar > .imm-glass { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 12px; }
@@ -1804,7 +1819,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .imm-when-pop {
   position: absolute; top: calc(100% + 10px); left: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
   width: max-content; max-width: calc(100vw / var(--ui-zoom) - 32px); padding: 10px 12px; white-space: normal;
-  background: rgb(9 13 26 / 0.94); border: 1px solid rgb(38 49 80 / 0.85); border-radius: 12px; animation: sky-info-in 0.2s ease;
+  background: rgb(10 9 25 / 0.94); border: 1px solid rgb(52 46 84 / 0.85); border-radius: 12px; animation: sky-info-in 0.2s ease;
 }
 .imm-when-pop[hidden] { display: none; }
 .imm-toolbar .imm-steps .ghost { min-width: 30px; padding: 0 6px; font-size: 11px; letter-spacing: -1px; }
@@ -1821,7 +1836,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .imm-panel-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .imm-panel-body[hidden], .imm-sheet-body[hidden] { display: none; }
 .imm-panel-tab {
-  height: 34px; padding: 0 12px; border: 1px solid rgb(38 49 80 / 0.85); border-radius: 10px; background: rgb(9 13 26 / 0.7);
+  height: 34px; padding: 0 12px; border: 1px solid rgb(52 46 84 / 0.85); border-radius: 10px; background: rgb(10 9 25 / 0.7);
   color: var(--text); font-family: var(--font-title); font-size: 13px; letter-spacing: 0.06em; backdrop-filter: blur(8px);
 }
 .imm-panel-tab:hover { color: var(--accent); }
@@ -2036,15 +2051,15 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
    horizon and dark ground beyond (SkyView; the colours by sunlight are its SKY_STOPS and HORIZON_GLOW) */
 .sky-airglow, .sky-light, .sky-halos, .sky-ground, .sky-ticks { pointer-events: none; }
 .sky-day .sky-halos { opacity: 0; }
-.sky-ticks { fill: none; stroke: rgb(216 191 140 / 0.2); stroke-width: calc(0.8px * var(--k, 1)); }
-.sky-grid { fill: none; stroke: rgb(255 255 255 / 0.12); stroke-width: calc(1px * var(--k, 1)); stroke-dasharray: calc(3px * var(--k, 1)) calc(5px * var(--k, 1)); }
+.sky-ticks { fill: none; stroke: rgb(206 198 240 / 0.16); stroke-width: calc(0.7px * var(--k, 1)); }
+.sky-grid { fill: none; stroke: rgb(206 198 240 / 0.1); stroke-width: calc(0.7px * var(--k, 1)); }
 /* Text on the map keeps its size on screen however big the map is: --k is map units per screen pixel */
-.sky-compass { fill: #d8bf8c; font-size: calc(14px * var(--k, 1)); font-weight: 600; letter-spacing: 0.1em; }
+.sky-compass { fill: #e6cd98; font-family: var(--font-title); font-size: calc(18px * var(--k, 1)); font-weight: 400; }
 .sky-stars { transition: opacity 0.6s ease; }
 .sky-twilight .sky-stars { opacity: 0.7; }
 .sky-day .sky-stars { opacity: 0.35; }
-.sky-star-name { fill: rgb(255 255 255 / 0.62); font-size: calc(11px * var(--k, 1)); }
-.sky-body-name { fill: #fbeccb; font-size: calc(13px * var(--k, 1)); font-weight: 600; paint-order: stroke; stroke: rgb(10 14 28 / 0.6); stroke-width: calc(2px * var(--k, 1)); }
+.sky-star-name { fill: rgb(232 228 246 / 0.78); font-size: calc(11.5px * var(--k, 1)); }
+.sky-body-name { fill: #f3e6c8; font-size: calc(14px * var(--k, 1)); font-weight: 500; paint-order: stroke; stroke: rgb(4 5 14 / 0.6); stroke-width: calc(2px * var(--k, 1)); }
 .sky-sun .disc { filter: drop-shadow(0 0 6px #ffcf4a); }
 /* The Moon's unlit part: just there by earthshine at night, gone against a daylit sky */
 /* The faces of the Moon and planets (SkyBodyFace): the night side dark, the face faintly showing
@@ -2085,15 +2100,16 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-globe-box.dim { opacity: 0.45; }
 .sky-globe { display: block; width: 100%; height: 100%; pointer-events: none; }
 .sky-day .planet-point { opacity: 0.6; }
+.sky-table th { white-space: nowrap; }
 .sky-table td:first-child { display: flex; align-items: center; gap: 6px; }
 .sky-table tr.below td { color: var(--muted); opacity: 0.7; }
 /* Day paths: the stretch already gone is dashed and faint, the stretch to come
    solid; dots mark whole hours. Hovering a body or its row picks out its path. */
 .sky-path { transition: opacity 0.25s; }
-.sky-path path { fill: none; stroke: currentColor; stroke-width: calc(1.3px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
-.sky-path .past { stroke-dasharray: calc(3px * var(--k, 1)) calc(5px * var(--k, 1)); opacity: 0.25; }
-.sky-path .future { opacity: 0.42; }
-.sky-path .hour { fill: currentColor; opacity: 0.5; }
+.sky-path path { fill: none; stroke: currentColor; stroke-width: calc(0.9px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.sky-path .past { stroke-dasharray: calc(1.5px * var(--k, 1)) calc(5px * var(--k, 1)); opacity: 0.25; }
+.sky-path .future { opacity: 0.34; }
+.sky-path .hour { fill: currentColor; opacity: 0.34; }
 .sky-paths.has-focus .sky-path:not(.on) { opacity: 0.15; }
 .sky-path.on path { stroke-width: calc(3px * var(--k, 1)); }
 .sky-path.on .past { opacity: 0.6; }
@@ -2104,7 +2120,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 @media (prefers-reduced-motion: reduce) {
   .sky-path.pulsing, .sky-history.pulsing { animation: none; }
 }
-.sky-hour-labels text { fill: rgb(255 255 255 / 0.85); font-size: calc(11px * var(--k, 1)); paint-order: stroke; stroke: rgb(10 14 28 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
+.sky-hour-labels text { fill: rgb(255 255 255 / 0.85); font-size: calc(11px * var(--k, 1)); paint-order: stroke; stroke: rgb(5 5 16 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
 .sky-body, .sky-star, .sky-table tbody tr { cursor: pointer; }
 /* On the map, keyboard focus shows as a dashed circle rather than the browser's box */
 .sky-body, .sky-star { outline: none; }
@@ -2112,11 +2128,11 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* Constellation figures, under the stars: pale blue for the Western ones, pale gold for the 星官 */
 .sky-option-title { font-size: 13px; color: var(--muted); }
 .sky-options select { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.sky-figures path { fill: none; stroke-width: calc(1.3px * var(--k, 1)); stroke-linejoin: round; stroke-linecap: round; }
-.sky-figures-west path { stroke: rgb(150 180 240 / 0.38); }
-.sky-figures-china path { stroke: rgb(235 195 125 / 0.42); }
-.sky-figure-name { font-size: calc(11.5px * var(--k, 1)); letter-spacing: 0.05em; }
-.sky-figure-name-west { fill: rgb(170 195 245 / 0.7); }
+.sky-figures path { fill: none; stroke-width: calc(0.75px * var(--k, 1)); stroke-linejoin: round; stroke-linecap: round; }
+.sky-figures-west path { stroke: rgb(206 198 240 / 0.34); }
+.sky-figures-china path { stroke: rgb(226 202 160 / 0.38); }
+.sky-figure-name { font-size: calc(11.5px * var(--k, 1)); letter-spacing: 0.2em; }
+.sky-figure-name-west { fill: rgb(186 177 224 / 0.78); }
 .sky-figure-name-china { fill: rgb(240 205 140 / 0.75); }
 /* A figure lights up under the pointer (a wide invisible line is what the pointer finds); the
    chosen one draws itself in gold, line by line, over the faded rest, with its name on top */
@@ -2139,7 +2155,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-labels .sky-figure-name { cursor: pointer; }
 .sky-figure-name.chosen {
   fill: #f6e2b5; font-size: calc(13px * var(--k, 1)); font-weight: 700; paint-order: stroke;
-  stroke: rgb(10 14 28 / 0.75); stroke-width: calc(2.5px * var(--k, 1)); pointer-events: none; animation: cal-fade 0.4s ease both;
+  stroke: rgb(5 5 16 / 0.75); stroke-width: calc(2.5px * var(--k, 1)); pointer-events: none; animation: cal-fade 0.4s ease both;
 }
 .sky-figure-mark { flex: none; width: 8px; height: 8px; margin: 0 1px; transform: rotate(45deg); border: 1.5px solid #c9a768; }
 .sky-figure-mark-west { border-color: #7f9be0; }
@@ -2181,7 +2197,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-history path { fill: none; stroke: currentColor; stroke-width: calc(2.6px * var(--k, 1)); stroke-linejoin: round; opacity: 0.9; }
 .sky-history .tick { fill: currentColor; }
 .sky-history .start { fill: none; stroke: currentColor; stroke-width: calc(2.2px * var(--k, 1)); }
-.sky-history-labels text { fill: rgb(255 255 255 / 0.85); font-size: calc(10.5px * var(--k, 1)); paint-order: stroke; stroke: rgb(10 14 28 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
+.sky-history-labels text { fill: rgb(255 255 255 / 0.85); font-size: calc(10.5px * var(--k, 1)); paint-order: stroke; stroke: rgb(5 5 16 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
 .sky-table tr.on td { background: var(--accent-soft); }
 /* A chosen body or named star: the map zooms in on it (it and the ring move together),
    it grows a little inside a ring, and the rest of the sky dims. */
@@ -2204,9 +2220,9 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-body .hit, .sky-star .hit, .sky-dso .hit { fill: transparent; }
 /* 深空天体: thin marks in the colour of their kind, named beside them */
 .sky-dso { cursor: pointer; transition: opacity 0.3s ease; }
-.sky-dso .mark { fill: none; stroke: currentColor; stroke-width: calc(1px * var(--k, 1)); stroke-opacity: 0.75; }
+.sky-dso .mark { fill: none; stroke: currentColor; stroke-width: calc(0.8px * var(--k, 1)); stroke-opacity: 0.6; }
 .sky-dso .mark.dashed { stroke-dasharray: calc(2.5px * var(--k, 1)) calc(2px * var(--k, 1)); }
-.sky-dso-name { fill: currentColor; fill-opacity: 0.75; font-size: calc(10px * var(--k, 1)); }
+.sky-dso-name { fill: currentColor; fill-opacity: 0.75; font-family: var(--font-title); font-size: calc(11px * var(--k, 1)); }
 .sky-dso:is(.on, .hover, :hover) .mark { stroke-opacity: 1; stroke-width: calc(1.6px * var(--k, 1)); }
 .sky-dso:is(.on, .hover, :hover) .sky-dso-name { fill-opacity: 1; font-weight: 600; }
 .sky-map.has-chosen .sky-dso:not(.on, .hover, :hover) { opacity: 0.4; }
@@ -2222,7 +2238,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-map.has-chosen .sky-labels text:not(.on, .hover) { opacity: 0.4; }
 .sky-map.has-chosen .sky-figures, .sky-map.has-chosen .sky-paths:not(.has-focus) { opacity: 0.6; }
 .sky-paths { transition: opacity 0.3s ease; }
-.sky-labels text.on { fill: #fff; font-weight: 700; paint-order: stroke; stroke: rgb(10 14 28 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
+.sky-labels text.on { fill: #fff; font-weight: 700; paint-order: stroke; stroke: rgb(5 5 16 / 0.7); stroke-width: calc(2px * var(--k, 1)); }
 .sky-labels text.hover { fill: #fff; opacity: 1; }
 .sky-chosen circle { fill: none; stroke: currentColor; stroke-width: calc(2px * var(--k, 1)); }
 .sky-chosen .pulse { transform-box: fill-box; transform-origin: center; animation: sky-pulse 1.8s ease-out infinite; }
@@ -2319,7 +2335,6 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* ---------- 天象：太阳系 ---------- */
 .orrery-scale { width: fit-content; margin: 0 auto 10px; }
 .orrery { display: block; width: 100%; max-width: 460px; margin: 0 auto; }
-.orrery-bg { fill: #0f1424; }
 .orrery-grid { fill: none; stroke: rgb(255 255 255 / 0.1); stroke-width: 0.6; stroke-dasharray: 2 3; }
 .orrery-au { fill: rgb(255 255 255 / 0.35); font-size: 8px; }
 .orrery-equinox { fill: rgb(255 255 255 / 0.5); font-size: 9px; }
@@ -2338,7 +2353,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .orrery-dust {
   pointer-events: none;
 }
-.orrery-orbit { fill: none; stroke: #cdd4e4; stroke-width: 0.7; stroke-opacity: 0.2; stroke-dasharray: 1; transition: stroke-opacity 0.2s, stroke-width 0.2s; }
+.orrery-orbit { fill: none; stroke: #d9cdf6; stroke-width: 0.7; stroke-opacity: 0.42; stroke-dasharray: 1; transition: stroke-opacity 0.2s, stroke-width 0.2s; }
 .orrery-orbit.on { stroke-opacity: 0.9; stroke-width: 1.4; }
 /* The zodiac round the map: the signs as a faint ring of the sky, and the real stars along the ecliptic */
 .orrery-sign path { fill: rgb(255 255 255 / 0.025); stroke: rgb(255 255 255 / 0.1); stroke-width: 0.5; transition: fill 0.25s; }
@@ -2354,7 +2369,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .orrery-planet, .orrery-beyond { outline: none; cursor: pointer; transition: opacity 0.2s; }
 .orrery-hit { fill: transparent; }
 .orrery-ring { fill: none; stroke: #ead28f; stroke-width: 1; }
-.orrery-name { fill: #fbeccb; font-size: 9.5px; font-weight: 600; paint-order: stroke; stroke: rgb(10 14 28 / 0.7); stroke-width: 2px; }
+.orrery-name { fill: #fbeccb; font-size: 9.5px; font-weight: 600; paint-order: stroke; stroke: rgb(5 5 16 / 0.7); stroke-width: 2px; }
 .orrery.has-focus .orrery-planet:not(.on, .pl-earth) { opacity: 0.55; }
 .orrery-planet.on circle:not(.orrery-hit) { stroke: #fff; stroke-width: 1.2; }
 .orrery-beyond.on circle { stroke: #fff; stroke-width: 1.2; }
@@ -2364,7 +2379,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .orrery-sight.retro { stroke: #ff7a6b; stroke-opacity: 0.95; }
 .orrery-sight.sun { stroke: #ffcf4a; }
 .orrery-ray { stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
-.orrery-retro { fill: #ff8a7a; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: rgb(10 14 28 / 0.7); stroke-width: 2px; pointer-events: none; }
+.orrery-retro { fill: #ff8a7a; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: rgb(5 5 16 / 0.7); stroke-width: 2px; pointer-events: none; }
 .orrery-seen-dot { pointer-events: none; }
 .orrery-table tbody tr { cursor: pointer; outline: none; transition: background-color 0.2s; }
 .orrery-table tbody tr.on { background: var(--accent-soft); }
@@ -2486,7 +2501,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .moon-feature:hover, .moon-feature.on { color: var(--accent); }
 .moon-feature-card {
   position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; padding: 10px 12px;
-  border: 1px solid rgb(216 191 140 / 0.45); border-radius: 12px; background: rgb(9 13 26 / 0.9); color: var(--text);
+  border: 1px solid rgb(216 191 140 / 0.45); border-radius: 12px; background: rgb(10 9 25 / 0.9); color: var(--text);
   backdrop-filter: blur(8px); animation: sky-info-in 0.2s ease; font-size: 12.5px; line-height: 1.55;
 }
 .moon-feature-card strong { font-family: var(--font-title); font-size: 15px; letter-spacing: 0.06em; color: #f3ead2; }
@@ -2531,10 +2546,10 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 }
 
 /* 太阳系 over the whole screen (SolarSystemView, Immersive) */
-.space-stars { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.space-stars { position: absolute; left: 0; top: 0; display: block; pointer-events: none; filter: brightness(0.62) saturate(0.72); }
+.space-veil { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--x) var(--y), rgb(4 5 16 / 0.74), rgb(4 5 16 / 0.6) calc(0.5 * var(--r)), rgb(3 4 12 / 0.22) calc(1.1 * var(--r))); }
 .solar-sky { position: absolute; inset: 0; }
 .solar-sky .orrery { position: absolute; max-width: none; margin: 0; touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none; overflow: visible; }
-.solar-sky .orrery-bg { fill: url(#orrery-space); }
 .solar-play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .solar-play-button {
   height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--accent); color: var(--on-accent);
@@ -2542,7 +2557,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 }
 .solar-play-button.on { background: rgb(216 191 140 / 0.2); color: var(--accent); }
 .solar-play .seg button { white-space: nowrap; }
-.solar-play select { height: 30px; padding: 0 6px; font-size: 12px; color: var(--text); background: rgb(9 13 26 / 0.9); border: 1px solid rgb(216 191 140 / 0.3); border-radius: 8px; }
+.solar-play select { height: 30px; padding: 0 6px; font-size: 12px; color: var(--text); background: rgb(10 9 25 / 0.9); border: 1px solid rgb(216 191 140 / 0.3); border-radius: 8px; }
 .solar-year { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .solar-track { position: relative; height: 22px; }
 .solar-track::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 2px; border-radius: 1px; background: #2b3656; }
@@ -2564,7 +2579,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* The year's moments with the Sun over the slider: a dot each, in the planet's colour */
 .solar-events { position: relative; height: 12px; }
 .solar-event {
-  position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 1.5px solid rgb(9 13 26 / 0.9); border-radius: 50%;
+  position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 1.5px solid rgb(10 9 25 / 0.9); border-radius: 50%;
   background: var(--c); cursor: pointer; transition: transform 0.15s, opacity 0.2s;
 }
 .solar-event:hover, .solar-event:focus-visible { transform: scale(1.4); outline: none; }
@@ -2576,7 +2591,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .solar-tilt button { white-space: nowrap; }
 /* The chosen planet's card, beside it on the map */
 .solar-float { position: absolute; z-index: 2; box-sizing: border-box; animation: sky-info-in 0.2s ease; }
-.solar-float .solar-card { background: rgb(9 13 26 / 0.86); backdrop-filter: blur(8px); }
+.solar-float .solar-card { background: rgb(10 9 25 / 0.86); backdrop-filter: blur(8px); }
 /* The chosen planet, at the top of the panel */
 .solar-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgb(216 191 140 / 0.4); background: rgb(216 191 140 / 0.08); }
 .solar-card-head { display: flex; align-items: baseline; gap: 8px; }
@@ -2814,7 +2829,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .ziwei-board .star-name, .flow-star, .palace-name, .zc-title, .fortune-title { font-family: var(--font-title); }
 
 /* ---------- 鎏金: the left drawer's tabs, larger, their words gilded, a light passing down them ----------
-   The gold of the words is a still gradient clipped to the text; the passing light is a band moved by
+   The gold of the words is one flat colour; the passing light is a band moved by
    transform alone, so the compositor plays it without drawing anything again. 命盘 the larger and
    brighter, the page's own tab (显示) a step below and fainter. */
 .drawer-handle { padding: 18px 11px; font-size: 18px; gap: 8px; overflow: hidden; isolation: isolate; }
@@ -2822,12 +2837,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .drawer-handle.quiet { padding: 15px 9px; font-size: 16px; }
 .drawer-handle.quiet:hover, .drawer-handle.quiet[aria-expanded='true'] { padding-left: 12px; }
 .drawer-count, .drawer-handle.quiet .drawer-count { font-size: 13px; }
-.drawer-handle .drawer-handle-text {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 55%, #fff6dc), var(--accent) 45%,
-    color-mix(in srgb, var(--accent) 70%, #7a5420) 70%, color-mix(in srgb, var(--accent) 60%, #fff3cf));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
+.drawer-handle .drawer-handle-text { color: color-mix(in srgb, var(--accent) 88%, #fff); }
 .drawer-handle.quiet .drawer-handle-text { opacity: 0.8; }
 .drawer-handle.quiet:is(:hover, [aria-expanded='true']) .drawer-handle-text { opacity: 1; }
 .drawer-handle::before {
@@ -2987,7 +2997,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* The choices over the sky (历史轨迹's 时长, in the bodies' column): on a plate of their own and in full
    text colour, as the sky behind them may be bright by day or full of stars */
 .sky-bodies .sky-switches .seg {
-  padding: 2px; border-radius: 8px; background: rgb(9 13 26 / 0.72); box-shadow: inset 0 0 0 1px rgb(216 191 140 / 0.3);
+  padding: 2px; border-radius: 8px; background: rgb(10 9 25 / 0.72); box-shadow: inset 0 0 0 1px rgb(216 191 140 / 0.3);
   backdrop-filter: blur(6px);
 }
 .sky-bodies .sky-switches .seg button { color: var(--text); border-radius: 6px; }
@@ -3161,7 +3171,7 @@ html.sky-pointing :is(.sky-frame, .drawer) { display: none; }
 .sky-point-btn { flex: none; }
 .sky-point-bar {
   position: absolute; z-index: 5; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; color: #e9e5da; font-size: 12px; line-height: 1.5; background: rgb(9 13 26 / 0.8); border: 1px solid rgb(216 191 140 / 0.35); border-radius: 10px;
+  padding: 8px 12px; color: #e9e5da; font-size: 12px; line-height: 1.5; background: rgb(10 9 25 / 0.8); border: 1px solid rgb(216 191 140 / 0.35); border-radius: 10px;
 }
 .sky-point-bar small { flex: 1; font-size: 12px; }
 .sky-point-bar .ghost { flex: none; }
@@ -3667,7 +3677,7 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
   .sky-toolbar:not(.time-open) .sky-timebar { display: none; }
   /* 天象's 显示 drawer: on a phone it covers most of the screen, so it is a dark panel rather than a
      see-through shade (the sky, the table and the page's words showed through its own) */
-  .drawer.bare .drawer-panel { background: rgb(9 13 26 / 0.97); backdrop-filter: blur(12px); }
+  .drawer.bare .drawer-panel { background: rgb(10 9 25 / 0.97); backdrop-filter: blur(12px); }
   /* 今晚观星: lighter, thinner bars on a phone, where the strip runs across the whole width */
   .sky-night-strip { height: 34px; gap: 3px; }
   .sky-night-bar { height: calc(4px + 18px * var(--score)); opacity: 0.8; }

@@ -40,14 +40,14 @@ export const TICKS = Array.from({ length: 72 }, (_, i) => {
 }).join('')
 /** The sky's colours from the zenith (first) out to the horizon, by how much sunlight there is */
 export const SKY_STOPS: Record<string, [number, string][]> = {
-  night: [[0, '#03050b'], [0.55, '#060913'], [0.85, '#0a0d19'], [1, '#121623']],
+  night: [[0, '#03040b'], [0.6, '#060714'], [0.86, '#0a0a1d'], [1, '#121029']],
   twilight: [[0, '#0b1433'], [0.55, '#182553'], [0.85, '#2c3a6e'], [1, '#4a5486']],
   day: [[0, '#325a8c'], [0.7, '#4f78ab'], [1, '#8eaed0']],
   below: [[0, '#0b0806'], [0.7, '#15100c'], [1, '#221a14']],
 }
 /** The glow low in the sky all round (airglow, a town's light): its colour and strength */
 export const HORIZON_GLOW: Record<string, [string, number]> = {
-  night: ['#5c6478', 0.13],
+  night: ['#6858b2', 0.15],
   twilight: ['#7d84c4', 0.4],
   day: ['#e8f1ff', 0.26],
   below: ['#6a4a30', 0.25],

@@ -219,6 +219,9 @@ export function applyStyle(style: Settings['uiStyle'], page: string, theme: Sett
   const realm = style === 'tianshu' ? (TIANSHU_REALM[page] ?? (night ? 'east' : undefined)) : undefined
   // data-ui on every page (the top bar and the page change are 天书's everywhere); data-style on its realm
   root.dataset.ui = style
+  // …and its candlelight: tianshu.css keeps that page's wood and gold apart from the galaxy's violet
+  if (realm && night) root.dataset.night = ''
+  else delete root.dataset.night
   if (realm) root.dataset.style = realm
   else delete root.dataset.style
   applyTheme(realm || night ? 'dark' : theme)

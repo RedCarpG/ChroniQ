@@ -6,10 +6,11 @@
 // the houses.
 // 起盘 (useCasting, five layers): the Sun, the Moon, the Ascendant with the houses, the other planets
 // (and so the elements), then the aspects, each part of the scene coming in with its layer.
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { SIGN_ELEMENT, SIGN_GLYPHS, SIGNS, type Aspect, type ChartPoint, type StarChart } from '../lib/astrology'
 import { useT } from '../settingsContext'
 import { CastLine } from './CastLine'
+import { useClearOfWords } from './chartParts'
 import type { useCasting } from './useCasting'
 
 /** How many aspects the scene names: the closest, those of the Sun and Moon first */
@@ -58,9 +59,11 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
   const between = chart.aspects.filter((a) => !ANGLES.includes(a.a.key) && !ANGLES.includes(a.b.key))
   const tones = (tone: string) => between.filter((a) => a.type.tone === tone).length
   const shown = keyAspects(chart.aspects)
+  const scene = useRef<HTMLDivElement>(null)
+  useClearOfWords(scene, '.sun-rays > path', chart)
 
   return (
-    <div className="star-hero star-scene" data-stage={cast.stageAttr}>
+    <div ref={scene} className="star-hero star-scene" data-stage={cast.stageAttr}>
       {/* At the top left, the chart's name: the Sun's heart and the Ascendant's face */}
       <div className="st-title">
         <span className="ts-kicker" aria-hidden="true">
@@ -74,11 +77,6 @@ export function StarHero({ chart, place, wheel, balance, cast, captions, pointAt
           {t(place)} · {daytime ? t('昼生') : t('夜生')}
         </p>
       </div>
-      {/* In the margin, engraved small: the Emerald Tablet's line, as above so below (decoration) */}
-      <p className="st-motto" aria-hidden="true">
-        Quod est superius est sicut quod est inferius
-        <small>Tabula Smaragdina</small>
-      </p>
       {/* At the top right, the four elements */}
       <div className="st-elements cast-l4">{balance}</div>
       <div className="st-wheel">{wheel}</div>
