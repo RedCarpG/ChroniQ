@@ -21,6 +21,7 @@ import {
 } from 'tyme4ts'
 import { computeRelations, type Relation, type RelationMember } from './relations'
 import { DEFAULT_JIE, DEFAULT_SCHOOLS, type SchoolSettings } from './schools'
+import { threePillars } from './hourUnknown'
 import { computeShenSha, type ShenSha } from './shensha'
 import { DEFAULT_PLACE, type Place } from './place'
 import { toTrueSolarTime, type WallTime } from './solarTime'
@@ -87,6 +88,8 @@ export interface BaziChart {
   relations: Relation[]
   /** Born 23:00–24:00 (after 真太阳时), where the 晚子时 setting matters */
   lateZiHour: boolean
+  /** Cast without a 时辰: three pillars */
+  hourUnknown?: boolean
   /** Set when 真太阳时 is applied */
   trueSolar?: { text: string; offsetMinutes: number; time: WallTime }
 }
@@ -98,6 +101,10 @@ export interface BaziInput {
   hour: number
   minute: number
   gender: 0 | 1
+  /** The 时辰 is not known: hour and minute hold noon, for what needs a moment */
+  hourUnknown?: boolean
+  /** The 时辰 this chart supposes, when it is not known (紫微's twelve): never saved */
+  hourGuess?: string
   /** Birthplace (北京 when unset): for 真太阳时, and for 星盘 houses and time zone */
   place?: Place
   /** Cast 八字 / 紫微 from 真太阳时 at the birthplace instead of the clock time */
@@ -173,6 +180,7 @@ function decadeInfo(df: DecadeFortune, me: HeavenStem): DecadeInfo {
 }
 
 export function buildBazi(input: BaziInput, schools: SchoolSettings = DEFAULT_SCHOOLS): BaziChart {
+  if (input.hourUnknown) return threePillars(buildBazi({ ...input, hour: 12, minute: 0, trueSolar: undefined, hourUnknown: undefined }, schools))
   // tyme4ts selects these algorithms through static providers.
   LunarHour.provider = eightCharProviders[schools.ziHour]
   ChildLimit.provider = childLimitProviders[schools.childLimit]

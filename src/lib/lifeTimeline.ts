@@ -126,8 +126,9 @@ export function buildLifeTimeline(input: BaziInput, schools: SchoolSettings, ziw
   const bazi = chart.decades
     .filter((d) => d.startYear <= lastYear)
     .map((d) => ({ from: d.startYear, to: Math.min(d.endYear, lastYear), label: d.ganzhi }))
-  const ziwei = buildZiwei(input, ziweiSchools)
-    .decades.filter((d) => d.years[0] <= lastYear)
+  // The 大限 go by the 命宫, which needs the 时辰
+  const ziwei = (input.hourUnknown ? [] : buildZiwei(input, ziweiSchools).decades)
+    .filter((d) => d.years[0] <= lastYear)
     .map((d) => ({ from: d.years[0], to: Math.min(d.years[d.years.length - 1], lastYear), label: d.palace, ganzhi: d.stem + d.branch }))
   const planets = planetEvents(input, lastYear)
   const birthBranch = chart.pillars[0].branch.char

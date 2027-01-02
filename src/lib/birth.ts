@@ -79,9 +79,32 @@ function nearestJie(utc: number): { name: string; utc: number } {
 }
 
 /** 八字 cast at a wall time taken as it is (no 真太阳时) */
-const castAt = (input: BaziInput, t: Wall, schools: SchoolSettings) => buildBazi({ ...input, ...t, trueSolar: false, jie: 'local' }, schools)
+const castAt = (input: BaziInput, t: Wall, schools: SchoolSettings) => buildBazi({ ...input, ...t, trueSolar: false, jie: 'local', hourUnknown: undefined }, schools)
 const pillarNames = (c: BaziChart, labels: string[]) =>
   c.pillars.filter((p) => labels.includes(p.label)).map((p) => `${p.label}${p.stem.char}${p.branch.char}`).join('、')
+
+/** A day a 节 falls on: its pillars on either side of it */
+export interface JieTurn {
+  name: string
+  /** When, in 北京时间: 「11:02」 */
+  time: string
+  /** The pillars that change (月柱, at 立春 年柱 too), before it and after */
+  before: { label: string; ganzhi: string }[]
+  after: { label: string; ganzhi: string }[]
+}
+
+/** With the hour unknown, the 节 the birth may fall on either side of; null on a day whose 年柱 and 月柱 hold throughout */
+export function jieTurn(input: BaziInput, schools: SchoolSettings = DEFAULT_SCHOOLS): JieTurn | null {
+  const at = (hour: number, minute: number) => buildBazi({ ...input, hour, minute, trueSolar: false, hourUnknown: undefined }, schools).pillars.slice(0, 2)
+  const [early, late] = [at(0, 0), at(23, 59)]
+  const ganzhi = (p: (typeof early)[number]) => p.stem.char + p.branch.char
+  const changed = [0, 1].filter((i) => ganzhi(early[i]) !== ganzhi(late[i]))
+  if (!changed.length) return null
+  const noon = { year: input.year, month: input.month, day: input.day, hour: 12, minute: 0 }
+  const jie = nearestJie((input.jie ?? DEFAULT_JIE) === 'local' ? wallMs(noon) - BEIJING : toUtc(noon, (input.place ?? DEFAULT_PLACE).timeZone).date.getTime())
+  const of = (ps: typeof early) => changed.map((i) => ({ label: ps[i].label, ganzhi: ganzhi(ps[i]) }))
+  return { name: jie.name, time: hm(msWall(jie.utc + BEIJING)), before: of(early), after: of(late) }
+}
 
 /** One thing about a birth time, and what kind: the hour unknown, a time daylight saving made twice, daylight saving in
  *  force, a 真太阳时 on another day, a pillar 真太阳时 changes, a 节 near, the edge of a 时辰, the 晚子时 */
@@ -97,7 +120,7 @@ export interface BirthNote {
  * at 立春 the year's) or near the edge of a 时辰, and the 晚子时. With the hour unknown, what a
  * three-pillar chart can and cannot say. Each note in a sentence, for the reader to pass on.
  */
-export function birthNotes(input: BaziInput, schools: SchoolSettings = DEFAULT_SCHOOLS, hourKnown = true): BirthNote[] {
+export function birthNotes(input: BaziInput, schools: SchoolSettings = DEFAULT_SCHOOLS, hourKnown = !input.hourUnknown): BirthNote[] {
   const place = input.place ?? DEFAULT_PLACE
   const notes: BirthNote[] = []
   const note = (kind: BirthNote['kind'], text: string) => notes.push({ kind, text })
@@ -105,15 +128,13 @@ export function birthNotes(input: BaziInput, schools: SchoolSettings = DEFAULT_S
 
   if (!hourKnown) {
     note('noHour', '时辰不详：只排年、月、日三柱。时柱、命宫、身宫排不出；五行个数、旺衰和干支关系只按三柱算；起运时间按中午估算，实际可差约两个月。')
-    const early = castAt(input, { ...wall, hour: 0, minute: 0 }, schools)
-    const late = castAt(input, { ...wall, hour: 23, minute: 59 }, schools)
-    const changed = ['年柱', '月柱'].filter((l) => pillarNames(early, [l]) !== pillarNames(late, [l]))
-    if (changed.length) {
-      const jie = nearestJie(Date.UTC(wall.year, wall.month - 1, wall.day, 12) - BEIJING)
+    const turn = jieTurn(input, schools)
+    if (turn) {
+      const names = (ps: JieTurn['before']) => ps.map((p) => `${p.label}${p.ganzhi}`).join('、')
       note(
         'jie',
-        `这一天${hm(msWall(jie.utc + BEIJING))}（北京时间）交${jie.name}：出生在交节之前为 ${pillarNames(early, changed)}，` +
-          `之后为 ${pillarNames(late, changed)}。没有出生时间定不下来，请先问出生时间。`,
+        `这一天${turn.time}（北京时间）交${turn.name}：出生在交节之前为 ${names(turn.before)}，` +
+          `之后为 ${names(turn.after)}。没有出生时间定不下来，请先问出生时间。`,
       )
     }
     if (schools.ziHour === 'nextDay') note('lateZi', `按「${SCHOOLS.ziHour.options[1].label}」，若生于 23 点以后，日柱要换成次日的。`)

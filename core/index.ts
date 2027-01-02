@@ -112,6 +112,8 @@ export {
 export { CITIES, type City } from '../src/lib/solarTime'
 export { DEFAULT_PLACE, cityPlace, type Place } from '../src/lib/place'
 export { findCity, lunarToSolar, solarToLunar, birthNotes, type BirthNote } from '../src/lib/birth'
+// The birth hour not known (BaziInput.hourUnknown): every chart the day could give, and a 星盘 without angles
+export { everyHour, natalChart } from '../src/lib/hourUnknown'
 export { WORLD_CITIES } from '../src/lib/worldCities'
 export { toUtc, type ZonedTime } from '../src/lib/timeZone'
 

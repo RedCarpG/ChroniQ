@@ -222,7 +222,7 @@ export function pickDays(range: { from: Ymd; to: Ymd; matter?: Matter }, opts: P
   if (opts.chart) {
     const s = baziSteps(opts.chart, { kind: 'natal' }, aspect, opts.schools ?? DEFAULT_SCHOOLS)
     const f = s.basis.favor
-    base.natal = `日主${s.basis.dayMaster.char}${s.basis.dayMaster.element}${s.basis.strength.band}；喜 ${f.like.map((x) => x.element).join('、') || '无'}，忌 ${f.avoid.map((x) => x.element).join('、') || '无'}`
+    base.natal = `日主${s.basis.dayMaster.char}${s.basis.dayMaster.element}${s.basis.strength.band}；喜 ${f.like.map((x) => x.element).join('、') || '无'}，忌 ${f.avoid.map((x) => x.element).join('、') || '无'}${s.hourUnknown ? '（时辰不详，只按三柱算）' : ''}`
   }
   const n = rangeDays({ from, to: b })
   const days = Array.from({ length: n }, (_, i) => scoreDay(plus(from, i), matter, aspect, opts))

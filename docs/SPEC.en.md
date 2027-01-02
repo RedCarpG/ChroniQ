@@ -43,11 +43,13 @@ The sources of truth are [BaziInput](../src/lib/bazi.ts), [input validation](../
 | --- | --- |
 | `year`, `month`, `day` | Gregorian birth date; years 1900–2100, with a real calendar date |
 | `hour`, `minute` | Wall-clock time at the birthplace; hours 0–23 and minutes 0–59; incomplete edits must not be submitted to chart calculations |
+| `hourUnknown` | Optional; `true` when the birth hour is not known. `hour` and `minute` are then stored as `12` and `0`, and `trueSolar` is not stored. Absent means the time is known |
 | `gender` | Parameter used by the current chart libraries: `1` for male, `0` for female |
 | `place` | Optional name, latitude −90…90, longitude −180…180 and valid IANA time zone; Beijing is the default |
 | `trueSolar` | Optional apparent solar time for Bazi and Ziwei; Western charts use the corresponding UTC instant |
 
 - Changing the year or month clamps the date control to the valid number of days in that month.
+- With the hour unknown, only what holds all day is stated: three pillars in Bazi, no Ascendant, 命宫 or houses in the Western and Qizheng charts, and no single Ziwei chart. Versions that do not know `hourUnknown` read such a birth as noon.
 - Stored data and shared links are validated before entering chart rendering.
 - Nonexistent birth times during daylight-saving gaps are rejected with an explanation. Repeated times during backward transitions use the earlier occurrence and display a notice.
 - The underlying [time-zone conversion](../src/lib/timeZone.ts) uses forward adjustment for gaps and reports `gap`, `overlap` or `exact`; birth-input entry points separately reject `gap` results.
@@ -69,6 +71,7 @@ The sources of truth are [BaziInput](../src/lib/bazi.ts), [input validation](../
 | `g` | `m` or `f` |
 | `pn`, `lat`, `lon`, `tz` | Optional place name, coordinates and time zone; shared coordinates are rounded to two decimal places |
 | `ts` | `1` enables apparent solar time |
+| `hu` | `1` when the birth hour is not known; `d` then carries `12:00`, and `ts` is left out |
 | `lng` | Longitude parameter supported for legacy links |
 
 The fragment is not sent to the site server in an ordinary HTTP page request, but recipients can read its data. Links do not carry the saved-chart collection, school options or interface preferences; the recipient calculates with their own settings. The fragment is parsed once and removed from the address bar. Invalid core fields, such as the date, prevent loading that shared chart; invalid places may fall back to the default location.

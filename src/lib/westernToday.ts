@@ -2,7 +2,8 @@
 // are and when the Moon next changes sign, which planets are retrograde, the tightest aspects among
 // the planets, and, for a chart, the tightest transits to it.
 import * as A from 'astronomy-engine'
-import { bodyLon, buildStarChart, computeChart, transits, type Aspect, type ChartPoint, type StarChart } from './astrology'
+import { natalChart } from './hourUnknown'
+import { bodyLon, computeChart, transits, type Aspect, type ChartPoint, type StarChart } from './astrology'
 import type { BaziInput } from './bazi'
 import { DEFAULT_PLACE } from './place'
 import type { StarSettings } from './starPrefs'
@@ -59,6 +60,6 @@ export function westernToday(now: Date, settings: StarSettings): WesternToday {
 
 /** The tightest transits now to a chart, the Moon's left out as it passes every point within a month */
 export function transitsToday(input: BaziInput, now: Date, settings: StarSettings): { natal: StarChart; aspects: Aspect[] } {
-  const natal = buildStarChart(input, input.place ?? DEFAULT_PLACE, settings)
+  const natal = natalChart(input, input.place ?? DEFAULT_PLACE, settings)
   return { natal, aspects: transits(natal, now, settings).aspects.filter((a) => a.a.key !== 'moon').slice(0, 3) }
 }

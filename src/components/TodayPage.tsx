@@ -165,7 +165,8 @@ export function TodayPage({
   const [aiZiwei, toggleAiZiwei] = useStoredFlag(AI_ZIWEI_KEY, false)
   const ziweiSchools = useMemo(loadZiweiSchools, [])
   const zw = useMemo(() => {
-    if (!chart || !aiZiwei) return null
+    // 紫微 goes by the 时辰: with it unknown there is no one chart
+    if (!chart || !aiZiwei || chart.input.hourUnknown) return null
     const c = buildZiwei(chart.input, ziweiSchools)
     return { chart: c, patterns: findPatterns(c) }
   }, [chart, aiZiwei, ziweiSchools])
@@ -508,7 +509,7 @@ export function TodayPage({
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>
         {/* With a chart: read the day by its 八字 or its 紫微 */}
-        {chart && (
+        {chart && !chart.input.hourUnknown && (
           <div className="seg small today-ai-system" role="group" aria-label={t('解读用')}>
             <button type="button" className={aiZiwei ? undefined : 'on'} aria-pressed={!aiZiwei} onClick={() => aiZiwei && toggleAiZiwei()}>
               {t('八字')}

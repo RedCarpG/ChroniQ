@@ -25,7 +25,7 @@ import { ZIWEI_SCHOOLS, type ZiweiSchoolSettings } from '../lib/ziweiSchools'
 import { usePick } from './usePick'
 import { patternText } from '../i18n'
 import { useSettings, useT, useTerm } from '../settingsContext'
-import { BirthChip, BirthForm } from './BirthForm'
+import { BirthChip, BirthForm, dateText } from './BirthForm'
 import { SchoolsMenu } from './SchoolsMenu'
 import { DrawerBirth } from './SavedCharts'
 import { FortuneRow } from './FortuneRow'
@@ -111,6 +111,8 @@ function fill(text: string, slot: string, node: ReactNode) {
 
 interface Props {
   input: BaziInput
+  /** The birth as given, which the form edits: with its 时辰 unknown, `input` is that birth in a supposed one */
+  birth?: BaziInput
   onChange: (input: BaziInput) => void
   /** 紫微's own 流派设置, separate from 八字 */
   schools: ZiweiSchoolSettings
@@ -120,7 +122,7 @@ interface Props {
 }
 
 /** 紫微斗数 page: shared birth form plus the twelve-palace board. */
-export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourChange }: Props) {
+export function ZiweiView({ input, birth = input, onChange, schools, onSchoolsChange, onColourChange }: Props) {
   const chart = useMemo(() => buildZiwei(input, schools), [input, schools])
   const term = useTerm()
   const t = useT()
@@ -532,7 +534,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
   const birthForm = (
     <BirthForm
       folding={!tianshu}
-      input={input}
+      input={birth}
       onChange={update}
 
       schoolsPanel={schoolsPanel}
@@ -621,7 +623,7 @@ export function ZiweiView({ input, onChange, schools, onSchoolsChange, onColourC
               </div>
               <dl className="kv">
                 <dt className="zc-extra">{t('阳历')}</dt>
-                <dd className="zc-extra">{solarText(input, english)}</dd>
+                <dd className="zc-extra">{input.hourGuess ? `${dateText(language, input)} ${t('假设{branch}时', { branch: term(input.hourGuess) })}` : solarText(input, english)}</dd>
                 {chart.trueSolar && (
                   <>
                     <dt className="zc-birth">{t('真太阳时')}</dt>

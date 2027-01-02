@@ -72,9 +72,9 @@ export function baziText(chart: BaziChart, reading?: BaziReading): string {
     `${chart.gender}命 · 阳历 ${chart.solarText} · 农历 ${chart.lunarText} · 属${chart.zodiac}`,
     ...(chart.trueSolar ? [`按真太阳时：${chart.trueSolar.text}`] : []),
     `日主：${glyphText(chart.dayMaster)}`,
-    '四柱：',
+    chart.hourUnknown ? '三柱（出生时辰不详，没有时柱；不要自己补，也不要猜时辰）：' : '四柱：',
     ...chart.pillars.map((p) => `  ${p.label} ${p.stem.char}${p.branch.char}：${pillarText(p)}`),
-    `胎元 ${chart.fetalOrigin} · 胎息 ${chart.fetalBreath} · 命宫 ${chart.ownSign} · 身宫 ${chart.bodySign}`,
+    `胎元 ${chart.fetalOrigin} · 胎息 ${chart.fetalBreath} · ${chart.hourUnknown ? '命宫、身宫缺时辰，不排' : `命宫 ${chart.ownSign} · 身宫 ${chart.bodySign}`}`,
     `五行个数：${Object.entries(chart.elementCount)
       .map(([e, n]) => `${e}${n}`)
       .join(' ')}`,
@@ -370,10 +370,11 @@ export function upcomingSkyEvents(from: Date, days: number, place: SkyPlaceLike)
 // ---- 星盘 ----
 
 /** Where a birth was, then: 1990年5月17日 10:30（当地时间，UTC+9，夏令时）· 北京（39°54′N 116°24′E） */
-function birthLine(utc: Date, offsetMinutes: number, dst: boolean, place: { name: string; latitude: number; longitude: number }): string {
+function birthLine(utc: Date, offsetMinutes: number, dst: boolean, place: { name: string; latitude: number; longitude: number }, hourUnknown = false): string {
   const wall = new Date(utc.getTime() + offsetMinutes * 60_000)
   const pad = (n: number) => String(n).padStart(2, '0')
   const when = `${wall.getUTCFullYear()}年${wall.getUTCMonth() + 1}月${wall.getUTCDate()}日 ${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}`
+  if (hourUnknown) return `${when.split(' ')[0]} 时辰不详（行星按当天中午算）· ${place.name}（${formatCoords(place.latitude, place.longitude)}）`
   return `${when}（当地时间，${formatOffset(offsetMinutes)}${dst ? '，夏令时' : ''}）· ${place.name}（${formatCoords(place.latitude, place.longitude)}）`
 }
 
@@ -386,41 +387,44 @@ const OVERLAY_NAME: Record<OverlayKind, string> = { transit: '行运', progresse
 
 /** 白羊 → 白羊座, so a position reads 白羊座 12°34′ */
 const sign = (s: string) => `${s}座`
-const pointText = (p: ChartPoint) => `${p.name} ${formatLon(p.lon, sign)}，第${p.house}宫${p.retrograde ? '（逆行）' : ''}`
+const pointText = (p: ChartPoint) => `${p.name} ${formatLon(p.lon, sign)}${p.house ? `，第${p.house}宫` : ''}${p.retrograde ? '（逆行）' : ''}`
 const aspectText = (a: Aspect) => `${a.a.name} ${a.type.name} ${a.b.name}（差 ${a.orb.toFixed(1)}°）`
 
 /** A 星盘 in full: when and where, each planet's sign, degree and house, the angles, the house
  *  cusps, the elements and the aspects, tightest first; and (given one) a 行运, 推运 or 合盘 laid over it */
 export function starChartText(chart: StarChart, settings: StarSettings, overlay?: Overlay | null): string {
   const bodies = chart.points.filter((p) => p.key !== 'asc' && p.key !== 'mc')
-  const counted = bodies.filter((p) => p.key !== 'node' && p.key !== 'southNode')
+  // The hour unknown: no angles or houses, and a Moon that may be in either of two signs is not counted
+  const range = chart.moonRange
+  const moonMoves = !!range && Math.floor(range[0] / 30) !== Math.floor(range[1] / 30)
+  const counted = bodies.filter((p) => p.key !== 'node' && p.key !== 'southNode' && !(moonMoves && p.key === 'moon'))
   const tally = (names: string[], of: (p: ChartPoint) => number) =>
     names.map((n, i) => `${n}${counted.filter((p) => of(p) === i).length}`).join(' ')
   const lines = [
-    `出生：${birthLine(chart.utc, chart.offsetMinutes, chart.dst, chart.place)}`,
-    `宫位制：${chart.housesFallback ? `${HOUSE_SYSTEM.equal}（出生地太靠近极圈，普拉西度制算不出）` : HOUSE_SYSTEM[settings.houses]} · 月交点：${settings.node === 'true' ? '真交点' : '平交点'}`,
-    `上升 ${formatLon(chart.asc, sign)} · 天顶 ${formatLon(chart.mc, sign)}`,
+    `出生：${birthLine(chart.utc, chart.offsetMinutes, chart.dst, chart.place, !!range)}`,
+    range ? `出生时辰不详：上升、天顶和宫位排不出，不要提，也不要猜时辰 · 月交点：${settings.node === 'true' ? '真交点' : '平交点'}` : `宫位制：${chart.housesFallback ? `${HOUSE_SYSTEM.equal}（出生地太靠近极圈，普拉西度制算不出）` : HOUSE_SYSTEM[settings.houses]} · 月交点：${settings.node === 'true' ? '真交点' : '平交点'}`,
+    ...(range ? [] : [`上升 ${formatLon(chart.asc, sign)} · 天顶 ${formatLon(chart.mc, sign)}`]),
     '行星：',
-    ...bodies.map((p) => `  ${pointText(p)}`),
-    `宫头：${chart.cusps.map((c, i) => `${i + 1}宫 ${formatLon(c, sign)}`).join('，')}`,
-    `元素（十颗行星）：${tally(['火象', '土象', '风象', '水象'], (p) => p.sign % 4)}`,
+    ...bodies.map((p) => (range && p.key === 'moon' ? `  月亮 这一天从 ${formatLon(range[0], sign)} 走到 ${formatLon(range[1], sign)}${moonMoves ? '，落哪个星座要看时辰，两种都要说' : ''}` : `  ${pointText(p)}`)),
+    ...(range ? [] : [`宫头：${chart.cusps.map((c, i) => `${i + 1}宫 ${formatLon(c, sign)}`).join('，')}`]),
+    `元素（${moonMoves ? '九颗行星，月亮没算' : '十颗行星'}）：${tally(['火象', '土象', '风象', '水象'], (p) => p.sign % 4)}`,
     `模式：${tally(['基本', '固定', '变动'], (p) => p.sign % 3)}`,
-    `相位：${chart.aspects.map(aspectText).join('；') || '无'}`,
+    `相位${range ? '（只列一整天都成立的）' : ''}：${chart.aspects.map(aspectText).join('；') || '无'}`,
   ]
   if (overlay) {
     const target = overlay.target.toISOString().slice(0, 10)
     lines.push(
       '',
       overlay.kind === 'synastry'
-        ? `合盘：对方的行星落在这张盘的哪一宫，和这张盘的相位（对方在前）。`
-        : `${OVERLAY_NAME[overlay.kind]}（${target}，${overlay.age.toFixed(1)} 岁）：${overlay.kind === 'transit' ? '那时天上的行星' : '推进后的行星'}落在本命盘的哪一宫，和本命的相位（${OVERLAY_NAME[overlay.kind]}在前）。`,
+        ? `合盘：对方的行星${range ? '' : '落在这张盘的哪一宫，'}和这张盘的相位（对方在前）。`
+        : `${OVERLAY_NAME[overlay.kind]}（${target}，${overlay.age.toFixed(1)} 岁）：${overlay.kind === 'transit' ? '那时天上的行星' : '推进后的行星'}${range ? '，' : '落在本命盘的哪一宫，'}和本命的相位（${OVERLAY_NAME[overlay.kind]}在前）。`,
       ...overlay.points.map((p) => `  ${pointText(p)}`),
       `相位：${overlay.aspects.map(aspectText).join('；') || '无'}`,
     )
     if (overlay.partner)
       lines.push(
-        `对方的盘：上升 ${formatLon(overlay.partner.asc, sign)}，${overlay.partner.points
-          .filter((p) => p.key === 'sun' || p.key === 'moon')
+        `对方的盘：${overlay.partner.moonRange ? '时辰不详，没有上升，月亮位置不定' : `上升 ${formatLon(overlay.partner.asc, sign)}`}，${overlay.partner.points
+          .filter((p) => p.key === 'sun' || (p.key === 'moon' && !overlay.partner!.moonRange))
           .map((p) => `${p.name} ${formatLon(p.lon, sign)}`)
           .join('，')}`,
       )
@@ -435,12 +439,12 @@ const palaceName = (k: number) => (k === 0 ? PALACES[0] : `${PALACES[k]}宫`)
 const ciText = (k: number) => `${CI[k].name}之次（${CI[k].branch}）`
 
 /** One body: its 宿 and how far in (古度, and degrees of RA), its 次 and palace */
-const qizhengBodyText = (b: QizhengBody) => {
+const qizhengBodyText = (b: QizhengBody, hourless = false) => {
   const info = QIZHENG_INFO[b.key]
   const name = info.old !== info.name ? `${info.name}（${info.old}，五行属${info.element}）` : `${info.name}（五行属${info.element}）`
   return (
     `${name}：${b.mansion.name}（${b.mansion.animal}）入宿 ${b.du.toFixed(1)} 古度（赤经 ${b.into.toFixed(1)}°），` +
-    `黄经 ${b.lon.toFixed(1)}°，在${ciText(b.ci)}，落${palaceName(b.palace)}` +
+    `黄经 ${b.lon.toFixed(1)}°，在${ciText(b.ci)}${hourless ? '' : `，落${palaceName(b.palace)}`}` +
     (b.retro ? '，逆行' : '') +
     (b.reckoned ? '（依流派推算，天上没有对应的天体）' : '')
   )
@@ -457,17 +461,19 @@ export function qizhengText(chart: QizhengChart, schools: QizhengSchoolSettings,
   const seven = SEVEN.map(by).filter((b): b is QizhengBody => !!b)
   const four = FOUR.map(by).filter((b): b is QizhengBody => !!b)
   const inMing = chart.bodies.filter((b) => b.palace === 0)
+  const moons = chart.moonDay
+  const hourless = !!moons
   const lines = [
     `${chart.gender === '男' ? '乾造' : '坤造'}（${chart.gender}命）`,
-    `出生：${birthLine(chart.utc, chart.offsetMinutes, chart.dst, chart.place)}`,
-    `命宫：${CI[chart.mingCi].name}之次（${CI[chart.mingCi].branch}宫），上升点黄经 ${chart.asc.toFixed(1)}°，命度在${chart.ascMansion.name}；` +
+    `出生：${birthLine(chart.utc, chart.offsetMinutes, chart.dst, chart.place, hourless)}`,
+    hourless ? '命宫、命度、十二宫和大限要有时辰才排得出：出生时辰不详，不要提，也不要猜时辰。' : `命宫：${CI[chart.mingCi].name}之次（${CI[chart.mingCi].branch}宫），上升点黄经 ${chart.asc.toFixed(1)}°，命度在${chart.ascMansion.name}；` +
       (inMing.length ? `${list(inMing.map(name))}守命` : '命宫无星守'),
     '七政（日、月、五星，天文算出的地心视位置，按赤经归入二十八宿，入宿度为古度，周天 365¼ 度）：',
-    ...seven.map((b) => `  ${qizhengBodyText(b)}`),
+    ...seven.map((b) => (moons && b.key === 'moon' ? `  太阴（月亮）：这一天从 ${moons[0].mansion.name} 走到 ${moons[1].mansion.name}${moons[0].mansion.char === moons[1].mansion.char ? '' : '，落哪一宿要看时辰'}` : `  ${qizhengBodyText(b, hourless)}`)),
     '四余：',
-    ...four.map((b) => `  ${qizhengBodyText(b)}`),
-    '十二宫（从命宫起，顺黄道往东）：',
-    ...PALACES.map((palace, k) => {
+    ...four.map((b) => `  ${qizhengBodyText(b, hourless)}`),
+    ...(hourless ? [] : ['十二宫（从命宫起，顺黄道往东）：']),
+    ...(hourless ? [] : PALACES).map((palace, k) => {
       const ci = (chart.mingCi + k) % 12
       return `  ${palace}（${CI[ci].name} · ${CI[ci].branch}）：${list(chart.bodies.filter((b) => b.palace === k).map(name))}`
     }),
@@ -480,9 +486,15 @@ export function qizhengText(chart: QizhengChart, schools: QizhengSchoolSettings,
     `流派：${(Object.keys(QIZHENG_SCHOOLS) as (keyof QizhengSchoolSettings)[])
       .map((key) => `${QIZHENG_SCHOOLS[key].title}取${QIZHENG_SCHOOLS[key].options.find((o) => o.value === schools[key])!.label}`)
       .join('；')}`,
-    '十二次按黄道从春分点起每 30° 一次（清代《时宪历》的分法），命宫取上升点所在的次；月孛取月亮的平远地点。',
+    `十二次按黄道从春分点起每 30° 一次（清代《时宪历》的分法）${hourless ? '' : '，命宫取上升点所在的次'}；月孛取月亮的平远地点。`,
   ]
-  if (now) {
+  if (now && hourless) {
+    const flow = qizhengTransit(chart, schools, now)
+    lines.push(
+      `流年（${now.getUTCFullYear()}年${now.getUTCMonth() + 1}月${now.getUTCDate()}日的星空）：`,
+      ...flow.bodies.map((b) => `  ${QIZHENG_INFO[b.key].name}：${b.mansion.name}，${CI[b.ci].name}之次${b.retro ? '，逆行' : ''}`),
+    )
+  } else if (now) {
     const born = chart.utc.getUTCFullYear()
     // 虚岁 of a year, as the 八字's 大运 are written
     const sui = (d: Date) => d.getUTCFullYear() - born + 1

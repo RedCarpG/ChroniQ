@@ -3,8 +3,8 @@
 // (帮 or 坏). The AI 解读 copies the 方向 and writes the why (docs/rfc/RFC-ai-steps.md §1.2).
 import { SixtyCycleYear, SolarDay } from 'tyme4ts'
 import type { Aspect } from './aspects'
-import type { BaziChart, ElementName } from './bazi'
-import { baziBasis, elementOf, groupOf, hiddenOf, standing, type BaziBasis, type BaziFavor, type TenGroup } from './baziBasis'
+import type { BaziChart, ElementName, Glyph } from './bazi'
+import { basisOf, baziBasis, elementOf, groupOf, hiddenOf, hourPillarsOf, standing, type BaziBasis, type BaziFavor, type TenGroup } from './baziBasis'
 import { computeRelations, type Relation } from './relations'
 import { computeShenSha } from './shensha'
 import { DEFAULT_SCHOOLS, type SchoolSettings } from './schools'
@@ -41,6 +41,8 @@ export interface BaziSteps {
   score: number
   verdict: Verdict
   near?: Verdict
+  /** With the 时辰 unknown: the chart is read from three pillars, and in how many of the twelve 时辰 its 旺衰 is on the same side */
+  hourUnknown?: { sameSide: number }
   /** Asked about a year: its twelve 流月, best first */
   months?: MonthRank[]
   aspect: Aspect
@@ -171,6 +173,17 @@ function scoreLayer(
   return { score: round2(clamp(score)), because, rels }
 }
 
+/** A chart without its 时辰 as it would be with each of the twelve: what scoreLayer and the 喜忌 go by */
+function withEachHour(chart: BaziChart, schools: SchoolSettings): { chart: BaziChart; basis: BaziBasis }[] {
+  const three = chart.pillars.map((p) => p.stem.char + p.branch.char)
+  return hourPillarsOf(chart.dayMaster.char).map((gz) => ({
+    chart: { ...chart, pillars: [...chart.pillars, { ...chart.pillars[2], label: '时柱', stem: { char: gz[0], element: STEM_EL[gz[0]] } as Glyph, branch: { char: gz[1], element: branchEl(gz[1]) } as Glyph }] },
+    basis: basisOf([...three, gz], schools),
+  }))
+}
+/** Which way a 方向 points */
+const way = (v: Verdict) => (v === '助力' || v === '偏助力' ? 1 : v === '平' ? 0 : -1)
+
 /** The 方面 line of a layer: which of its 十神 bear on the 方面 asked about, for or against */
 function aspectLine(chart: BaziChart, favor: BaziFavor, col: Column, rels: Relation[], aspect: Aspect): string | undefined {
   if (aspect === '整体') return undefined
@@ -237,7 +250,11 @@ function layerOf(
   schools: SchoolSettings,
   extra: Because[] = [],
 ): StepLayer {
-  const { score, because, rels } = scoreLayer(chart, basis.favor, col, above, kind === '大运' ? DECADE_BRANCH : 0.5)
+  const weight = kind === '大运' ? DECADE_BRANCH : 0.5
+  const { score, because, rels } = scoreLayer(chart, basis.favor, col, above, weight)
+  const mine = way(verdictOf(score))
+  const same = chart.hourUnknown && withEachHour(chart, schools).filter((h) => way(verdictOf(scoreLayer(h.chart, h.basis.favor, col, above, weight).score)) === mine).length
+  const doubt: Because[] = same === undefined || same === false ? [] : [{ text: `时辰不详：十二个时辰里有 ${same} 个得出同一方向${same === 12 ? '' : same >= 9 ? '，大致可信' : '，这一层要看时辰'}` }]
   return {
     kind,
     label,
@@ -248,7 +265,7 @@ function layerOf(
     verdict: verdictOf(score),
     near: nearVerdict(score),
     depth: 'full',
-    because: [...because, ...extra, ...references(chart, kind, col, aspect, schools)],
+    because: [...because, ...doubt, ...extra, ...references(chart, kind, col, aspect, schools)],
     aspect: aspectLine(chart, basis.favor, col, rels, aspect),
   }
 }
@@ -361,6 +378,7 @@ export function baziSteps(
   const timed = layers.slice(1).map((l) => l.score)
   const score = whole ? (timed.length ? blend(timed) : 0) : blend(timed)
   const result: BaziSteps = { system: 'bazi', basis, layers, score, verdict: verdictOf(score), near: nearVerdict(score), aspect, when }
+  if (chart.hourUnknown) result.hourUnknown = { sameSide: withEachHour(chart, schools).filter((h) => h.basis.favor.side === basis.favor.side).length }
   if (when.kind === 'year') result.months = rankMonths(chart, basis, year, above.slice(0, -1), yearCol, now && nowDay)
   return result
 }
@@ -426,6 +444,10 @@ export function favorLines(f: BaziFavor): string[] {
 
 const near = (v?: Verdict) => (v ? `，接近${v}` : '')
 
+/** What the three pillars' 旺衰 is worth without the fourth */
+const hourDoubt = (same: number) =>
+  `时辰不详：旺衰和喜忌只按三柱算，十二个时辰里有 ${same} 个落在同一边${same === 12 ? '，可以照说' : '，解读时要说明补上时辰可能会变'}。`
+
 /** One layer of the 分步依据: ① 本命 … with its 方面 line and how long to write it */
 export function baziLayerText(s: BaziSteps, i: number): string {
   const b = s.basis
@@ -437,6 +459,7 @@ export function baziLayerText(s: BaziSteps, i: number): string {
       `${NUM[i]} 本命：日主${b.dayMaster.char}${b.dayMaster.element}，${st.band}（生扶 ${st.support} 对 克泄耗 ${st.drain}，生扶占 ${Math.round(st.ratio * 100)}%；${st.season ? '得令' : '不得令'}；根：${st.roots.map((r) => `${r.pillar}${r.stem}${r.qi}`).join('、') || '无'}）。`,
     )
     if (st.candidates.length) lines.push(`   可能：${st.candidates.join('、')}（程序只给候选，照扶抑写，可以一句话提）。`)
+    if (s.hourUnknown) lines.push(`   ${hourDoubt(s.hourUnknown.sameSide)}`)
     lines.push(`   格局：${b.pattern.name}（${b.pattern.from}）。`)
     for (const c of b.pattern.candidates) lines.push(`   格局备选：${c.text}`)
     for (const x of favorLines(b.favor)) lines.push(`   ${x}`)

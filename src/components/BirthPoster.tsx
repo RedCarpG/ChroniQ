@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { BaziInput } from '../lib/bazi'
+import { skyHour } from '../lib/hourUnknown'
 import { POSTER_H, POSTER_W, drawBirthPoster, loadPosterFonts, posterScene, type PosterFigures, type PosterText } from '../lib/birthPoster'
 import { enDate } from '../lib/calendar'
 import { DEFAULT_PLACE } from '../lib/place'
@@ -38,7 +39,7 @@ export default function BirthPoster({ input, onClose }: { input: BaziInput; onCl
   useDismiss(panel, true, close)
 
   const scene = useMemo(() => {
-    const { year, month, day, hour, minute } = input
+    const { year, month, day, hour, minute } = skyHour(input)
     return posterScene(toUtc({ year, month, day, hour, minute }, place.timeZone).date, place.latitude, place.longitude, figures)
   }, [input, place, figures])
 
@@ -47,13 +48,13 @@ export default function BirthPoster({ input, onClose }: { input: BaziInput; onCl
     const date = en ? enDate(year, month, day, { day: 'numeric', month: 'long', year: 'numeric' }) : `${year}年${month}月${day}日`
     const phase = scene.moonPhase === undefined ? '' : t('{phase} · 照亮 {pct}%', { phase: t(moonPhaseName(scene.moonPhase)), pct: Math.round(scene.moonLit * 100) })
     const words: PosterText = {
-      title: title.trim() || t('出生时的星空'),
+      title: title.trim() || (input.hourUnknown ? t('出生那晚的星空') : t('出生时的星空')),
       lines: [
-        withTime ? `${date} ${pad(hour)}:${pad(minute)}` : date,
+        withTime && !input.hourUnknown ? `${date} ${pad(hour)}:${pad(minute)}` : date,
         withPlace ? `${t(place.name)} · ${degrees(place.latitude, 'N', 'S')} ${degrees(place.longitude, 'E', 'W')}` : '',
         phase,
       ],
-      note: scene.daytime ? t('那时天色尚亮，星星是图中示意的位置') : undefined,
+      note: input.hourUnknown ? t('时辰不详，画的是当晚九点') : scene.daytime ? t('那时天色尚亮，星星是图中示意的位置') : undefined,
       compass: en ? ['N', 'E', 'S', 'W'] : ['北', '东', '南', '西'],
       bodyName: (b) => t(b.name),
       figureName: (c) => (figures === 'west' && c.rank > 2 ? '' : figures === 'west' && en ? c.en : script === 'trad' ? c.trad : c.name),
@@ -130,7 +131,7 @@ export default function BirthPoster({ input, onClose }: { input: BaziInput; onCl
           </button>
           <label className="poster-title">
             {t('标题')}
-            <input type="text" maxLength={16} value={title} placeholder={t('出生时的星空')} onChange={(e) => setTitle(e.target.value)} />
+            <input type="text" maxLength={16} value={title} placeholder={input.hourUnknown ? t('出生那晚的星空') : t('出生时的星空')} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <div className="seg small" role="group" aria-label={t('连线')}>
             {(
@@ -145,10 +146,10 @@ export default function BirthPoster({ input, onClose }: { input: BaziInput; onCl
               </button>
             ))}
           </div>
-          <label>
+          {!input.hourUnknown && <label>
             <input type="checkbox" checked={withTime} onChange={() => setWithTime(!withTime)} />
             {t('显示出生时刻')}
-          </label>
+          </label>}
           <label>
             <input type="checkbox" checked={withPlace} onChange={() => setWithPlace(!withPlace)} />
             {t('显示出生地')}

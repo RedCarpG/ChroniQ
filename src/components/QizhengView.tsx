@@ -90,7 +90,7 @@ function useDu() {
 }
 
 /** The round chart: the sky turned so the Sun is at the top, right ascension running counterclockwise */
-export function QizhengWheel({ chart }: { chart: QizhengChart }) {
+export function QizhengWheel({ chart, hourless = false, moonOver }: { chart: QizhengChart; hourless?: boolean; moonOver?: [number, number] }) {
   const t = useT()
   const term = useTerm()
   const sun = chart.bodies.find((b) => b.key === 'sun')!
@@ -158,11 +158,11 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           const [nx, ny] = at(R_CI + 2, mid)
           const turn = mid > 90 && mid < 270 ? mid - 180 : mid
           return (
-            <g key={ci.name} className={k === chart.mingCi ? 'ming' : undefined}>
+            <g key={ci.name} className={!hourless && k === chart.mingCi ? 'ming' : undefined}>
               <line x1={f(x1)} y1={f(y1)} x2={f(x2)} y2={f(y2)} />
               <text x={f(nx)} y={f(ny)} textAnchor="middle" dominantBaseline="central" transform={`rotate(${f(turn)} ${f(nx)} ${f(ny)})`}>
                 {term(ci.name)}
-                {k === chart.mingCi ? ` · ${term('命')}` : ''}
+                {!hourless && k === chart.mingCi ? ` · ${term('命')}` : ''}
               </text>
             </g>
           )
@@ -190,6 +190,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           )
         })}
       </g>
+      {moonOver && <path className="moon-range cast-l2" d={edge(R_IN - 4, angle(moonOver[1]), angle(moonOver[0]))} />}
       {/* The bodies: a light on the mansions' inner edge, a thread to the heart, the name within */}
       {placed.map(({ body, r }) => {
         const a = angle(body.ra)
@@ -225,7 +226,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
 }
 
 /** The scene: the wheel, and what is set round it */
-function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: BaziInput; cast: ReturnType<typeof useCasting> }) {
+function QizhengScene({ chart, input, cast, day }: { chart: QizhengChart; input: BaziInput; cast: ReturnType<typeof useCasting>; /** Without the 时辰: the Moon as the day begins and ends */ day?: [QizhengBody, QizhengBody] }) {
   const t = useT()
   const term = useTerm()
   const du = useDu()
@@ -235,6 +236,7 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
   const by = (k: QizhengKey) => chart.bodies.find((b) => b.key === k)
   const sun = by('sun')!
   const moon = by('moon')!
+  const moonText = day ? [...new Set(day.map((b) => term(b.mansion.char)))].join(t('或')) : term(moon.mansion.char)
   const jupiter = by('jupiter')!
   const saturn = by('saturn')!
   const ming = CI[chart.mingCi]
@@ -247,7 +249,7 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
       {/* Down the right, the verse */}
       <div className="bz-verse">
         <b className="cast-l1">{t('日躔{m}宿', { m: term(sun.mansion.char) })}</b>
-        <span className="cast-l2">{t('月离{m}宿', { m: term(moon.mansion.char) })}</span>
+        <span className="cast-l2">{t('月离{m}宿', { m: moonText })}</span>
         <span className="cast-l3">
           {t('岁星在{m}', { m: term(jupiter.mansion.char) })}
           {gap}
@@ -266,22 +268,22 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
           {gap}
           {t(place.name)}
         </span>
-        <span>{t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day })} {`${String(input.hour).padStart(2, '0')}:${String(input.minute).padStart(2, '0')}`}</span>
-        <span>
+        <span>{t('{y}年{m}月{d}日', { y: input.year, m: input.month, d: input.day })} {input.hourUnknown ? t('时辰不详') : `${String(input.hour).padStart(2, '0')}:${String(input.minute).padStart(2, '0')}`}</span>
+        {day ? <span>{t('命宫要有时辰')}</span> : <span>
           {t('命宫{ci}', { ci: term(ming.name) })}
           {gap}
           {t('命度{m}宿', { m: term(chart.ascMansion.char) })}
-        </span>
-        {inMing.length > 0 && <span>{t('{bodies}守命', { bodies: inMing.join(en ? ', ' : '、') })}</span>}
+        </span>}
+        {!day && inMing.length > 0 && <span>{t('{bodies}守命', { bodies: inMing.join(en ? ', ' : '、') })}</span>}
       </div>
       <div className="bazi-hero-dial qz-dial">
-        <QizhengWheel chart={chart} />
+        <QizhengWheel chart={chart} hourless={!!day} moonOver={day && [day[0].ra, day[1].ra]} />
       </div>
       <CastLine
         cast={cast}
         captions={[
           t('第一重 · 日躔{m}宿', { m: term(sun.mansion.char) }),
-          t('第二重 · 月离{m}宿', { m: term(moon.mansion.char) }),
+          t('第二重 · 月离{m}宿', { m: moonText }),
           t('第三重 · 五星各就其宿'),
           t('第四重 · 四余'),
         ]}
@@ -296,8 +298,8 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
               <small>{term(info.old)}</small>
               <b style={{ color: BODY_COLOUR[k] }}>{term(info.char)}</b>
               <em>
-                {term(b.mansion.char)}
-                {du(b)}
+                {day && k === 'moon' ? moonText : term(b.mansion.char)}
+                {day && k === 'moon' ? '' : du(b)}
                 {b.retro ? ` ${term('逆')}` : ''}
               </em>
             </div>
@@ -339,12 +341,14 @@ function QizhengTable({ chart }: { chart: QizhengChart }) {
             <th>{t('赤经')}</th>
             <th>{t('黄经')}</th>
             <th>{t('次')}</th>
-            <th>{t('宫')}</th>
+            {!chart.moonDay && <th>{t('宫')}</th>}
           </tr>
         </thead>
         <tbody>
           {chart.bodies.map((b) => {
             const info = QIZHENG_INFO[b.key]
+            // The Moon without the 时辰: from where to where that day
+            const moons = b.key === 'moon' ? chart.moonDay : undefined
             return (
               <tr key={b.key} className={info.four ? 'four' : undefined}>
                 <th scope="row">
@@ -357,17 +361,17 @@ function QizhengTable({ chart }: { chart: QizhengChart }) {
                   {b.reckoned && <small className="muted"> · {t('依流派推算')}</small>}
                 </th>
                 <td>
-                  {term(b.mansion.name)} <small className="muted">{term(b.mansion.animal)}</small>
+                  {moons ? [...new Set(moons.map((m) => term(m.mansion.name)))].join(t('或')) : <>{term(b.mansion.name)} <small className="muted">{term(b.mansion.animal)}</small></>}
                 </td>
                 <td>
-                  {du(b)} <small className="muted">({b.into.toFixed(1)}°)</small>
+                  {moons ? '–' : <>{du(b)} <small className="muted">({b.into.toFixed(1)}°)</small></>}
                 </td>
-                <td>{b.ra.toFixed(2)}°</td>
-                <td>{b.lon.toFixed(2)}°</td>
+                <td>{moons ? moons.map((m) => `${m.ra.toFixed(0)}°`).join('–') : `${b.ra.toFixed(2)}°`}</td>
+                <td>{moons ? moons.map((m) => `${m.lon.toFixed(0)}°`).join('–') : `${b.lon.toFixed(2)}°`}</td>
                 <td>
-                  {term(CI[b.ci].name)} <small className="muted">{term(CI[b.ci].branch)}</small>
+                  {moons ? [...new Set(moons.map((m) => term(CI[m.ci].name)))].join(t('或')) : <>{term(CI[b.ci].name)} <small className="muted">{term(CI[b.ci].branch)}</small></>}
                 </td>
-                <td>{term(PALACES[b.palace])}</td>
+                {!chart.moonDay && <td>{term(PALACES[b.palace])}</td>}
               </tr>
             )
           })}
@@ -385,7 +389,7 @@ function SchoolNotes({ chart, schools }: { chart: QizhengChart; schools: Qizheng
     <ul className="qz-notes muted">
       <li>{t('七政的位置由 astronomy-engine 按出生时刻算出（地心视位置），按赤经（J2000）归入二十八宿；入宿度是从该宿距星起算的古度（周天 365¼ 度）。')}</li>
       <li>
-        {t('十二次按黄道从春分点起每 30° 一次（清代《时宪历》的分法）；命宫取上升点所在的次，在{ci}，其余各宫顺黄道往东排。', { ci: term(CI[chart.mingCi].name) })}
+        {chart.moonDay ? t('十二次按黄道从春分点起每 30° 一次（清代《时宪历》的分法）。') : t('十二次按黄道从春分点起每 30° 一次（清代《时宪历》的分法）；命宫取上升点所在的次，在{ci}，其余各宫顺黄道往东排。', { ci: term(CI[chart.mingCi].name) })}
       </li>
       <li>{t('月孛取月亮的平远地点。')}</li>
       {(Object.keys(QIZHENG_SCHOOLS) as (keyof QizhengSchoolSettings)[]).map((key) => {
@@ -413,6 +417,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
   const term = useTerm()
   const { birthSky, uiStyle } = useSettings()
   const chart = useMemo(() => buildQizheng(input, schools), [input, schools])
+  const hourless = !!chart.moonDay
   // 流年's year (this year until another is picked); the AI reads the same moment
   const [flowYear, setFlowYear] = useState(() => new Date().getFullYear())
   const flowAt = flowMoment(flowYear).getTime()
@@ -440,7 +445,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
       <SectionNav
         items={[
           ['qizheng-chart', t('盘面')],
-          ...(scene ? [] : [['qizheng-fortune', term('运限')] as [string, string]]),
+          ...(scene || hourless ? [] : [['qizheng-fortune', term('运限')] as [string, string]]),
         ]}
       />
       <section className={`card${scene ? ' scene' : ''}`} id="qizheng-chart" data-stage={cast.stageAttr}>
@@ -450,7 +455,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
           <ChartViewSwitch full={fullChart} onToggle={() => (tianshu ? smoothUpdate('chart-view', toggleFullChart) : toggleFullChart())} />
         </div>
         {scene ? (
-          <QizhengScene chart={chart} input={input} cast={cast} />
+          <QizhengScene chart={chart} input={input} cast={cast} day={chart.moonDay} />
         ) : (
           <>
             {!tianshu && (
@@ -461,17 +466,18 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
             )}
             <div className="qz-layout">
               <div className="qz-detail-wheel">
-                <QizhengWheel chart={chart} />
+                <QizhengWheel chart={chart} hourless={hourless} moonOver={chart.moonDay && [chart.moonDay[0].ra, chart.moonDay[1].ra]} />
               </div>
               <QizhengTable chart={chart} />
             </div>
+            {hourless && <p className="muted row-note">{t('不知道时辰，命宫、十二宫和大限排不出；星曜按中午算，只有月亮一天会走出十几度。')}</p>}
             {fullChart && <SchoolNotes chart={chart} schools={schools} />}
           </>
         )}
       </section>
 
       {/* 天书's 简洁 is the scene alone, as on 八字; the 运限 come with 详细 */}
-      {!scene && <QizhengFortunes chart={chart} schools={schools} year={flowYear} onYear={setFlowYear} />}
+      {!scene && !hourless && <QizhengFortunes chart={chart} schools={schools} year={flowYear} onYear={setFlowYear} />}
 
       {/* At the right edge, opened over the page when wanted */}
       <RightDrawer label={t('解读')}>

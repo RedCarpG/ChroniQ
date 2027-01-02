@@ -26,7 +26,7 @@ export function BirthAsk({ onDone, onNow }: { onDone: (input: BaziInput) => void
       <div onBlur={(e) => e.target.closest('.date-parts') && setDated(true)}>
         <BirthForm input={draft} onChange={change} schoolsPanel={null} folding={false} withSchools={false} trueSolar={false} />
       </div>
-      <p className="birth-ask-note">{t('不知道几点出生，可以先留中午 12 点。这样时柱、上升星座和命宫不一定准。')}</p>
+      {draft.hourUnknown && <p className="birth-ask-note">{t('没关系。八字照样能看，只少一根时柱；星盘不画上升和宫位；紫微要有时辰，会列出十二种给你对照。')}</p>}
       <button type="button" className="birth-ask-go" disabled={!dated} onClick={() => onDone(draft)}>
         {dated ? t('看我的命盘') : t('请先选出生日期')}
       </button>

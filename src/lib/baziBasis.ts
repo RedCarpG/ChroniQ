@@ -376,6 +376,11 @@ export function baziBasis(chart: BaziChart, schools: Pick<SchoolSettings, 'yongs
   return basisOf(chart.pillars.map((p) => p.stem.char + p.branch.char), schools)
 }
 
+const STEMS = [...'甲乙丙丁戊己庚辛壬癸']
+const BRANCHES = [...'子丑寅卯辰巳午未申酉戌亥']
+/** The twelve 时柱 a day can have, from its 日干 (五鼠遁) */
+export const hourPillarsOf = (dayStem: string): string[] => BRANCHES.map((b, i) => STEMS[((STEMS.indexOf(dayStem) % 5) * 2 + i) % 10] + b)
+
 /** Where an element stands in the 喜忌: 1 喜, −1 忌, 0 看情况 */
 export function standing(favor: BaziFavor, el: ElementName): 1 | 0 | -1 {
   if (favor.like.some((f) => f.element === el)) return 1

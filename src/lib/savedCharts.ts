@@ -42,12 +42,13 @@ export function toBaziInput(v: unknown, fallback?: Place | null): BaziInput | nu
     minute: o.minute as number,
     gender: o.gender,
   }
+  if (o.hourUnknown === true) Object.assign(input, { hour: 12, minute: 0, hourUnknown: true })
   const place = toPlace(o.place)
   if (place) input.place = place
-  if (o.trueSolar === true) input.trueSolar = true
+  if (o.trueSolar === true && !input.hourUnknown) input.trueSolar = true
   if (!place && typeof o.longitude === 'number' && o.longitude >= -180 && o.longitude <= 180) {
     input.place = placeFromLongitude(o.longitude)
-    input.trueSolar = true
+    if (!input.hourUnknown) input.trueSolar = true
   }
   if (!input.place && fallback) input.place = fallback
   if (toUtc(input, (input.place ?? DEFAULT_PLACE).timeZone).resolution === 'gap') return null
@@ -93,6 +94,7 @@ export const sameInput = (a: BaziInput, b: BaziInput): boolean =>
   a.hour === b.hour &&
   a.minute === b.minute &&
   a.gender === b.gender &&
+  !!a.hourUnknown === !!b.hourUnknown &&
   !!a.trueSolar === !!b.trueSolar &&
   samePlace(a.place ?? DEFAULT_PLACE, b.place ?? DEFAULT_PLACE)
 
