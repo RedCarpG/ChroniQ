@@ -106,6 +106,20 @@ export interface FortuneWhen {
   day?: number
 }
 
+/**
+ * A natal chart's text (baziText, ziweiText, starChartText, qizhengText) without the birth itself: no date,
+ * hour or place, and the 起运 only by its year. For a program that keeps someone's birth on their own
+ * machine and hands the chart to an AI. The chart still says roughly when they were born (the 四柱, where
+ * the planets stood), so this gives less away; it does not make the chart anonymous.
+ */
+export function withoutBirth(text: string): string {
+  return text
+    .replace(/^([男女])命 · 阳历 .*$/m, '$1命（出生日期、时辰没有写出）')
+    .replace(/^按真太阳时：.*$/m, '按真太阳时排')
+    .replace(/^出生：.*$/m, '出生：（日期、时刻、地点没有写出）')
+    .replace(/^起运：出生后.*?（(\d+)年\d+月\d+日交运）/m, '起运：$1年')
+}
+
 /** When the 大运 of a chart begins: its year, on the month and day of the first 交运 */
 const decadeStart = (chart: BaziChart, i: number) =>
   Date.UTC(chart.decades[i].startYear, chart.start.month - 1, chart.start.day)
