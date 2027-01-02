@@ -25,7 +25,7 @@ import { useLocate } from './useLocate'
 import { useStoredFlag } from './useStoredFlag'
 import { AiAnalysis, type AiAsk } from './AiAnalysis'
 import { RightDrawer } from './RightDrawer'
-import { dayPrompt, ziweiPrompt, type AskFocus } from '../ai/prompts'
+import { baziYearOf, dayPrompt, ziweiPrompt, type AskFocus } from '../ai/prompts'
 import { daySteppedFor, dayZiweiSteppedFor } from '../ai/steps'
 import { pickAskFor } from '../ai/pick'
 import { buildZiwei } from '../lib/ziwei'
@@ -115,6 +115,8 @@ export function TodayPage({
   const where = (b: TonightBody) => t('{time} 最佳，{direction} · 高 {altitude}°', { time: time(b.best), direction: formatAzimuth(b.azimuth, language), altitude: Math.round(b.altitude) })
 
   const year = today.getYear()
+  // The 大运 changes at 立春, as on 八字
+  const baziYear = baziYearOf(now)
   const sky = useSkyEvents(place, true, [year, year + 1])
   const skyText = useSkyEventText(place)
   const nowMs = now.getTime()
@@ -127,7 +129,7 @@ export function TodayPage({
   const schools = useMemo(loadSchools, [])
   const bazi = chart ? baziOf(chart, schools) : null
   const dayStar = bazi ? HeavenStem.fromName(bazi.pillars[2].stem.char).getTenStar(HeavenStem.fromName(detail.pillars[2].stem.char)).getName() : null
-  const decade = bazi?.decades.filter((d) => d.startYear <= year).at(-1)
+  const decade = bazi?.decades.filter((d) => d.startYear <= baziYear).at(-1)
   const yearSign = chart ? taiSui(chart, detail.pillars[0].branch.char, schools) : null
   const todayDays = chartDays.daysOf(today, ganzhi)
   const dayName = (d: SolarDay) => (en ? enDate(d.getYear(), d.getMonth(), d.getDay(), { day: 'numeric', month: 'short' }) : `${d.getMonth()}月${d.getDay()}日`)

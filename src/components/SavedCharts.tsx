@@ -25,6 +25,8 @@ const setOpenTab = (next: DrawerTab | ((tab: DrawerTab) => DrawerTab)) => {
 }
 /** Opens the drawer on its 命盘 tab: the birth (天书) and the saved charts */
 export const openChartsDrawer = () => setOpenTab('charts')
+/** Shuts the drawer: Back leads to another page, which it would cover */
+export const closeDrawer = () => setOpenTab(null)
 function useOpenTab() {
   const tab = useSyncExternalStore(
     (l) => {

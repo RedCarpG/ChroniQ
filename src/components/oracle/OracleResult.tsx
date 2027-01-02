@@ -104,8 +104,9 @@ export function OracleResult({
             {r.grade}
           </span>
         </p>
-        <blockquote data-no-hant>
-          「{r.quote}」<cite>{t('出处：{source}', { source: KAOBIANZHAN_SOURCE })}</cite>
+        <blockquote>
+          <span data-no-hant>「{r.quote}」</span>
+          <cite>{t('出处：{source}', { source: KAOBIANZHAN_SOURCE })}</cite>
         </blockquote>
         {r.grade === 'B' && <p className="o3-note">{t('原文只说「前十卦主贞，后十卦主悔」；按朱熹卦变图，前十卦正是变爻含初爻的那十个。')}</p>}
       </div>

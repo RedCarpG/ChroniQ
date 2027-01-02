@@ -39,16 +39,19 @@ export function placeLabels(points: { key: string; text: string; x: number; y: n
   const labels: Label[] = []
   for (const p of points) {
     // The font sizes in styles.css (.sky-body-name etc.), in map units
-    const size = (p.kind === 'body' ? 13 : p.kind === 'figure' ? 11.5 : 11) * k
+    const size = (p.kind === 'body' ? 14 : 11.5) * k
     // A Chinese character is about one em wide, a Latin letter about 0.6 of that
-    const w = [...p.text].reduce((sum, ch) => sum + (ch.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0) * size
-    const h = size + 2 * k
+    const w = [...p.text].reduce((sum, ch) => sum + (ch.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0) * size * (p.kind === 'figure' ? 1.2 : 1)
+    const h = size + 4 * k
     const gap = 4 * k
     const spots: [number, number, Label['anchor'], number][] = [
       [p.x + p.r + gap, p.y, 'start', p.x + p.r + gap],
       [p.x - p.r - gap, p.y, 'end', p.x - p.r - gap - w],
       [p.x, p.y - p.r - h / 2 - gap, 'middle', p.x - w / 2],
       [p.x, p.y + p.r + h / 2 + gap, 'middle', p.x - w / 2],
+      // A whole line off: clear of the name of a neighbour at the same height
+      [p.x, p.y - h - gap, 'middle', p.x - w / 2],
+      [p.x, p.y + h + gap, 'middle', p.x - w / 2],
     ]
     const spot = spots.find(([, y, , left]) => {
       const box: [number, number, number, number] = [left, y - h / 2, left + w, y + h / 2]

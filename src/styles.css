@@ -212,6 +212,8 @@ a { color: var(--accent); }
 
 /* No browser tap flash (a blue box on Android): the page answers a tap itself */
 html { -webkit-tap-highlight-color: transparent; }
+/* The full-screen night pages: the strip kept for a scrollbar is night too, in the light theme as well */
+html:has(.app.immersive) { background: #04060d; }
 .app { max-width: 1120px; margin: 0 auto; padding: 16px; zoom: var(--ui-zoom); }
 /* 显示大小: the whole page scales with CSS zoom (sizes here are in px). "Auto"
    grows it on large screens so the 1120px column doesn't look tiny there. */
@@ -1605,6 +1607,8 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 /* The top bar lies over the 天象 page: the stage takes its room */
 /* with room above its title, clear of the hot zone and the top bar's tab */
 .app.page-sky .sky-stage { height: calc(100dvh / var(--ui-zoom) - 66px); margin-top: 18px; }
+/* English heads the table's columns wider */
+@media (min-width: 1000px) { :root[lang='en'] .sky-stage { grid-template-columns: minmax(0, 1fr) 364px; } }
 .sky-toolbar { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .sky-toolbar .section-title { margin: 0; }
 .sky-controls { margin: 0; }
@@ -3665,6 +3669,10 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
   /* Room for a few letters at least, or (in English) a line of its own */
   .sky-toolbar .sky-search { flex: 1 0 100px; min-width: 100px; }
   .sky-toolbar .sky-search input { width: 100%; }
+  /* What is found, across the screen: from the box itself it would run off the right */
+  .sky-toolbar { position: relative; }
+  .sky-toolbar .sky-search { position: static; }
+  .sky-toolbar .sky-search-list { top: 40px; left: 0; right: 0; width: auto; }
   .sky-time-fold { display: flex; flex: 1 0 100%; gap: 6px; }
   .sky-time-summary { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 34px; margin: 0; justify-content: flex-start; font-variant-numeric: tabular-nums; }
   .sky-time-summary[aria-expanded='true'] .sky-fold-mark { transform: translateY(2px) rotate(-135deg); }

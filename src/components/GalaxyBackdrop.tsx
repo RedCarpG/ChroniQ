@@ -12,7 +12,7 @@ import { useParallax } from './useParallax'
 const VIEWS: Record<string, [l: number, b: number, roll: number, fov: number, strength: number]> = {
   bazi: [4, -3, 52, 105, 1],
   ziwei: [112, 30, 18, 120, 1],
-  qizheng: [330, -8, -40, 110, 0.8],
+  qizheng: [330, -8, -40, 110, 0.35],
   star: [75, 4, 35, 100, 1],
   calendar: [75, 4, 35, 100, 1],
   today: [20, -10, 20, 120, 0.6],

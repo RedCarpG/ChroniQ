@@ -4,7 +4,7 @@ import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
 import { PageNav, type Page } from './components/PageMenu'
-import { SavedChartsDrawer } from './components/SavedCharts'
+import { closeDrawer, SavedChartsDrawer } from './components/SavedCharts'
 import { SettingsMenu } from './components/SettingsMenu'
 import { applyUpdate, useOnline, useUpdateReady } from './pwa'
 import { ExportButton } from './components/ExportButton'
@@ -172,7 +172,9 @@ export function App() {
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       const page = (e.state as { tab?: Tab } | null)?.tab
-      if (page && TAB_ORDER.includes(page)) showTab(page)
+      if (!page || !TAB_ORDER.includes(page)) return
+      closeDrawer()
+      showTab(page)
     }
     addEventListener('popstate', onPop)
     return () => removeEventListener('popstate', onPop)

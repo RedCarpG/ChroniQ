@@ -49,7 +49,7 @@ export function TimelinePage({
 }) {
   const t = useT()
   const term = useTerm()
-  const line = useMemo(() => buildLifeTimeline(input, schools, ziweiSchools), [input, schools, ziweiSchools])
+  const line = useMemo(() => buildLifeTimeline(input, schools, ziweiSchools, Math.min(baziYearOf(new Date()) + 3, input.year + 100)), [input, schools, ziweiSchools])
   // 简洁 / 详细, one choice with the charts'; 天书's 简洁 is the scene, without the board
   const tianshu = useSettings().uiStyle === 'tianshu'
   const [fullChart, toggleFullChart] = useChartFull()

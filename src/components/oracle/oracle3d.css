@@ -357,6 +357,10 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3-hexlines .o3-line { width: 68px; }
   .o3-hexlines .o3-line i { left: 74px; }
   .o3-hexname { font-size: 44px; }
+  /* the six lines gone, the title has their room: on two lines it would reach under the result */
+  :root[lang='en'] .o3.done .o3-head { width: 100%; }
+  :root[lang='en'] .o3.done .o3-titlerow { flex-wrap: nowrap; }
+  :root[lang='en'] .o3.done .o3-sub { display: none; }
   .o3-titlerow { gap: 10px; }
   .o3-chip { height: 32px; padding: 0 10px; font-size: 13px; }
   .o3-way { margin-bottom: 8px; }
@@ -369,6 +373,10 @@ html:has(.o3) { overflow-y: auto; scrollbar-gutter: auto; }
   .o3-system-btn > span { display: none; }
   .o3-systems-way { margin-right: 4px; }
   .o3-mh .o3-hexname { font-size: 34px; }
+  /* three across the narrowest phones: 「第 21 卦」 goes under the name */
+  .o3-mh-hexes { align-items: flex-start; }
+  .o3-mh .o3-hex { min-width: 0; }
+  .o3-mh .o3-hexfull { white-space: normal; }
   .o3-mh-types button { padding: 0 9px; font-size: 13px; }
 }
 
