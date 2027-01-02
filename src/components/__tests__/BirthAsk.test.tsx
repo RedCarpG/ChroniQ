@@ -17,6 +17,15 @@ describe('BirthAsk', () => {
     fireEvent.click(screen.getByText('看我的命盘'))
     expect(done).toHaveBeenCalledWith({ year: 1998, month: 1, day: 1, hour: 12, minute: 0, gender: 0 })
   })
+  it('lets someone born on the very date it starts at through, once they have been at it', () => {
+    const done = vi.fn()
+    const view = render(<BirthAsk onDone={done} onNow={() => {}} />)
+    const day = view.container.querySelectorAll<HTMLSelectElement>('.date-parts select')[1]
+    fireEvent.focusIn(day)
+    fireEvent.focusOut(day)
+    fireEvent.click(view.container.querySelector('.birth-ask-go')!)
+    expect(done).toHaveBeenCalledWith({ year: 1995, month: 1, day: 1, hour: 12, minute: 0, gender: 1 })
+  })
   it('offers the chart of this moment', () => {
     const now = vi.fn()
     render(<BirthAsk onDone={() => {}} onNow={now} />)

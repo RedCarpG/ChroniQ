@@ -5,7 +5,8 @@ import { useId, useLayoutEffect, type RefObject } from 'react'
 import plateUrl from '../assets/sky/plate.webp'
 
 /** A disc of dark glass the galaxy shows dimly through, light along its edge: violet, with a little gold
- * where it is lit from the upper left. A picture (the glass and the light round it) and a hair of a rim */
+ * where it is lit from the upper left. A picture (the glass and the light round it) and a hair of a rim. The light reaches well past
+ * the disc, over the buttons round the scene, so the picture lets the pointer through */
 export function ChartPlate({ c, r }: { c: number; r: number }) {
   const id = `plate-rim-${useId().replace(/[^\w-]/g, '')}`
   return (
@@ -15,7 +16,7 @@ export function ChartPlate({ c, r }: { c: number; r: number }) {
         <stop offset="0.45" stopColor="#dcd4fb" stopOpacity="0.55" />
         <stop offset="1" stopColor="#cfc8f8" stopOpacity="0.34" />
       </linearGradient>
-      <image href={plateUrl} x={c - 1.7 * r} y={c - 1.7 * r} width={3.4 * r} height={3.4 * r} />
+      <image href={plateUrl} x={c - 1.7 * r} y={c - 1.7 * r} width={3.4 * r} height={3.4 * r} style={{ pointerEvents: 'none' }} />
       <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={r / 260} />
     </g>
   )

@@ -17,7 +17,7 @@ const CHAR_FIXES: [RegExp, string][] = [
   [/沖日/g, '衝日'],
   // 占 in the sense of divining stays 占 (OpenCC writes 佔, right only for occupying: 佔用, 佔有,
   // 「佔 62%」): before the divining words, after the kinds of 占 in the books, and alone (the menu's 占)
-  [/佔(?=[法卜卦驗星課筮])/g, '占'],
+  [/佔(?=[法卜卦驗星課筮問])/g, '占'],
   [/(靜|筮|辭|行人|出行|謁見|失物|疾病|考變|物數)佔/g, '$1占'],
   [/^佔$/, '占'],
   // 咸 is the hexagram, 咸池 and the stars 东咸 and 西咸, never salty; 凶 is 吉凶's, never a crime's
@@ -28,6 +28,7 @@ const CHAR_FIXES: [RegExp, string][] = [
   [/無干蠱/g, '無幹蠱'],
   [/成複道/g, '成復道'],
   [/纔不足/g, '才不足'],
+  [/一齣門/g, '一出門'],
 ]
 
 let converter: ((text: string) => string) | null = null

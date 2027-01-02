@@ -34,6 +34,14 @@ function valuesFor(bits: number, changing: number[]): LineValue[] {
 }
 
 describe('周易 text', () => {
+  it('has 坤\'s 卦辞 whole, and the received readings where the page follows another edition', () => {
+    const at = (number: number) => TEXT_HANT[number - 1]
+    expect(at(2).judgment).toBe('元亨。利牝馬之貞。君子有攸往，先迷後得主，利。西南得朋，東北喪朋。安貞吉。')
+    expect(at(61).lines[3]).toContain('月幾望')
+    expect(at(52).lines[4]).toContain('言有序')
+    expect(at(21).lines[2]).toContain('噬腊肉')
+    expect(at(47).lines[3]).toContain('來徐徐')
+  })
   it('has 64 hexagrams with distinct lines, six 爻 each, and 用九/用六 only for 乾 and 坤', () => {
     expect(new Set(BITS).size).toBe(64)
     for (const t of [TEXT_HANS, TEXT_HANT]) {
