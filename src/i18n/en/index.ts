@@ -3,7 +3,9 @@
 // one only with the same English (the i18n test checks).
 import { AI } from './ai'
 import { BAZI } from './bazi'
+import { BAZI_INFO } from './baziInfo'
 import { CALENDAR } from './calendar'
+import { CHART_INFO } from './chartInfo'
 import { COMMON } from './common'
 import { MOON } from './moon'
 import { ORACLE } from './oracle'
@@ -14,5 +16,7 @@ import { SKY } from './sky'
 import { STAR } from './star'
 import { ZIWEI } from './ziwei'
 
-export const EN_PARTS = { COMMON, CALENDAR, BAZI, SCHOOLS, PLACES, ZIWEI, QIZHENG, STAR, SKY, MOON, AI, ORACLE }
+export const EN_PARTS = { COMMON, CALENDAR, BAZI, SCHOOLS, PLACES, ZIWEI, QIZHENG, STAR, SKY, MOON, AI, ORACLE, CHART_INFO, BAZI_INFO }
 export const EN: Record<string, string> = Object.assign({}, ...Object.values(EN_PARTS))
+export { basisEnglish } from './basis'
+export { patternEnglish } from './patterns'

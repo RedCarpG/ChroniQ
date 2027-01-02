@@ -44,7 +44,10 @@ export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn =
   // Set down the page in columns, numbers are written out (an Arabic one would lie on its side)
   const num = (n: number) => (en ? String(n) : hanNumber(n))
   const gap = en ? ' · ' : '　'
-  const reading = useMemo(() => baziReading(chart, baziYearOf(new Date())), [chart])
+  const reading = useMemo(() => {
+    const now = new Date()
+    return baziReading(chart, baziYearOf(now), now)
+  }, [chart])
   const dm = chart.dayMaster
   const month = chart.pillars[1].branch.char
   const tendency = { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[reading.tendency]

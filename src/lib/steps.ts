@@ -74,12 +74,10 @@ export function blend(scores: number[]): number {
   return round2(tail.reduce((s, x, i) => s + x * w[i], 0))
 }
 
-/** How long each layer is written, by the layer asked about (RFC 3.3) */
+/** How long each layer is written, by the layer asked about (RFC 3.3): that one in full, those above it in a sentence */
 export function depthOf(index: number, asked: number, wholeReading: boolean): Depth {
   if (wholeReading) return index <= 1 ? 'full' : 'brief'
-  if (index === asked) return 'full'
-  if (asked - index === 1 && asked <= 2) return 'brief'
-  return asked >= 3 ? 'line' : 'brief'
+  return index === asked ? 'full' : 'line'
 }
 
 export const DEPTH_WORDS: Record<Depth, string> = { full: '这一层展开写', brief: '这一层写一两句', line: '这一层只写一句' }

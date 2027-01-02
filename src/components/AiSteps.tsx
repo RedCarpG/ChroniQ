@@ -3,6 +3,7 @@
 // side, checked, kept in the 命理库 and reused next time; the 结论 last.
 import { useEffect, useRef, useState } from 'react'
 import { followStart, assembled, modelOf, needsConclusion, runConclusion, runLayer, sendWith, type SteppedAsk } from '../ai/steps'
+import { basisText } from '../i18n'
 import type { AiSettings } from '../ai/settings'
 import { openLibrary } from '../lib/library/idb'
 import { conclusionRecord, layerKey, layerRecord, stepsConclusionKey, type RecordContext } from '../lib/library/record'
@@ -269,7 +270,7 @@ export function Tone({ verdict, near }: { verdict: Verdict; near?: Verdict }) {
 
 /** Where 本命 stands, in place of a 方向: the day master's strength, or the 命宫's */
 const natalWord = (t: ReturnType<typeof useT>, s: Steps) =>
-  s.system === 'bazi' ? t('日主{band}', { band: t(s.basis.strength.band) }) : t('命宫{band}', { band: t(s.natal.soul.band) })
+  s.system === 'bazi' ? t('日主{band}', { band: t(s.basis.strength.band) }) : t(`命宫${s.natal.soul.band}`)
 
 /** Where a layer's writing stands, marked on its cell in the rail while the layers are folded */
 export type RailMark = 'writing' | 'error' | 'bad'
@@ -460,6 +461,7 @@ export function SteppedView({
   onNoted: (target: number, r: ReadingRecord) => void
 }) {
   const t = useT()
+  const { language } = useSettings()
   const s = state.ask.steps
   const c = state.conclusion
   const head = useRef<HTMLDivElement>(null)
@@ -560,7 +562,7 @@ export function SteppedView({
       {full && (
         <details className="ai-basis-text">
           <summary>{t('整份程序依据')}</summary>
-          <pre>{stepsText(s)}</pre>
+          <pre>{basisText(language, stepsText(s))}</pre>
         </details>
       )}
     </div>
@@ -630,10 +632,10 @@ function LayerCard({
       {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
       {v.status === 'error' ? (
         <p className="ai-error">{v.error}</p>
-      ) : v.text ? (
+      ) : v.text && reasonsOf(v.text) ? (
         <details className="ai-part ai-why" open>
           <summary>{t('为什么')}</summary>
-          <LayerReasons text={v.text} />
+          <AiText text={reasonsOf(v.text)} />
         </details>
       ) : null}
       {done && parts?.watch && (
@@ -654,7 +656,7 @@ function LayerCard({
       )}
       <details className="ai-layer-ref" open={full}>
         <summary>{t('程序算的依据')}</summary>
-        <pre>{layerText(s, i)}</pre>
+        <pre>{basisText(language, layerText(s, i))}</pre>
         <ul className="ai-layer-sources muted">
           {layerSources(s, i, language === 'en' ? 'en' : 'zh').map((x) => (
             <li key={x}>
@@ -690,13 +692,12 @@ function LayerGist({ view }: { view: LayerView }) {
   return <span className="ai-layer-gist muted ai-thinking">{view.status === 'writing' ? t('正在写，写完显示小结…') : t('展开看全文')}</span>
 }
 
-/** A layer opened: what the AI gave as reasons (the opening and 小结 are already in the row); a text
- *  without the fixed markers is shown whole */
-function LayerReasons({ text }: { text: string }) {
+/** What the AI gave as reasons (the opening and 小结 are already in the row), '' for a layer written in
+ *  one sentence; a text without the fixed markers whole */
+function reasonsOf(text: string): string {
   const parts = splitLayer(text)
-  if (!parts) return <AiText text={text} />
-  const body = [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
-  return body ? <AiText text={body} /> : null
+  if (!parts) return text
+  return [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
 }
 
 /**
@@ -722,13 +723,15 @@ export function CheckProblems({ check, rerun }: { check: VerifyResult; rerun: st
 /** The checks' own findings, as the program wrote them (for those who read the 依据) */
 export function CheckDetails({ check }: { check: VerifyResult }) {
   const t = useT()
+  // The details are written for the AI, in Chinese: in English the plain words stand in for them
+  const en = useSettings().language === 'en'
   return (
     <details className="ai-check-details muted">
       <summary>{t('核对细节')}</summary>
       <ul className="ai-check-problems">
         {check.problems.map((p) => (
           <li key={p.id}>
-            {p.id} · {p.detail}
+            {p.id} · {en && p.plain ? t(p.plain.text, p.plain.vars) : p.detail}
           </li>
         ))}
       </ul>

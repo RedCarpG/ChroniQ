@@ -4,7 +4,7 @@
 // 「不能编」 and 「不宿命」 lines.
 
 /** Raised by hand whenever the rules or the scoring change, so layers written before are not reused */
-export const READING_RULES_VERSION = 3
+export const READING_RULES_VERSION = 4
 
 export type ReadingLang = 'zh' | 'en'
 
@@ -20,6 +20,12 @@ export const NO_FATALISM = [
   '不用「一定会」「注定」「必然」这类断语。',
 ]
 
+/** In plain words: the life side first, the term it rests on in brackets, no scores (the reader's choice, 2027-01) */
+export const PLAIN_WORDS = [
+  '说白话：先说这在生活里是什么事，再把所依据的那一个术语放进括号（如「有前辈愿意帮你（酉金是印）」），一句话里最多一个括号，没学过命理的人跳过括号也读得懂。',
+  '正文不写依据里的分数（宫位分、「生扶 3.2 对 克泄耗 6.3」、百分比这类），只说强弱和方向；分数界面上另有地方看。',
+]
+
 /** How a 分步推演 is written: each layer from the program's 依据, the 方向 copied, the why in plain words */
 export const STEP_RULES = [
   '这是分步推演：程序已经按规则算好每一层的「依据」（方向、喜忌、刑冲合会的帮坏、四化落宫），你照依据写每一层为什么是这个方向、意味着什么。',
@@ -29,9 +35,10 @@ export const STEP_RULES = [
   '依据里「参考（各家说法不一，不改方向）」那几条神煞、空亡，可以提一句，不能拿它改变方向，也不要因为它把阻力说成顺、把助力说成不顺。',
   '下一层只引用上一层的结论摘要（程序给的），不要重写上一层。',
   '问了某一方面的，只谈那一方面（依据里那一行），不要把性格、事业、财运、感情、健康都铺开。',
-  '展开写和写一两句的层，在小结前面另起两行：「要留意：」一句话，这一层最需要当心的事，从依据里标「坏」或「忌」的那几条来，没有就说最弱的一处；「能做的：」一句话，具体到什么时候、先做什么。只写一句的层不写这两行。',
+  '展开写和写一两句的层，在小结前面另起两行：「要留意：」一句话，这一层最需要当心的事，从依据里标「坏」或「忌」的那几条来，没有就说最弱的一处；「能做的：」一句话，具体到什么时候、先做什么。只写一句的层不写这两行，开头后面直接写「小结：」那一句。',
   '每一层最后一句以「小结：」开头，用一句话说这一层给下一层的底色。',
-  '把术语用一句话讲明白；好的和需要留意的都说，语气温和，建议要具体（什么时候、先做什么），不要「保持积极」「多沟通」这类空话。',
+  ...PLAIN_WORDS,
+  '好的和需要留意的都说，语气温和，建议要具体（什么时候、先做什么），不要「保持积极」「多沟通」这类空话。',
   '用 Markdown，不加小标题（界面按层分好了），要点可以用短列表，不要表格。',
 ]
 

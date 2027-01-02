@@ -1,7 +1,8 @@
 // English for the 紫微斗数 page. Star, palace and 四化 names stay Chinese (term());
-// so do the hover explanations in lib/ziweiInfo.ts for now.
+// what the stars stand for is in chartInfo.ts.
 export const ZIWEI: Record<string, string> = {
   命无正曜: 'No major star',
+  '：': ': ',
   // 天书's scene (ZiweiScene)
   '{stars}坐命': '{stars} in the Life palace',
   '命宫在{branch}': 'Life palace in {branch}',

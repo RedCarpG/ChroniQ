@@ -25,6 +25,7 @@ import {
   type BaziInput,
   type FortuneColumn,
 } from '../lib/bazi'
+import { decadeOn } from '../lib/baziReading'
 import type { Relation } from '../lib/relations'
 import type { SchoolSettings } from '../lib/schools'
 import { Char } from './Char'
@@ -87,7 +88,7 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const thisYear = baziYearOf(new Date())
   const currentDecade = Math.max(
     0,
-    chart.decades.findIndex((d) => d.startYear <= thisYear && thisYear <= d.endYear),
+    decadeOn(chart, new Date()),
   )
   // 简洁 (the stars, the 干支, 藏干, 五行 and 刑冲合会) or 详细 (all the rest too), for 原局 and 岁运 alike
   const [fullChart, toggleFullChart, tempFull] = useChartFull()
@@ -102,7 +103,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
   const fortuneYear =
     decade.years.find((y) => y.year === pickedYear) ??
     (pickedYear !== null ? chart.decades.flatMap((d) => d.years).find((y) => y.year === pickedYear) : undefined) ??
-    decade.years.find((y) => y.year === thisYear) ??
+    // In the running 大运 this year, though 交运 in January may put it in the list of the one before
+    (decadeIndex === currentDecade ? chart.decades.flatMap((d) => d.years) : decade.years).find((y) => y.year === thisYear) ??
     decade.years[0]
   // The 流年 row: the 大运's own years, and a 流年 shown from the 解读 before the 交运 day of the next
   // 大运 (in that one's list), put at the end so that it is seen picked

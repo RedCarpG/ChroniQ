@@ -130,6 +130,8 @@ describe('AI prompts', () => {
     expect(withChart).toContain('「我」的八字')
     expect(withChart).toContain('- 今天的日干辛对日主壬是正印')
     expect(promptForPasting('系统', '问题')).toBe('系统\n\n---\n\n问题')
+    // Pasted elsewhere nothing turns the fixed Chinese openings into English, so the prompt asks for it
+    expect(promptForPasting('系统', '问题', 'en')).toContain('偏阻力 = somewhat hindering')
   })
 })
 

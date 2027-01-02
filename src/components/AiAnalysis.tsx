@@ -420,7 +420,7 @@ export function AiAnalysis({ id, prompt, ask: asking }: Props) {
   const copy = async () => {
     if (!prompt) return
     try {
-      await navigator.clipboard.writeText(promptForPasting(system, firstMessage(firstQuestion) ?? prompt))
+      await navigator.clipboard.writeText(promptForPasting(system, firstMessage(firstQuestion) ?? prompt, lang))
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {

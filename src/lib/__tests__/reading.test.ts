@@ -36,6 +36,16 @@ describe('分层请求', () => {
     expect(layerRequest(S, 1, { chartText: '盘面XYZ' })).not.toContain('盘面XYZ')
   })
 
+  it('asks the layers above the one asked about for one plain sentence, and no scores anywhere', () => {
+    const above = layerRequest(S, 1)
+    expect(above).toContain('这一层只写一句白话')
+    expect(above).not.toContain('「要留意：」')
+    expect(layerRequest(S, 2)).toContain('「要留意：」一句')
+    // one sentence passes the check that the 小结 can be cut out
+    expect(splitLayer('方向：平。\n小结：有前辈帮忙，也费力气。')).toMatchObject({ reasons: '', leadRest: '', summary: '有前辈帮忙，也费力气。' })
+    expect(readingRules('zh')).toContain('正文不写依据里的分数')
+  })
+
   it('says where today is when the year asked is under way, so 能做的 names no time that is over', () => {
     expect(layerRequest(S, 2)).not.toContain('现在已经到了')
     const now = baziSteps(A, { kind: 'year', year: 2026 }, '事业', undefined, new Date(2026, 11, 6))
