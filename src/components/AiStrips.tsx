@@ -4,7 +4,8 @@
 import { useState } from 'react'
 import type { MonthRank } from '../lib/baziSteps'
 import type { DayPick, PickResult, Ymd } from '../lib/pickDays'
-import { useT } from '../settingsContext'
+import { basisText } from '../i18n'
+import { useSettings, useT } from '../settingsContext'
 import { ChartLink, Tone, toneClass, type ChartFollow } from './AiSteps'
 import { goToOfMonth } from '../lib/chartTime'
 
@@ -41,6 +42,7 @@ export function MonthStrip({
   follow?: ChartFollow
 }) {
   const t = useT()
+  const { language } = useSettings()
   const inOrder = [...months].sort((a, b) => a.period.localeCompare(b.period))
   const [open, setOpen] = useState<string | null>(null)
   const m = inOrder.find((x) => x.period === open)
@@ -74,7 +76,7 @@ export function MonthStrip({
             {m.when === 'past' && <span className="muted">{t('已过')}</span>}
             {m.when === 'current' && <span className="muted">{t('本月')}</span>}
           </div>
-          <p>{m.because}</p>
+          <p>{basisText(language, m.because)}</p>
           {(follow || (onMonth && m.when !== 'past')) && (
             <div className="ai-strip-actions">
               {onMonth && m.when !== 'past' && (
@@ -171,6 +173,7 @@ export function PickCalendar({ pick, openDay }: { pick: PickResult; /** 「在�
 
 function DayDetail({ day, mark, openDay }: { day: DayPick; mark: string; openDay?: (day: Ymd) => void }) {
   const t = useT()
+  const { language } = useSettings()
   return (
     <div className="ai-strip-detail">
       <div className="ai-strip-detail-head">
@@ -183,11 +186,11 @@ function DayDetail({ day, mark, openDay }: { day: DayPick; mark: string; openDay
       {day.reasons.length > 0 && (
         <ul>
           {day.reasons.map((r) => (
-            <li key={r}>{r}</li>
+            <li key={r}>{basisText(language, r)}</li>
           ))}
         </ul>
       )}
-      {day.excluded && <p className="muted">{day.excluded}</p>}
+      {day.excluded && <p className="muted">{basisText(language, day.excluded)}</p>}
       {/* another page, so only when pressed (docs/rfc/RFC-ai-date-sync.md §2.1) */}
       {openDay && (
         <div className="ai-strip-actions">

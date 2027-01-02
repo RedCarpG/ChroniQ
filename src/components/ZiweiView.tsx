@@ -23,6 +23,7 @@ import {
 import { findPatterns, type ZiweiPattern } from '../lib/ziweiPatterns'
 import { ZIWEI_SCHOOLS, type ZiweiSchoolSettings } from '../lib/ziweiSchools'
 import { usePick } from './usePick'
+import { patternText } from '../i18n'
 import { useSettings, useT, useTerm } from '../settingsContext'
 import { BirthChip, BirthForm } from './BirthForm'
 import { SchoolsMenu } from './SchoolsMenu'
@@ -765,6 +766,8 @@ const KIND_LABEL: Record<ZiweiPattern['kind'], string> = { good: '吉格', bad: 
 function Patterns({ patterns, pick, lit }: { patterns: ZiweiPattern[]; pick: (name: string) => Record<string, unknown>; lit?: string }) {
   const term = useTerm()
   const t = useT()
+  const { language } = useSettings()
+  const say = (text: string) => (language === 'en' ? patternText(language, text) : term(text))
   return (
     <section className="card zw-patterns-card" id="ziwei-patterns">
       <h3>
@@ -779,19 +782,19 @@ function Patterns({ patterns, pick, lit }: { patterns: ZiweiPattern[]; pick: (na
                 <strong>{term(pt.name)}</strong>
                 <span className="pt-kind">{t(KIND_LABEL[pt.kind])}</span>
               </span>
-              <span className="pt-rule">{term(pt.rule)}</span>
-              {pt.verse && <span className="pt-verse">「{term(pt.verse)}」</span>}
-              <span className="pt-meaning">{term(pt.meaning)}</span>
+              <span className="pt-rule">{say(pt.rule)}</span>
+              {pt.verse && <span className="pt-verse">{language === 'en' ? `“${say(pt.verse)}”` : `「${term(pt.verse)}」`}</span>}
+              <span className="pt-meaning">{say(pt.meaning)}</span>
               {pt.plus.length > 0 && (
                 <span className="pt-plus">
                   <b>{t('加分')}</b>
-                  {term(pt.plus.join('；'))}
+                  {say(pt.plus.join('；'))}
                 </span>
               )}
               {pt.minus.length > 0 && (
                 <span className="pt-minus">
                   <b>{t('破格')}</b>
-                  {term(pt.minus.join('；'))}
+                  {say(pt.minus.join('；'))}
                 </span>
               )}
             </button>

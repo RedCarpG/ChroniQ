@@ -16,6 +16,8 @@ export type Lang = 'zh' | 'zh-Hant' | 'en'
 export type Vars = Record<string, string | number>
 
 let EN: Record<string, string> | null = null
+let basis: ((text: string) => string) | null = null
+let pattern: ((text: string) => string) | null = null
 let loading: Promise<void> | null = null
 /** Whether the English dictionaries are in */
 export const englishReady = () => EN !== null
@@ -23,6 +25,8 @@ export const englishReady = () => EN !== null
 export function loadEnglish(): Promise<void> {
   loading ??= import('./en').then((m) => {
     EN = m.EN
+    basis = m.basisEnglish
+    pattern = m.patternEnglish
   })
   return loading
 }
@@ -31,3 +35,10 @@ export function translate(lang: Lang, text: string, vars?: Vars): string {
   const s = lang === 'en' ? (EN?.[text] ?? text) : text
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s
 }
+
+/** The program's basis of a step reading, or a piece of it (lib/steps stepsText, layerText), as the reader
+ *  sees it: the AI is always sent the Chinese, which its answer is checked against */
+export const basisText = (lang: Lang, text: string): string => (lang === 'en' && basis ? basis(text) : text)
+
+/** A line of the 紫微 格局 (lib/ziweiPatterns) as the reader sees it; the prompts keep the Chinese */
+export const patternText = (lang: Lang, text: string): string => (lang === 'en' && pattern ? pattern(text) : text)
