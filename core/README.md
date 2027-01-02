@@ -82,6 +82,19 @@ buildBazi({ ...input, place, trueSolar: true, jie: 'local' })
 // 海外出生、夏令时出生或用真太阳时、又离交节只差几小时的，两种会落在交节两边，起运也略有不同（JIE_SCHOOL）
 ```
 
+运势、择日，以及网页「命盘」里导出的备份：
+
+```ts
+const now = new Date()
+baziStepsText(baziSteps(bazi, { kind: 'day', year: 2026, month: 11, day: 10 }, '事业', DEFAULT_SCHOOLS, now))
+// 本命 → 大运 → 流年 → 流月 → 流日，每层是助力还是阻力、为什么（网页的 AI 解读用的同一份）
+pickDaysText(pickDays({ from, to, matter: '签约' }, { chart: bazi, today })) // 一个月以内，挑出较好的和要避开的日子；不给 chart 就只按黄历
+
+readChartsBackup(text)  // 备份文件的内容 → [{ name, input }]；不是备份时为 null，认不出的命盘略过
+withoutBirth(baziText(bazi)) // 四种本命盘的文字去掉出生日期、时刻和地点，起运只留年份，再交给 AI
+// 四柱和行星位置本身仍能推出大致的出生时间，所以这只是少给，不算匿名
+```
+
 ## Claude Code skill：命理排盘与解读
 
 `core/skill/mingli-chart-reading/` 是一个 Claude Code skill，和这个包一起发布、用同一个版本号。装上以后，用户报出生信息或问运势时，Claude 用 skill 里的脚本排盘，再照盘解读，不自己排。它能排八字（时辰不详时排三柱，加流年、流月、流日）、紫微（加大限、流年）、星盘（本命、行运、推运、合盘）、七政四余、黄历和天象，并回答「今年适合换工作吗」这类问题。解读的要求、流派分歧和英文术语都写在 skill 里。

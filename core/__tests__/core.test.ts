@@ -28,7 +28,10 @@ import {
   ziweiHoroscopeText,
   birthNotes,
   solarToLunar,
+  readChartsBackup,
+  withoutBirth,
 } from '../index'
+import { chartsBackup } from '../../src/lib/savedCharts'
 
 const INPUT = { year: 1990, month: 5, day: 17, hour: 10, minute: 30, gender: 1 as const }
 
@@ -227,5 +230,35 @@ describe('chroniq-core', () => {
     expect(solarToLunar(1990, 5, 17)).toEqual({ year: 1990, month: 4, day: 23, leap: false })
     expect(solarToLunar(2023, 3, 22)).toEqual({ year: 2023, month: 2, day: 1, leap: true })
     expect(solarToLunar(2027, 1, 20)).toMatchObject({ year: 2026, month: 12 })
+  })
+
+  it('reads the backup of the saved charts the page exports', () => {
+    const input = { ...INPUT, place: findCity('上海')!, trueSolar: true }
+    const text = chartsBackup([{ id: 'a', name: '我', input }])
+    expect(readChartsBackup(text)).toEqual([{ name: '我', input }])
+    expect(readChartsBackup('{"kind":"something-else"}')).toBeNull()
+    expect(readChartsBackup('not json')).toBeNull()
+  })
+
+  it('leaves the birth out of a natal chart’s text, and nothing else', () => {
+    const place = findCity('上海')!
+    const input = { ...INPUT, place, trueSolar: true }
+    const bazi = buildBazi(input)
+    const ziwei = buildZiwei(input, DEFAULT_ZIWEI_SCHOOLS)
+    const texts = [
+      baziText(bazi, baziReading(bazi, 2026)),
+      ziweiText(ziwei, findPatterns(ziwei)),
+      starChartText(buildStarChart(input, place, DEFAULT_STAR_SETTINGS), DEFAULT_STAR_SETTINGS),
+      qizhengText(buildQizheng(input, DEFAULT_QIZHENG_SCHOOLS), DEFAULT_QIZHENG_SCHOOLS),
+    ]
+    for (const text of texts) {
+      const out = withoutBirth(text)
+      expect(text).toMatch(/5月17日/)
+      expect(out).not.toMatch(/5月17日|四月廿三|\d:\d\d|上海|31\.23|经度/)
+      expect(out.split('\n')).toHaveLength(text.split('\n').length)
+    }
+    expect(withoutBirth(texts[0])).toContain('起运：1997年')
+    expect(withoutBirth(texts[0])).not.toContain('出生后')
+    expect(withoutBirth(texts[0])).toContain('年柱 庚午')
   })
 })

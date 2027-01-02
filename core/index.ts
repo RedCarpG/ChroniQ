@@ -132,4 +132,8 @@ export {
   skyEventTitle,
   skyEventText,
   upcomingSkyEvents,
+  withoutBirth,
 } from '../src/lib/chartText'
+
+// The saved charts' backup file (the page's 命盘 drawer exports it), read: name and birth of each
+export { readBackup as readChartsBackup } from '../src/lib/savedCharts'
