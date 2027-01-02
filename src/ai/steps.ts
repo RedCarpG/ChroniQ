@@ -130,7 +130,7 @@ export const modelOf = (s: AiSettings) => (s.provider === 'openai' ? s.openai.mo
 /** The 八字 page's steps for a focus */
 export function baziStepped(chart: BaziChart, input: BaziInput, schools: SchoolSettings, focus: AskFocus, name: string, now = new Date()): SteppedAsk {
   const steps = baziStepsFor(chart, focus, schools, now)
-  return { steps, about: { question: focus.question, chartText: baziText(chart, baziReading(chart, baziYearOf(now))) }, chart: chartFingerprint(input), name, schools, input }
+  return { steps, about: { question: focus.question, chartText: baziText(chart, baziReading(chart, baziYearOf(now), now)) }, chart: chartFingerprint(input), name, schools, input }
 }
 
 /** The 紫微 page's steps for a focus */

@@ -317,7 +317,7 @@ export function StarChartView({ input, onChange, settings, onSettingsChange }: P
           {chart.cusps.map((c, i) => (
             <div key={i} className={`house-cell${hl.house === i + 1 ? ' on' : ''}`} {...hover({ house: i + 1 })}>
               <InfoTip label={houseName(t, i + 1)} title={houseName(t, i + 1)}>
-                <span>{HOUSE_INFO[i]}</span>
+                <span>{t(HOUSE_INFO[i])}</span>
               </InfoTip>
               <span className={`el-${SIGN_ELEMENT[Math.floor(c / 30)]}`}>{formatLon(c, t)}</span>
             </div>
@@ -382,7 +382,7 @@ function PointTable({
             <td>
               <span className="planet-glyph">{p.key === 'asc' || p.key === 'mc' ? '' : p.glyph}</span>
               <InfoTip label={t(p.name)} title={t(p.name)}>
-                <span>{PLANET_INFO[p.key]}</span>
+                <span>{t(PLANET_INFO[p.key])}</span>
               </InfoTip>
               {p.retrograde && (
                 <InfoTip className="plain retro" label="℞" title={t('逆行')}>
@@ -392,12 +392,12 @@ function PointTable({
             </td>
             <td className={`el-${SIGN_ELEMENT[p.sign]}`}>
               <InfoTip label={formatLon(p.lon, t)} title={`${signName(t, p.sign)} ${SIGN_GLYPHS[p.sign]}`}>
-                <TipLine name={t(ELEMENT_NAME[SIGN_ELEMENT[p.sign]])}>{SIGN_INFO[p.sign]}</TipLine>
+                <TipLine name={t(ELEMENT_NAME[SIGN_ELEMENT[p.sign]])}>{t(SIGN_INFO[p.sign])}</TipLine>
               </InfoTip>
             </td>
             <td>
               <InfoTip label={String(p.house)} title={houseName(t, p.house)}>
-                <span>{HOUSE_INFO[p.house - 1]}</span>
+                <span>{t(HOUSE_INFO[p.house - 1])}</span>
               </InfoTip>
             </td>
           </tr>
@@ -432,7 +432,7 @@ function AspectList({
         >
           {t(a.a.name)}
           <InfoTip className="plain" label={aspectChip(t, a)} title={t(`${a.type.name}相`)}>
-            <span>{ASPECT_INFO[a.type.key]}</span>
+            <span>{t(ASPECT_INFO[a.type.key])}</span>
           </InfoTip>
           {t(a.b.name)}
           <small>{a.orb.toFixed(1)}°</small>
@@ -1223,14 +1223,14 @@ function OverlayCard({
                 <td>
                   <span className="planet-glyph">{p.key === 'asc' || p.key === 'mc' ? '' : p.glyph}</span>
                   <InfoTip label={t(p.name)} title={t(p.name)}>
-                    <span>{PLANET_INFO[p.key]}</span>
+                    <span>{t(PLANET_INFO[p.key])}</span>
                   </InfoTip>
                   {p.retrograde && <span className="retro">℞</span>}
                 </td>
                 <td className={`el-${SIGN_ELEMENT[p.sign]}`}>{formatLon(p.lon, t)}</td>
                 <td>
                   <InfoTip label={String(p.house)} title={houseName(t, p.house)}>
-                    <span>{HOUSE_INFO[p.house - 1]}</span>
+                    <span>{t(HOUSE_INFO[p.house - 1])}</span>
                   </InfoTip>
                 </td>
               </tr>
@@ -1261,7 +1261,7 @@ function OverlayCard({
                 >
                   {overlayName(t, o.kind, t(a.a.name))}
                   <InfoTip className="plain" label={aspectChip(t, a)} title={t(`${a.type.name}相`)}>
-                    <span>{ASPECT_INFO[a.type.key]}</span>
+                    <span>{t(ASPECT_INFO[a.type.key])}</span>
                   </InfoTip>
                   {natalName(t, o.kind, t(a.b.name))}
                   <small>{a.orb.toFixed(syn ? 1 : 2)}°</small>

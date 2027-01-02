@@ -37,7 +37,9 @@ export function systemPrompt(lang: AiLang): string {
     '用 Markdown：开头的结论直接写成一段，不加小标题；后面用小标题（##）分段，要点用短列表，不要表格。',
     '有「分步依据」一段时：结论那一句必须以「结论：」开头，后面照抄依据里给出的方向词（助力、偏助力、平、偏阻力、阻力），再说一句是什么事、什么时候；喜忌、每一层的方向都照依据写，不要改，也不要另立喜用神。依据里给了「备选」或「看情况」的，可以用一句话提到。',
     lang === 'en'
-      ? 'Write in English. Keep the Chinese terms (干支, 十神, 星曜, 宫位, 格局 names) in Chinese, each with a short English gloss the first time.'
+      ? 'Write in English. In 八字, 紫微, 七政四余 and 黄历, keep the terms (干支, 十神, 星曜, 宫位, 格局 names) in Chinese, each with a short English gloss the first time. ' +
+        'In a Western chart (西洋占星) use the ordinary English names for planets, signs, houses, aspects and angles (Sun in Taurus, 11th house, square, Midheaven), with no Chinese. ' +
+        'When you quote a classical text or a rule given in Chinese, give the original once and its English meaning right after it. Apart from those, and an opening you are told to copy word for word, leave no sentence or heading in Chinese.'
       : '用简体中文回答。',
   ].join('\n')
 }
@@ -120,8 +122,9 @@ function monthNote(year: number, month: number): string {
 export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_SCHOOLS, now = new Date(), focus: AskFocus = WHOLE): string {
   const when = toStepWhen(focus.when)
   // The 干支 year the data is for: the one asked about, or this one
-  const year =
-    when.kind === 'natal' ? baziYearOf(now) : when.kind === 'year' ? when.year : baziYearOf(new Date(when.year, when.month - 1, when.kind === 'day' ? when.day : 15))
+  // (the 大运 by the day itself; a year alone has none)
+  const on = when.kind === 'natal' ? now : when.kind === 'year' ? undefined : new Date(when.year, when.month - 1, when.kind === 'day' ? when.day : 15)
+  const year = on ? baziYearOf(on) : (when as { year: number }).year
   const data =
     when.kind === 'day'
       ? [
@@ -136,7 +139,7 @@ export function baziPrompt(chart: BaziChart, schools: SchoolSettings = DEFAULT_S
       : [`这是程序算好的 ${year} 年岁运（流年从立春算起）：`, '', fortuneText(chart, { year }, schools)]
   const covered = when.kind === 'day' ? ` ${when.year}年${when.month}月${when.day}日这一天` : ` ${year} 年（立春到下一个立春）`
   const steps = baziSteps(chart, when, focus.aspect, schools, now)
-  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year)), '', ...data, '', stepsText(steps), '']
+  const head = ['这是一张八字命盘：', '', baziText(chart, baziReading(chart, year, on)), '', ...data, '', stepsText(steps), '']
   if (!focused(focus))
     return [
       ...head,
@@ -259,9 +262,14 @@ export function dayPrompt(
 }
 
 /** Everything in one piece, to paste into a chat with an AI that has no API here (a subscription) */
-export function promptForPasting(system: string, first: string): string {
-  return `${system}\n\n---\n\n${first}`
+export function promptForPasting(system: string, first: string, lang: AiLang = 'zh'): string {
+  return [system, ...(lang === 'en' ? [PASTED_IN_ENGLISH] : []), '', '---', '', first].join('\n')
 }
+
+/** On the page the fixed Chinese openings are checked and shown in the reader's language; pasted elsewhere, nothing does that */
+const PASTED_IN_ENGLISH =
+  'Where the request below asks for a fixed Chinese opening or heading (结论：, 方向：, 旺衰：, 命宫：, 「## ① 本命」, 「## 能做的事」), write it in English instead, keeping its meaning exactly: ' +
+  '助力 = supportive, 偏助力 = somewhat supportive, 平 = neutral, 偏阻力 = somewhat hindering, 阻力 = hindering.'
 
 /** The first message for a 星盘, with the 行运, 推运 or 合盘 shown over it if any */
 export function starPrompt(chart: StarChart, settings: StarSettings, overlay?: Overlay | null): string {

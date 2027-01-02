@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ASPECT_INFO, HOUSE_INFO, PLANET_INFO, SIGN_INFO } from '../../lib/astroInfo'
 import { ASPECTS, BODY_INFO, ELEMENT_NAME, SIGNS } from '../../lib/astrology'
 import { STAR_SCHOOLS } from '../../lib/starPrefs'
 import { EN } from '../en'
@@ -18,6 +19,11 @@ describe('English dictionary for 星盘', () => {
       ...STAR_SCHOOLS.houses.options.map((o) => o.label),
     ]
     expect(texts.filter((t) => EN[t] === undefined)).toEqual([])
+  })
+
+  it('says what every planet, sign, house and aspect stands for, with no Chinese left', () => {
+    const texts = [...Object.values(PLANET_INFO), ...SIGN_INFO, ...HOUSE_INFO, ...Object.values(ASPECT_INFO)]
+    expect(texts.filter((t) => EN[t] === undefined || /[一-鿿]/.test(EN[t]))).toEqual([])
   })
 
   it('uses English ordinals for the houses', () => {
