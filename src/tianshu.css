@@ -267,7 +267,7 @@
 :root[data-style] body { overflow-x: hidden; overflow-x: clip; }
 /* Words that stand on the sky itself, outside a disc: a tight dark edge, so a star behind never breaks a
    stroke */
-:root[data-style] :is(.bz-verse, .bz-margin, .bz-pillars, .bz-links, .st-title, .st-elements, .st-three, .st-aspects, .today-scene, .tl-scene, .ts-cast) { text-shadow: 0 1px 4px rgb(4 5 14 / 0.9); }
+:root[data-style] :is(.bz-verse, .bz-margin, .bz-plain, .bz-pillars, .bz-links, .st-title, .st-elements, .st-three, .st-aspects, .today-scene, .tl-scene, .ts-cast) { text-shadow: 0 1px 4px rgb(4 5 14 / 0.9); }
 
 /* ---------- 八字 (BaziHero, BaziDial) ---------- */
 /* Lettered in 站酷小薇 (BaziHero imports it): slender, sharp-ended strokes, as 瘦金 has; the Latin stays in
@@ -355,6 +355,13 @@
 /* In English the words run across, as English does */
 :root[lang='en'] :is(.bz-verse, .bz-margin) { writing-mode: horizontal-tb; align-items: center; text-align: center; letter-spacing: 0.06em; }
 :root[lang='en'] .bz-margin .bazi-moment ul { flex-direction: row; flex-wrap: wrap; justify-content: center; letter-spacing: 0.06em; }
+/* What the chart comes to in plain words, across the page in the reading face, for a reader new to it */
+.bz-plain { width: min(100%, 320px); margin: 4px 0 22px; font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; font-size: 15px; line-height: 1.7; color: var(--text); }
+.bz-plain h3 { margin: 0 0 8px; font-family: var(--font-title); font-size: 16px; font-weight: 400; letter-spacing: 0.2em; color: var(--accent); }
+.bz-plain dl { display: grid; gap: 8px; margin: 0; }
+.bz-plain dt { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.bz-plain dd { margin: 0; }
+.bz-plain button { min-height: 32px; margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 5px; }
 /* The four pillars, and the 刑冲合会 */
 .bz-pillars { display: flex; gap: 26px; margin-top: 18px; }
 .bz-pillars > div { display: grid; justify-items: center; }
@@ -371,6 +378,7 @@
   .bz-verse { position: absolute; right: 3%; top: 4px; margin: 0; }
   .bz-margin { position: absolute; left: 3%; top: 4px; margin: 0; }
   .bz-pillars { position: absolute; left: 3%; bottom: 10px; margin: 0; }
+  .bz-plain { display: none; }
   .bz-links { position: absolute; right: 3%; bottom: 14px; justify-items: end; margin: 0; max-width: 260px; text-align: right; }
   /* In English the top corners run across, so each keeps to its side, set flush to the edge */
   :root[lang='en'] .bz-verse { align-items: flex-end; max-width: 330px; text-align: right; text-wrap: balance; }
@@ -1005,6 +1013,8 @@
   :root[data-style] :is(.zw-sf, .sf-lines) line { animation: ts-fade 0.45s ease 0.1s both; }
 }
 .bazi-hero-dial { position: relative; }
+/* (.bz-plain on a wide page: on the left, between the birth and the pillars, clear of the dial) */
+@container main (min-width: 1000px) { .bz-plain { display: block; position: absolute; left: 3%; top: 47%; width: clamp(200px, (100cqw - min(600px, var(--scene-h) - 100px)) / 2 - 3cqw - 30px, 270px); margin: 0; transform: translateY(-50%); } }
 /* 今日, and only where there is room: the day's 候 of the 七十二候, in a brush hand */
 @container main (min-width: 1060px) {
   .td-hou {
@@ -1048,6 +1058,18 @@
   :root[data-style] .palace.soul { box-shadow: none; }
   :root[data-style] .palace.soul .palace-name { color: var(--accent); }
 }
+
+/* Before any birth is given (BirthAsk): the 命理 pages ask for it */
+.birth-ask { display: grid; gap: 16px; width: min(100%, 420px); min-height: calc(100svh / var(--ui-zoom, 1) - 180px); margin: 0 auto; padding: 24px 12px 0; box-sizing: border-box; align-content: center; }
+.birth-ask h2 { margin: 0; font-family: var(--font-title); font-size: 30px; font-weight: 400; letter-spacing: 0.1em; color: var(--accent); }
+.birth-ask p { margin: 0; text-wrap: pretty; font-size: 15px; line-height: 1.7; }
+.birth-ask .birth-ask-note { font-size: 13px; color: var(--muted); }
+.birth-ask .bazi-form { flex-direction: column; align-items: stretch; gap: 14px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.birth-ask .bazi-form .seg { align-self: flex-start; }
+.birth-ask-go { min-height: 46px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.birth-ask-go:disabled { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--muted); cursor: default; }
+.birth-ask-now { justify-self: center; min-height: 36px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.birth-ask-now:hover { color: var(--text); }
 
 /* 天象, 观月, 太阳系: the same violet night as the chart pages (styles.css gives them a blue one) */
 :root[data-ui='tianshu'] :is(.app.immersive, .imm-backdrop) {

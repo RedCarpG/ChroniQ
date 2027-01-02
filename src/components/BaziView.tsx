@@ -353,6 +353,8 @@ export function BaziView({ input, onChange, schools, onSchoolsChange }: Props) {
           <BaziHero
             chart={chart}
             cast={!follow.quietScene}
+            schools={schools}
+            onMore={() => follow.drawer.onOpenChange(true)}
             place={(input.place ?? DEFAULT_PLACE).name}
             moment={
               <Suspense fallback={null}>
