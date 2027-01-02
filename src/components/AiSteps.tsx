@@ -3,6 +3,7 @@
 // side, checked, kept in the 命理库 and reused next time; the 结论 last.
 import { useEffect, useRef, useState } from 'react'
 import { followStart, assembled, modelOf, needsConclusion, runConclusion, runLayer, sendWith, type SteppedAsk } from '../ai/steps'
+import { basisText } from '../i18n'
 import type { AiSettings } from '../ai/settings'
 import { openLibrary } from '../lib/library/idb'
 import { conclusionRecord, layerKey, layerRecord, stepsConclusionKey, type RecordContext } from '../lib/library/record'
@@ -460,6 +461,7 @@ export function SteppedView({
   onNoted: (target: number, r: ReadingRecord) => void
 }) {
   const t = useT()
+  const { language } = useSettings()
   const s = state.ask.steps
   const c = state.conclusion
   const head = useRef<HTMLDivElement>(null)
@@ -560,7 +562,7 @@ export function SteppedView({
       {full && (
         <details className="ai-basis-text">
           <summary>{t('整份程序依据')}</summary>
-          <pre>{stepsText(s)}</pre>
+          <pre>{basisText(language, stepsText(s))}</pre>
         </details>
       )}
     </div>
@@ -654,7 +656,7 @@ function LayerCard({
       )}
       <details className="ai-layer-ref" open={full}>
         <summary>{t('程序算的依据')}</summary>
-        <pre>{layerText(s, i)}</pre>
+        <pre>{basisText(language, layerText(s, i))}</pre>
         <ul className="ai-layer-sources muted">
           {layerSources(s, i, language === 'en' ? 'en' : 'zh').map((x) => (
             <li key={x}>
@@ -721,13 +723,15 @@ export function CheckProblems({ check, rerun }: { check: VerifyResult; rerun: st
 /** The checks' own findings, as the program wrote them (for those who read the 依据) */
 export function CheckDetails({ check }: { check: VerifyResult }) {
   const t = useT()
+  // The details are written for the AI, in Chinese: in English the plain words stand in for them
+  const en = useSettings().language === 'en'
   return (
     <details className="ai-check-details muted">
       <summary>{t('核对细节')}</summary>
       <ul className="ai-check-problems">
         {check.problems.map((p) => (
           <li key={p.id}>
-            {p.id} · {p.detail}
+            {p.id} · {en && p.plain ? t(p.plain.text, p.plain.vars) : p.detail}
           </li>
         ))}
       </ul>

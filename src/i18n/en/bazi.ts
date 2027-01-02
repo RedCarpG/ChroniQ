@@ -142,8 +142,8 @@ export const BAZI: Record<string, string> = {
   偏弱: 'leaning weak',
   身弱: 'weak',
   '生扶 {support}、克泄耗 {drain}，生扶占 {pct}%。': '{support} helping and {drain} controlling, draining or spent: {pct}% helping.',
-  '算法：年、月、时干各 1 份，月支 3 份，日支 1.5 份，年、时支各 1 份；地支按藏干分，本气 0.6、中气 0.3、余气 0.1。生扶占 62% 以上身强，54% 以上偏强，46–54% 中和，36% 以下身弱，其间偏弱。这是按规则的算法，没有考虑合化，各派判断不一。':
-    'The method: the year, month and hour stems count 1 each, the month branch 3, the day branch 1.5, the year and hour branches 1 each, each branch split among its hidden stems (main 0.6, middle 0.3, residual 0.1). 62% or more helping is strong, 54% or more leaning strong, 46–54% balanced, under 36% weak, and between that leaning weak. It is a rule-based method that leaves out combinations, and schools judge it differently.',
+  '算法：年、月、时干各 1 份，月支 3 份，日支 1.5 份，年、时支各 1 份；地支按藏干分，本气 0.6、中气 0.3、余气 0.1。生扶占 55% 以上身强，43% 以上偏强，37% 以上中和，28% 以上偏弱，再低是身弱。这是按规则的算法，没有考虑合化，各派判断不一。':
+    'The method: the year, month and hour stems count 1 each, the month branch 3, the day branch 1.5, the year and hour branches 1 each, each branch split among its hidden stems (main 0.6, middle 0.3, residual 0.1). 55% or more helping is strong, 43% or more leaning strong, 37% or more balanced, 28% or more leaning weak, and less than that weak. It is a rule-based method that leaves out combinations, and schools judge it differently.',
   日主偏弱: 'the day master leans weak',
   比较平衡: 'fairly balanced',
   '生在{element}月，得时令': 'Born in a {element} month, so the season helps',
