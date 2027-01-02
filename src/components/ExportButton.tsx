@@ -71,6 +71,8 @@ export function ExportButton({ chart, onViewMoon }: { chart: SharedChart; /** Lo
         filter: (node) => !(node instanceof Element && node.matches(`${CONTROLS}, ${ROW_CONTROLS}`)),
         // Sign the copy, not the page
         onCloneNode: (clone) => {
+          // The light round a chart's disc goes on past its drawing: not cut to a square
+          if (clone instanceof Element) for (const wheel of clone.querySelectorAll<SVGElement>('svg[role=img]')) wheel.style.overflow = 'visible'
           const footer = document.createElement('div')
           footer.textContent = '星曆 ChroniQ · redcarpg.github.io/ChroniQ'
           footer.setAttribute(

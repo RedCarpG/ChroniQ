@@ -3,7 +3,7 @@
 // can be pointed at (the bodies, the named stars, the figures). Drawn in screen pixels, so however
 // far the map is zoomed the Milky Way's blur stays a few pixels and a star stays a point of light.
 
-import { CHART_LOOK, QUIET, milkyWayMap } from './milkyWayMap'
+import { QUIET, milkyWayMap } from './milkyWayMap'
 import { C, R } from './skyGeometry'
 export { C, R } from './skyGeometry'
 
@@ -13,8 +13,8 @@ export { PALETTE, colourIndex, starColour, PSF, mixWhite } from './starLight'
 import { PALETTE, PSF, colourIndex, mixWhite } from './starLight'
 
 /** A star's light: the radius its glow reaches (map units at the full view) and its strength, by magnitude */
-export const glowRadius = (mag: number) => 2.2 * Math.max(0.42, 3.2 - 0.5 * mag)
-export const starAlpha = (mag: number) => Math.min(1, Math.max(0.2, 1.12 - 0.14 * mag))
+export const glowRadius = (mag: number) => 2.2 * Math.max(0.36, 0.3 + 0.62 * Math.max(0, 4.6 - mag) ** 1.12)
+export const starAlpha = (mag: number) => Math.min(1, Math.max(0.2, 1.15 - 0.18 * mag))
 
 /** A star's picture in a colour at a size (device pixels across, odd, so its centre is a pixel's),
  *  drawn once: copied to the canvas as it is, much quicker than scaling a picture for every star */
@@ -247,7 +247,7 @@ export function paintSky(canvas: HTMLCanvasElement, glow: HTMLCanvasElement, s: 
   // clouds the real ones); until it has loaded, or without WebGL 2, the drawn one below
   const map =
     mw > 0 && s.horizon
-      ? milkyWayMap(w, h, dpr, { kind: 'flat', cx, cy, k, flip: flip as 1 | -1, radius: R * scale, horizon: s.horizon }, { ...CHART_LOOK, strength: mw * QUIET }, s.mapReady ?? (() => {}))
+      ? milkyWayMap(w, h, dpr, { kind: 'flat', cx, cy, k, flip: flip as 1 | -1, radius: R * scale, horizon: s.horizon }, { strength: mw * QUIET }, s.mapReady ?? (() => {}))
       : null
   if (map) {
     ctx.drawImage(map, 0, 0, w, h)

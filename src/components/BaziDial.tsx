@@ -1,11 +1,11 @@
-// 天书's 八字: the chart as a 罗盘 drawn in fine lines of gold light over a see-through plate, south up.
+// 天书's 八字: the chart as a 罗盘 drawn in fine lines on a plate of dark glass, south up.
 // Outermost the 六十甲子, laid out as a 罗盘's 透地六十龙: each 地支's sector holds the five 甲子 of that
 // branch (the 午 sector 甲午 丙午 戊午 庚午 壬午), so each pillar glows where it stands among the sixty,
 // its name outside the rim, a line running from it to the heart; the day pillar, whose stem is the 日主,
 // in the 日主's gold and joined to it by a solid line, the others in vermilion and dashed. Inside, the
 // twelve 地支 between the spokes, those the pillars stand on lit; the month of birth (月令) marked on its
 // ring; the chart's 刑冲合会 between the branches (合 and 会 arcs, 冲 straight across, 刑 害 破 dashed); the
-// 日主 at the heart; and on the rim, where today stands in the year (此刻). What the chart does not use
+// 日主 at the heart, written large with a brush, within the 后天八卦 (离 south, as the branches stand); and on the rim, where today stands in the year (此刻). What the chart does not use
 // (the other 甲子 and 地支) is faint, so its own stand out. Everything it shows is in the chart; nothing
 // is there for show.
 // Each part is marked with the layer it comes in on when the chart is cast (BaziHero): cast-l1 the 日主
@@ -13,6 +13,7 @@
 import type { ElementName, Pillar } from '../lib/bazi'
 import type { Relation } from '../lib/relations'
 import { useT, useTerm } from '../settingsContext'
+import { ChartPlate } from './chartParts'
 
 /** From the top, clockwise: 午 south, 酉 west, 子 north, 卯 east */
 const RING = '午未申酉戌亥子丑寅卯辰巳'
@@ -35,6 +36,12 @@ const R_MONTH = 172
 const R_LINK = 152
 const R_INNER = 108
 const R_HEART = 70
+
+/** 文王's 后天八卦 as the 罗盘 sets it, clockwise from 离 in the south (the top): each one's lines, the lowest first */
+const TRIGRAMS: [string, string][] = [['离', '101'], ['坤', '000'], ['兑', '110'], ['乾', '111'], ['坎', '010'], ['艮', '001'], ['震', '100'], ['巽', '011']]
+/** A trigram above the heart, its lowest line innermost: whole lines and broken ones */
+const trigram = (lines: string) =>
+  [...lines].map((v, i) => (v === '1' ? `M${C - 17} ${C - 124 - i * 7.5}h34` : `M${C - 17} ${C - 124 - i * 7.5}h13.5M${C + 3.5} ${C - 124 - i * 7.5}h13.5`)).join('')
 
 /** Angle (radians, from the top, clockwise) of a place on the ring, counted in branch slots */
 const angle = (i: number) => (i / 12) * 2 * Math.PI - Math.PI / 2
@@ -131,7 +138,7 @@ export function BaziDial({
   })
   return (
     <svg className="bazi-dial" viewBox="-24 -24 648 648" role="img" aria-label={pillars.map((p) => p.stem.char + p.branch.char).join(' ')}>
-      <circle cx={C} cy={C} r={R_RIM} className="bd-plate" />
+      <ChartPlate c={C} r={R_RIM + 8} />
       {/* The rim's ticks, a degree apart, turning slowly */}
       <g className="bd-turn">
         {Array.from({ length: 360 }, (_, k) => {
@@ -153,11 +160,9 @@ export function BaziDial({
             return <line key={s + b} x1={x1} y1={y1} x2={x2} y2={y2} className="bd-cell-line" />
           }),
         )}
-        <circle cx={C} cy={C} r={R_RIM} className="bd-ring strong" />
         <circle cx={C} cy={C} r={R_JIAZI_OUT} className="bd-ring strong" />
         <circle cx={C} cy={C} r={R_JIAZI_IN} className="bd-ring strong" />
         <circle cx={C} cy={C} r={R_BAND_IN} className="bd-ring" />
-        <circle cx={C} cy={C} r={R_MONTH} className="bd-ring faint dotted" />
         <circle cx={C} cy={C} r={R_INNER} className="bd-ring" />
         {/* The spokes between the branches, from the inner ring to the rim */}
         {[...RING].map((_, i) => {
@@ -252,15 +257,31 @@ export function BaziDial({
         <g key={v.key} className={`bd-link cast-l4${v.soft ? ' soft' : ''}${v.self ? ' self' : ''}`} style={{ color: v.colour }}>
           {v.d && <path d={v.d} className="bd-link-line" />}
           {v.marks.map(([x, y], j) => (
-            <circle key={j} cx={x} cy={y} r="3" />
+            <circle key={j} cx={x} cy={y} r="2.2" />
           ))}
         </g>
       ))}
-      {/* The 日主 at the heart */}
+      {/* The 后天八卦 round the heart, the names upright */}
+      <g className="bd-trigrams" aria-hidden="true">
+        {TRIGRAMS.map(([name, lines], k) => {
+          const [x, y] = at(k * 1.5, R_LINK + 2)
+          return (
+            <g key={name}>
+              <path d={trigram(lines)} transform={`rotate(${k * 45} ${C} ${C})`} />
+              <text x={x.toFixed(1)} y={y.toFixed(1)}>
+                {term(name)}
+              </text>
+            </g>
+          )
+        })}
+      </g>
+      {/* The 日主 at the heart, its edge a little dry, as a brush leaves it */}
       <g className="cast-l1">
-        <circle cx={C} cy={C} r={R_HEART} className="bd-heart" />
-        <circle cx={C} cy={C} r={R_HEART - 6} className="bd-heart-line" />
-        <text x={C} y={C + 27} className="bd-day-master">
+        <filter id="bd-dry" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="7" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.5" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <text x={C} y={C + 64} className="bd-day-master" filter="url(#bd-dry)">
           {dayMaster.char}
         </text>
       </g>

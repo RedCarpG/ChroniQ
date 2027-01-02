@@ -167,13 +167,15 @@ describe('SkyView panels', () => {
     expect(button('穹顶').getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(button('头顶'))
     expect(dome()).toBe(false)
-    expect(localStorage.getItem('chroniq-sky-view')).toBe('up')
+    // The phone's own choice: a wide screen's is kept apart
+    expect(localStorage.getItem('chroniq-sky-view-phone')).toBe('up')
+    expect(localStorage.getItem('chroniq-sky-view')).toBeNull()
     cleanup()
     setUp()
     expect(dome()).toBe(false)
     // A wide screen opens from 头顶, until 穹顶 is chosen there
     phone.mockRestore()
-    localStorage.removeItem('chroniq-sky-view')
+    localStorage.removeItem('chroniq-sky-view-phone')
     cleanup()
     setUp()
     expect(dome()).toBe(false)

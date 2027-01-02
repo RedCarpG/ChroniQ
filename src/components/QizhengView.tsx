@@ -1,24 +1,29 @@
 // 七政四余: Chinese astrology of the real sky. 天书's 简洁 is a scene, laid out as 八字's and 紫微's are
 // (.bazi-scene, .bz-*): in the middle a round chart of the sky (QizhengWheel), the 28 mansions at their
-// true widths, lit in their quarter's colour where a body is, the 十二次 faint on the rim, the 七政 as
+// true widths, lit in their quarter's colour where a body is (and those drawn outside the wheel as they stand
+// in the sky, on a wide window), the 十二次 faint on the rim, the 七政 as
 // lights with threads to the heart and the 四余 dashed; down the right, the verse (日躔X宿, 月离Y宿);
 // down the left, who was born; the 七政 at the foot on the left, standing as 八字's pillars do; the 四余 at
 // the foot on the right. 详细 (and the classic look) is the table of every body, with the school notes.
 // 起盘 (useCasting, four layers): the Sun, the Moon, the five planets, the 四余. The depth (useParallax)
 // moves the dial by its .bazi-hero-dial, as on 八字.
 import '@fontsource/zcool-xiaowei/400.css'
-import { Suspense, lazy, useMemo, useState } from 'react'
+// 马善政, the brush hand of the scene's title (tianshu.css)
+import '@fontsource/ma-shan-zheng/400.css'
+import { Suspense, lazy, useMemo, useRef, useState } from 'react'
 import type { BaziInput } from '../lib/bazi'
 import { hanNumber } from '../lib/hanNumber'
-import { ZONES } from '../lib/mansions'
+import { MANSIONS, ZONES } from '../lib/mansions'
 import { DEFAULT_PLACE } from '../lib/place'
 import { buildQizheng, CI, FOUR, mansionArcs, PALACES, QIZHENG_INFO, SEVEN, type QizhengBody, type QizhengChart, type QizhengKey } from '../lib/qizheng'
 import { QIZHENG_SCHOOLS, type QizhengSchoolSettings } from '../lib/qizhengSchools'
 import { qizhengPrompt } from '../ai/prompts'
+import { XINGGUAN } from '../lib/xingguan'
 import { useSettings, useT, useTerm } from '../settingsContext'
 import { BirthChip, BirthForm } from './BirthForm'
 import { AiAnalysis } from './AiAnalysis'
 import { CastLine } from './CastLine'
+import { ChartPlate, Spark, useClearOfWords } from './chartParts'
 import { ChartViewSwitch, useChartFull } from './ChartViewSwitch'
 import { QizhengReadingCard } from './ChartReadingCards'
 import { flowMoment, QizhengFortunes } from './QizhengFortunes'
@@ -70,6 +75,13 @@ const arc = (r1: number, r2: number, a1: number, a2: number) => {
   return `M${f(x1)} ${f(y1)}A${r2} ${r2} 0 ${large} 1 ${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}A${r1} ${r1} 0 ${large} 0 ${f(x4)} ${f(y4)}Z`
 }
 
+/** The outer edge alone of a part of a ring, a little short of its ends: how a lit part is marked, its inside left clear */
+const edge = (r: number, a1: number, a2: number) => {
+  const [x1, y1] = at(r, a1 + 0.7)
+  const [x2, y2] = at(r, a2 - 0.7)
+  return `M${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}`
+}
+
 /** 十二度, 初度: the 古度 into a mansion, in Chinese numerals; in English, 12° */
 function useDu() {
   const { language } = useSettings()
@@ -94,10 +106,43 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
       out.push({ body, r: close ? prev.r - 30 : 182 })
       return out
     }, [])
+  const figures = MANSIONS.flatMap((m, i) => {
+    const g = occupied.has(i) && XINGGUAN.find((x) => x.name === m.name)
+    if (!g) return []
+    const spot = (ra: number, dec: number) => at(322 + (42 - dec) * 3.1, angle(ra))
+    const stars = new Map<string, readonly [number, number]>()
+    const lines = g.lines.map((l) => {
+      let d = ''
+      for (let k = 0; k < l.length; k += 2) {
+        const [x, y] = spot(l[k], l[k + 1])
+        stars.set(`${f(x)},${f(y)}`, [x, y])
+        d += `${k ? 'L' : 'M'}${f(x)} ${f(y)}`
+      }
+      return d
+    })
+    const all = [...stars.values()]
+    return [{ name: m.name, zone: m.zone, lines, stars: all, at: [all.reduce((a, s) => a + s[0], 0) / all.length, Math.min(...all.map((s) => s[1]))] as const }]
+  })
   return (
     <svg className="qz-wheel" viewBox="-24 -24 648 648" role="img" aria-label={t('七政四余命盘')}>
-      <circle className="qz-plate" cx={C} cy={C} r={R_RIM + 6} />
-      <circle className="qz-ring strong" cx={C} cy={C} r={R_RIM} />
+      <ChartPlate c={C} r={R_RIM + 6} />
+      {/* The mansions a body stands in, as they are in the sky: outside the wheel, each where its stars lie,
+          the pole at the centre; drawn where there is room (a wide window) and clear of the words */}
+      <g className="qz-sky" aria-hidden="true">
+        {figures.map((m) => (
+          <g key={m.name} className={`z-${m.zone}`}>
+            {m.lines.map((d, i) => (
+              <path key={i} d={d} />
+            ))}
+            {m.stars.map(([x, y], i) => (
+              <circle key={i} cx={f(x)} cy={f(y)} r={2.6} />
+            ))}
+            <text x={f(m.at[0])} y={f(m.at[1] - 11)}>
+              {term(m.name)}
+            </text>
+          </g>
+        ))}
+      </g>
       <circle className="qz-ring" cx={C} cy={C} r={R_OUT} />
       <circle className="qz-ring" cx={C} cy={C} r={R_IN} />
       <circle className="qz-ring faint" cx={C} cy={C} r={150} />
@@ -136,6 +181,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           return (
             <g key={mansion.char} className={`qz-mansion z-${mansion.zone}${lit ? ' lit' : ''}`}>
               <path d={arc(R_IN, R_OUT, a2, a1)} />
+              {lit && <path className="qz-edge" d={edge(R_OUT - 1.8, a2, a2 + width)} />}
               <line x1={f(x1)} y1={f(y1)} x2={f(x2)} y2={f(y2)} />
               <text x={f(nx)} y={f(ny)} textAnchor="middle" dominantBaseline="central">
                 {term(mansion.char)}
@@ -155,7 +201,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           <g key={body.key} className={`qz-body${info.four ? ' four' : ''}${body.reckoned ? ' reckoned' : ''} ${layerOf(body.key)}`} style={{ color: BODY_COLOUR[body.key] }}>
             <title>{`${term(info.name)} · ${term(body.mansion.name)}`}</title>
             <line className="qz-thread" x1={f(dx)} y1={f(dy)} x2={f(hx)} y2={f(hy)} />
-            <circle className="qz-dot" cx={f(dx)} cy={f(dy)} r={3.6} />
+            <Spark className="qz-dot" x={dx} y={dy} size={info.four ? 0.75 : 1.05} />
             <text className="qz-char" x={f(cx)} y={f(cy)} textAnchor="middle" dominantBaseline="central">
               {term(info.char)}
             </text>
@@ -167,7 +213,7 @@ export function QizhengWheel({ chart }: { chart: QizhengChart }) {
           </g>
         )
       })}
-      <circle className="qz-heart" cx={C} cy={C} r={R_HEART} />
+      <circle className="qz-ring heart" cx={C} cy={C} r={78} />
       <text className="qz-heart-name" x={C} y={C - 8} textAnchor="middle">
         {term('七政')}
       </text>
@@ -194,8 +240,10 @@ function QizhengScene({ chart, input, cast }: { chart: QizhengChart; input: Bazi
   const ming = CI[chart.mingCi]
   const inMing = chart.bodies.filter((b) => b.palace === 0).map((b) => term(QIZHENG_INFO[b.key].name))
   const place = input.place ?? DEFAULT_PLACE
+  const scene = useRef<HTMLDivElement>(null)
+  useClearOfWords(scene, '.qz-sky > g', chart)
   return (
-    <div className="bazi-hero bazi-scene qz-scene">
+    <div ref={scene} className="bazi-hero bazi-scene qz-scene">
       {/* Down the right, the verse */}
       <div className="bz-verse">
         <b className="cast-l1">{t('日躔{m}宿', { m: term(sun.mansion.char) })}</b>
@@ -383,7 +431,7 @@ export function QizhengView({ input, onChange, schools, onSchoolsChange }: Props
   )
   return (
     <div className="bazi-layout">
-      {birthSky === 'show' && (
+      {birthSky === 'show' && !tianshu && (
         <Suspense fallback={null}>
           <BirthSky moment={moment} focus={null} />
         </Suspense>
