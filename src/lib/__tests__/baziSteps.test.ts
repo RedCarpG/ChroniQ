@@ -18,7 +18,7 @@ describe('八字 分步推演', () => {
     expect(year.ganzhi).toBe('丁未')
     expect(year.range).toEqual({ from: '2027-02-04', to: '2028-02-03' })
     expect(year.depth).toBe('full')
-    expect(natal.depth).toBe('brief')
+    expect(natal.depth).toBe('line')
     // 丁火 财 为忌, 未土 官杀 看情况; 壬丁 合住年干壬水 (喜), 癸丁 冲月干癸水 (喜), 卯未 半合木 (忌)
     expect(year.verdict).toBe('阻力')
     expect(year.because.map((b) => b.text).join('\n')).toMatch(/壬丁合木.*合住壬（水为喜），坏/)

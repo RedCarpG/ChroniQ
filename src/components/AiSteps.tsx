@@ -630,10 +630,10 @@ function LayerCard({
       {v.status === 'done' && v.check && !v.check.passed && <CheckProblems check={v.check} rerun={t('可以点 ↻ 重推')} />}
       {v.status === 'error' ? (
         <p className="ai-error">{v.error}</p>
-      ) : v.text ? (
+      ) : v.text && reasonsOf(v.text) ? (
         <details className="ai-part ai-why" open>
           <summary>{t('为什么')}</summary>
-          <LayerReasons text={v.text} />
+          <AiText text={reasonsOf(v.text)} />
         </details>
       ) : null}
       {done && parts?.watch && (
@@ -690,13 +690,12 @@ function LayerGist({ view }: { view: LayerView }) {
   return <span className="ai-layer-gist muted ai-thinking">{view.status === 'writing' ? t('正在写，写完显示小结…') : t('展开看全文')}</span>
 }
 
-/** A layer opened: what the AI gave as reasons (the opening and 小结 are already in the row); a text
- *  without the fixed markers is shown whole */
-function LayerReasons({ text }: { text: string }) {
+/** What the AI gave as reasons (the opening and 小结 are already in the row), '' for a layer written in
+ *  one sentence; a text without the fixed markers whole */
+function reasonsOf(text: string): string {
   const parts = splitLayer(text)
-  if (!parts) return <AiText text={text} />
-  const body = [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
-  return body ? <AiText text={body} /> : null
+  if (!parts) return text
+  return [parts.leadRest && !parts.reasons.startsWith(parts.leadRest) ? `${parts.leadRest}。` : '', parts.reasons].filter(Boolean).join('\n\n')
 }
 
 /**

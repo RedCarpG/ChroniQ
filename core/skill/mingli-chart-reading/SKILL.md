@@ -182,6 +182,7 @@ node "<本skill目录>/scripts/chart.mjs" bazi --date 1990-05-17 --time 10:30 --
   3. 合并后，改 `core/package.json` 的版本号，打 `core-v<版本>` 标签发布。GitHub Release 会附上 `mingli-chart-reading-<版本>.zip`。
   4. 解压这个 zip，或者复制 `core/skill/dist/mingli-chart-reading/`，覆盖本地副本；再把它复制进 redcarpg-skills 的 `skills/mingli-chart-reading/`（保留那边的 `manifest.json`、`README.md`，把 `manifest.json` 的版本改成新的 core 版本），走 redcarpg-skills 的 PR 发版。
 - **更新记录：**
+  - 2027-01-02 · ChroniQ · 说白话、写短：问到的那层写两三段，前面各层只写一句；正文先说生活里是什么事，术语放括号，不写分数；推演规则版本升到 4。
   - 2026-12-06 · ChroniQ · 每层分小节：展开写和写一两句的层在「小结：」前另起「要留意：」「能做的：」各一句（网页的 AI 解读按这两行分开显示），推演规则版本升到 3。
   - 2026-12-06 · ChroniQ · 择日：脚本加 `pick-days`（一段日子里按流日那层、黄历里这件事的宜忌、冲不冲日支和年支、值神给每天打分，挑出较好和要避开的几天，各附理由；没有出生信息只按黄历），`verify --layer 择日` 核对回答里的日子；「预测类问题」下加「问『哪天』」一节。八字每层按方面附上几个神煞和空亡作参考（各家说法不一，不改方向），推演规则版本升到 2。
   - 2026-12-06 · ChroniQ · 读的时候只看结论：对话里每层只给一行（方向、一条关键依据和小结），末尾提示「要看哪层的理由就说」；问到哪层就贴出已写好的理由，`steps … --layer <层>` 打印那层的依据和出处，不重新推；推演子代理交回每层一行和全文两份。各层全文存进临时文件，追问时用新加的 `recall --file … --layer <层>` 原样打印，一字不改，要补充另起「补充：」一段。
