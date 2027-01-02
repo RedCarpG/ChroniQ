@@ -16,10 +16,12 @@ import '@fontsource/ma-shan-zheng/400.css'
 import { SolarDay } from 'tyme4ts'
 import type { BaziChart, ElementName } from '../lib/bazi'
 import { baziYearOf } from '../ai/prompts'
-import { baziReading, DAY_MASTER_IMAGE } from '../lib/baziReading'
+import { baziReading, DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_CAUTION, TEN_STAR_NOTE } from '../lib/baziReading'
+import { decadeVerdict } from '../lib/baziSteps'
 import { DITIANSUI } from '../lib/ditiansui'
 import { monthBuildOf } from '../lib/dipper'
 import { hanNumber } from '../lib/hanNumber'
+import type { SchoolSettings } from '../lib/schools'
 import { useSettings, useT, useTerm } from '../settingsContext'
 import { BaziDial } from './BaziDial'
 import { CastLine } from './CastLine'
@@ -36,7 +38,7 @@ function today() {
   return { branch: month.name, into: span > 0 ? day.subtract(month.from.day) / span : 0, term: day.getTermDay().getSolarTerm().getName() }
 }
 
-export function BaziHero({ chart, moment, place, cast: castOn = true }: { chart: BaziChart; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
+export function BaziHero({ chart, schools, onMore, moment, place, cast: castOn = true }: { chart: BaziChart; schools: SchoolSettings; /** Opens the 解读 drawer */ onMore: () => void; moment?: ReactNode; place: string; /** 起盘 when shown (false: back from 详细 for a while, shown at once) */ cast?: boolean }) {
   const t = useT()
   const term = useTerm()
   const { language } = useSettings()
@@ -48,6 +50,14 @@ export function BaziHero({ chart, moment, place, cast: castOn = true }: { chart:
   const dm = chart.dayMaster
   const month = chart.pillars[1].branch.char
   const tendency = { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[reading.tendency]
+  // In plain words, for a reader new to it: the same sentences as the 白话解读 in the drawer, the decade
+  // worded by its 方向 as there
+  const decade = reading.decade
+  const against = useMemo(() => !!decade && ['偏阻力', '阻力'].includes(decadeVerdict(chart, decade.ganzhi, schools)), [chart, decade, schools])
+  const after = (text: string) => t(text).split(/[：:]/)[1].trim()
+  const nature = [after(DAY_MASTER_IMAGE[dm.char]), ...reading.groups.slice(0, 1).map((g) => after(GROUP_NOTE[g.group]))]
+  const plain: [string, string][] = [[t('性格'), nature.join(t('；'))]]
+  if (decade?.tenStar) plain.push([t('这十年（{from}–{to}）', { from: decade.from, to: decade.to }), t((against ? TEN_STAR_CAUTION : TEN_STAR_NOTE)[decade.tenStar])])
   const list = (items: string[]) => items.join(t('、'))
   const now = useMemo(today, [])
   const cast = useCasting(chart.pillars.map((p) => p.stem.char + p.branch.char).join('') + chart.gender, 4, castOn)
@@ -101,6 +111,21 @@ export function BaziHero({ chart, moment, place, cast: castOn = true }: { chart:
           {t('属{zodiac}', { zodiac: term(chart.zodiac) })}
         </span>
         {moment}
+      </div>
+      {/* Under it, across the page as ordinary reading is: what the chart comes to in plain words */}
+      <div className="bz-plain cast-l4">
+        <h3>{t('白话说')}</h3>
+        <dl>
+          {plain.map(([label, text]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" onClick={onMore}>
+          {t('看完整解读')}
+        </button>
       </div>
       {dial}
       <CastLine cast={cast} captions={captions} />

@@ -177,4 +177,16 @@ export const BAZI: Record<string, string> = {
   '跟着解读：{what}': 'Following the reading: {what}',
   回到原来的: 'Back to before',
   回到解读: 'Back to the reading',
+  // The scene's plain words (BaziHero), and the page before a birth is given (BirthAsk)
+  白话说: 'In plain words',
+  性格: 'Character',
+  '这十年（{from}–{to}）': 'These ten years ({from}–{to})',
+  看完整解读: 'Read more',
+  先填出生时间: 'First, when were you born?',
+  '命盘是按出生的那一刻排的。填好之后，这几页看的就都是你的盘。': 'A chart is drawn for the moment of birth. Once it is filled in, these pages all show yours.',
+  '不知道几点出生，可以先留中午 12 点。这样时柱、上升星座和命宫不一定准。': 'If you do not know the hour, leave it at noon. The hour pillar, the rising sign and the Life palace may then be off.',
+  看我的命盘: 'Show my chart',
+  请先选出生日期: 'Choose the date of birth first',
+  '还没有保存的命盘。先在八字页填好出生信息，再来保存。': 'No saved charts yet. Fill in the birth on the 八字 page first, then save it here.',
+  先看看此刻的盘: 'Show the chart of this moment instead',
 }

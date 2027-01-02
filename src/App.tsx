@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BirthAsk } from './components/BirthAsk'
 import { CalendarView } from './components/CalendarView'
 import { AboutBadges } from './components/AboutBadges'
 import { Logo } from './components/Logo'
@@ -32,6 +33,9 @@ type Tab = Page
 type SkyMoment = import('./components/SkyView').SkyMoment
 /** Order of the pages, which sets the way a page switch slides. */
 const TAB_ORDER: Tab[] = ['today', 'calendar', 'sky', 'moon', 'solar', 'bazi', 'ziwei', 'qizheng', 'star', 'timeline', 'oracle']
+
+/** The pages that read a birth */
+const CHART_TABS = new Set<Tab>(['bazi', 'ziwei', 'qizheng', 'star', 'timeline'])
 
 // Calendar is the default page; load the 八字 UI only when it is opened.
 const loadBazi = () => import('./components/BaziView')
@@ -187,8 +191,19 @@ export function App() {
       gender: 1,
     }
   })
+  // Whether the birth is one somebody gave (kept, shared, or entered here) and not just this moment: the
+  // 命理 pages ask for it first (BirthAsk), unless the reader would rather see this moment's chart
+  const [birthGiven, setBirthGiven] = useState(() => !!shared || !!loadLastInput())
+  const [nowChart, setNowChart] = useState(false)
+  const asking = !birthGiven && !nowChart && CHART_TABS.has(tab)
+  const changeBirth = (next: BaziInput) => {
+    setBirthGiven(true)
+    setBaziInput(next)
+  }
   // Remember the latest birth data so the chart is back after a reload.
-  useEffect(() => saveLastInput(baziInput), [baziInput])
+  useEffect(() => {
+    if (birthGiven) saveLastInput(baziInput)
+  }, [baziInput, birthGiven])
   useEffect(() => {
     try {
       sessionStorage.setItem(PAGE_KEY, tab)
@@ -204,7 +219,7 @@ export function App() {
   // Loading a saved chart remounts the 八字 / 紫微 view so its 运 picks start fresh.
   const [loads, setLoads] = useState(0)
   const loadChart = (next: BaziInput) => {
-    setBaziInput(next)
+    changeBirth(next)
     setLoads((n) => n + 1)
   }
   const [starSettings, setStarSettings] = useState<StarSettings>(loadStarSettings)
@@ -417,7 +432,7 @@ export function App() {
           {/* On a phone it is the bar at the foot of the screen instead */}
           <PageNav page={tab} onPick={goTab} className="in-topbar" />
           <div className="topbar-right">
-            {tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
+            {!asking && tab !== 'today' && tab !== 'timeline' && tab !== 'calendar' && tab !== 'sky' && tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
               <>
                 <ExportButton chart={{ tab, input: baziInput }} onViewMoon={() => viewBirthMoon(baziInput)} />
                 <ShareButton chart={{ tab, input: baziInput }} />
@@ -468,6 +483,8 @@ export function App() {
             <Suspense fallback={<SplashSignal />}>
               <OracleView />
             </Suspense>
+          ) : asking ? (
+            <BirthAsk onDone={loadChart} onNow={() => setNowChart(true)} />
           ) : tab === 'timeline' ? (
             <Suspense fallback={<SplashSignal />}>
               <TimelinePage key={loads} input={baziInput} schools={schools} ziweiSchools={ziweiSchools} onOpen={goTab} />
@@ -477,7 +494,7 @@ export function App() {
               <BaziView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 schools={schools}
                 onSchoolsChange={changeSchools}
               />
@@ -496,14 +513,14 @@ export function App() {
             </Suspense>
           ) : tab === 'qizheng' ? (
             <Suspense fallback={<SplashSignal />}>
-              <QizhengView key={loads} input={baziInput} onChange={setBaziInput} schools={qizhengSchools} onSchoolsChange={changeQizhengSchools} />
+              <QizhengView key={loads} input={baziInput} onChange={changeBirth} schools={qizhengSchools} onSchoolsChange={changeQizhengSchools} />
             </Suspense>
           ) : tab === 'star' ? (
             <Suspense fallback={<SplashSignal />}>
               <StarChartView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 settings={starSettings}
                 onSettingsChange={changeStarSettings}
               />
@@ -513,7 +530,7 @@ export function App() {
               <ZiweiView
                 key={loads}
                 input={baziInput}
-                onChange={setBaziInput}
+                onChange={changeBirth}
                 schools={ziweiSchools}
                 onSchoolsChange={changeZiweiSchools}
                 onColourChange={(ziweiColor) => changeSettings({ ...settings, ziweiColor })}
@@ -562,7 +579,7 @@ export function App() {
       {/* On the 天象 page the drawer holds only the page's own 显示 */}
       {/* 问事 asks for no birth chart */}
       {tab !== 'moon' && tab !== 'solar' && tab !== 'oracle' && (
-        <SavedChartsDrawer input={baziInput} onLoad={loadChart} calendar={tab === 'calendar' || tab === 'today'} charts={tab !== 'sky'} />
+        <SavedChartsDrawer input={baziInput} onLoad={loadChart} canSave={birthGiven || nowChart} calendar={tab === 'calendar' || tab === 'today'} charts={tab !== 'sky'} />
       )}
       <SplashOverlay />
       </Fragment>

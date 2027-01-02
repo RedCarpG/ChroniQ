@@ -114,11 +114,14 @@ export function DrawerBirth({ children }: { children: ReactNode }) {
 export function SavedChartsDrawer({
   input,
   onLoad,
+  canSave = true,
   calendar = false,
   charts: withCharts = true,
 }: {
   input: BaziInput
   onLoad: (input: BaziInput) => void
+  /** Whether there is a chart to save: not before a birth has been given (BirthAsk) */
+  canSave?: boolean
   /** On the calendar page: the chart picked out is the one the calendar shows */
   calendar?: boolean
   /** Whether it holds the saved charts (not on the 天象 page, where it holds only the page's own tab) */
@@ -179,6 +182,7 @@ export function SavedChartsDrawer({
         </div>
         {/* A 命理 page's birth form, in 天书 (DrawerBirth) */}
         <div id={DRAWER_BIRTH_SLOT} className="drawer-birth" />
+        {canSave && (
         <form
           className="saved-form"
           onSubmit={(e) => {
@@ -197,6 +201,7 @@ export function SavedChartsDrawer({
             {name.trim() && charts.some((c) => c.name === name.trim()) ? t('更新') : t('保存')}
           </button>
         </form>
+        )}
         {charts.length > 0 ? (
           <ul className="saved-list">
             {charts.map((c) => (
@@ -231,7 +236,7 @@ export function SavedChartsDrawer({
             ))}
           </ul>
         ) : (
-          <p className="muted saved-empty">{t('还没有保存的命盘。填好出生信息后，在上面命名并保存。')}</p>
+          <p className="muted saved-empty">{canSave ? t('还没有保存的命盘。填好出生信息后，在上面命名并保存。') : t('还没有保存的命盘。先在八字页填好出生信息，再来保存。')}</p>
         )}
         <small className="muted">{t('命盘只保存在本机浏览器中，不会上传。清除浏览器数据或换设备前，可以先导出备份。')}</small>
         <div className="saved-backup">
