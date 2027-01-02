@@ -108,10 +108,10 @@ describe('applyStyle', () => {
     expect(root.dataset.theme).toBeUndefined()
   })
 
-  it('keeps a night page (问事 as the 3D table) dark in either style, without 天书’s realm', () => {
+  it('keeps a night page (问事 as the 3D table) dark in either style, in the east’s warm night with 天书', () => {
     for (const style of ['tianshu', 'classic'] as const) {
       applyStyle(style, 'oracle', 'light', true)
-      expect([root.dataset.style, root.dataset.theme]).toEqual([undefined, 'dark'])
+      expect([root.dataset.style, root.dataset.theme]).toEqual([style === 'tianshu' ? 'east' : undefined, 'dark'])
     }
   })
 })

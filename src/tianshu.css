@@ -204,7 +204,7 @@
 @media (prefers-reduced-motion: reduce) { :root[data-style] .app.fold-bar .topbar { transition: none; } }
 
 /* ---------- 天象, 观月, 太阳系 in 天书: the real skies stay as they are; what lies over them is 天书's ---------- */
-/* (these pages have data-ui but no data-style: they keep their own night, and take 天书's gold, type and panels) */
+/* (these three have data-ui but no data-style: they keep their own night, and take 天书's gold, type and panels) */
 /* The bar over the sky: nearly solid, with the gold hairline under it */
 :root[data-ui='tianshu'] .app.immersive .topbar {
   background: linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat, rgb(9 13 26 / 0.86);
@@ -222,6 +222,29 @@
   padding-bottom: 8px; background: linear-gradient(90deg, var(--edge), transparent 80%) bottom / 100% 1px no-repeat;
 }
 :root[data-ui='tianshu'] .app.immersive .seg.small button.on { color: var(--accent); }
+/* One bar on all three: the name, the moment, 现在, then what the page adds, as words on the sky with no box
+   round them (观月's, 电影感 B). On a phone the sky runs right under it, so there it keeps its panel, 天象's too */
+@media (min-width: 861px) {
+  :root[data-ui='tianshu'] .app.immersive .imm-toolbar > .imm-glass.imm-bar {
+    padding: 6px 0; background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
+    text-shadow: 0 1px 3px rgb(2 3 8 / 0.9), 0 0 8px rgb(2 3 8 / 0.6);
+  }
+}
+:root[data-ui='tianshu'] .app.immersive .sky-toolbar { text-shadow: 0 1px 3px rgb(2 3 8 / 0.9), 0 0 8px rgb(2 3 8 / 0.6); }
+:root[data-ui='tianshu'] .app.immersive .sky-toolbar .section-title { font-size: 15px; }
+@media (max-width: 600px) {
+  :root[data-ui='tianshu'] .app.immersive .sky-toolbar {
+    padding: 8px 10px; border: 1px solid rgb(220 188 124 / 0.3); border-radius: 10px; background: rgb(9 13 26 / 0.9); text-shadow: none;
+  }
+}
+/* 问事 takes the east's night (settings.ts applyStyle): its bar and buttons are the table's warm ink, not the sky's blue */
+:root[data-ui='tianshu'][data-style='east'] .app.page-oracle .topbar {
+  background: linear-gradient(90deg, var(--edge), transparent 70%) bottom / 100% 1px no-repeat, rgb(20 14 10 / 0.9);
+}
+/* (.app.immersive sets its own blue --bg, so the bar at the foot is named too) */
+:root[data-ui='tianshu'][data-style='east'] .app.page-oracle .page-nav.at-foot {
+  background: linear-gradient(90deg, transparent, var(--edge) 30%, var(--edge) 70%, transparent) top / 100% 1px no-repeat, rgb(20 14 10 / 0.94);
+}
 /* Rows and tables ruled in faint gold */
 :root[data-ui='tianshu'] .app.immersive :is(.imm-panel, .imm-sheet, .sky-bodies) :is(th, td) { border-bottom-color: rgb(220 188 124 / 0.12); }
 /* 观月's phase, written large: in 站酷小薇, as 天书's scenes are (MoonPage imports it) */
@@ -1079,3 +1102,30 @@
    there the notes are in one 楷 hand that has the traditional ones */
 :root[lang='zh-Hant'] :is(.bz-note, .zw-motto, .td-hou, .bz-ink, .tl-ink) { font-family: 'Kaiti TC', 'BiauKai', 'DFKai-SB', 'STKaiti', 'KaiTi', serif; }
 @media print { .ts-paper, .bz-ink, .tl-ink, .bz-note, .zw-dipper, .zw-motto, .td-hou, .st-motto { display: none; } }
+
+/* ---------- 打印: 天书's charts on paper ----------
+   styles.css's print palette turns the words dark; here the charts drawn in light (八字, 紫微, 七政) turn with
+   them: no dark plate, lines and lit letters in ink. 星盘 takes its colours from the palette and needs little. */
+@media print {
+  html:root:root { --muted: #5f5750; --edge: #d9c6a0; --on-accent: #fff; --air: #8a7a14; --ts-hair: #ddd5ca; --ts-glow: transparent; --ts-vermilion: #b23a2e; --plate: #fff; }
+  :root[data-style] :is(.bazi-dial .bd-plate, .zw-wheel .zw-plate, .qz-wheel .qz-plate) { fill: none; }
+  :root[data-style] :is(.bazi-dial .bd-heart, .zw-heart, .qz-wheel .qz-heart) { fill: #fff; }
+  .bazi-dial .bd-jiazi text { fill: var(--text); fill-opacity: 0.45; }
+  .bazi-dial .bd-branch text { fill: var(--text); fill-opacity: 0.6; }
+  .bazi-dial :is(.bd-jiazi.mine text, .bd-branch.mine text, .bd-pillar-name, .bd-pillar-name.day) { fill: var(--accent); fill-opacity: 1; }
+  .bazi-dial :is(.bd-thread, .bd-thread.day) { stroke: var(--accent); }
+  .bazi-dial .bd-link-name { stroke: #fff; }
+  .bazi-dial .bd-now { display: none; }
+  .zw-wheel .zw-sector { opacity: 1 !important; }
+  .zw-wheel .zw-sector.soul .zw-name { fill: var(--accent); }
+  .zw-sf polygon { fill: none; stroke: var(--earth); }
+  .zw-sf line { stroke: var(--earth); }
+  .zw-pole { fill: var(--accent); }
+  .zw-mut.wm-权 { color: #8a4fbf; }
+  .zw-star .zw-mut text, .zw-star .zw-mut:is(.wm-禄, .wm-科, .wm-忌) text { fill: #fff; }
+  :root[data-style] .qz-wheel { --z-east: #2f7d4f; --z-south: #b23a2e; --z-west: #7a6a3a; --z-north: #2d6cb5; }
+  :root[data-style] .ziwei-center::before { background: none; box-shadow: none; }
+  :root[data-style] .palace { border-color: #cdbf9f; }
+  :root[data-style] .palace.soul { box-shadow: none; }
+  :root[data-style] .palace.soul .palace-name { color: var(--accent); }
+}

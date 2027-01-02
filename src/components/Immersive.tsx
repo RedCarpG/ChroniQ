@@ -19,15 +19,15 @@ export interface Frame {
 
 /** The phone layout (the page's controls as a sheet at the bottom) */
 const NARROW = '(max-width: 860px)'
-export function useNarrow() {
-  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches)
+export function useNarrow(query = NARROW) {
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches)
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(NARROW)
+    const mq = window.matchMedia(query)
     const on = () => setNarrow(mq.matches)
     mq.addEventListener?.('change', on)
     return () => mq.removeEventListener?.('change', on)
-  }, [])
+  }, [query])
   return narrow
 }
 

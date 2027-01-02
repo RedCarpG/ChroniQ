@@ -1531,6 +1531,9 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .fortune-combo, .fortune-combo * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent; }
 .fortune-side .fortunes-head h3 { margin-right: auto; }
 .fortune-main { min-width: 0; }
+/* The 刑冲合会 under the table start at the left, so they step clear of the panel laid over it (420px, less the
+   card's own handle column and gap) */
+@media (min-width: 901px) { .fortune-combo.side-open .relations { padding-left: 376px; } }
 .side-handle {
   align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0;
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text);
@@ -1609,6 +1612,8 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .sky-window { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
 /* Above the sky, the moment and the place: small controls, and 地点 opening the place's details */
 .sky-timebar { gap: 6px; }
+/* As on 观月 and 太阳系, the moment comes right after the page's name; the search ends the bar */
+@media (min-width: 601px) { .sky-toolbar > :is(.sky-search, .sky-point-btn, small) { order: 1; } .sky-timebar .imm-when-button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; } }
 .sky-timebar :is(input, select), .sky-place-pop :is(input, select) { height: 28px; padding: 0 6px; font-size: 13px; }
 .sky-timebar .date-parts select { padding-right: 18px; }
 .sky-timebar .date-parts .year-input { width: 62px; }
@@ -2398,11 +2403,18 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
   body { background: #fff; }
   .app { max-width: none; padding: 0; }
   .topbar-right, .page-nav, .drawer, .splash, footer, .bazi-form, .side-handle, .fortune-side, .zw-toolbar, .overlay-bar,
-  .sky-controls, .fortunes-head .ghost, .fortunes-head .seg { display: none !important; }
+  .sky-controls, .fortunes-head .ghost, .fortunes-head .seg,
+  .topbar-fold, .footer-tab, .chart-view, .schools-menu, .birth-chip-edit { display: none !important; }
+  /* Light is ink on paper: no glow round words or lines; the colours that carry meaning (四化's tags, the bars) kept */
+  *, *::before, *::after { text-shadow: none !important; filter: none !important; }
+  .mutagen, .zw-four i, .body-tag { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .card { box-shadow: none; break-inside: avoid; }
   .fortune-combo { display: block; }
   .fortune-row, .table-scroll, .ziwei-scroll { overflow: visible !important; mask-image: none !important; }
   .table-scroll .pillars { min-width: 0; }
+  /* A level folded on the page prints as its one line, and the twelve 大限 fit the sheet */
+  .fortune-group:not(.open) .fortune-body-wrap, .fortune-toggle .chev { display: none; }
+  .fortune-row.decades { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
   * { animation: none !important; transition: none !important; }
 }
 
@@ -2530,7 +2542,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 }
 .solar-play-button.on { background: rgb(216 191 140 / 0.2); color: var(--accent); }
 .solar-play .seg button { white-space: nowrap; }
-.solar-play select { height: 30px; padding: 0 6px; font-size: 12px; }
+.solar-play select { height: 30px; padding: 0 6px; font-size: 12px; color: var(--text); background: rgb(9 13 26 / 0.9); border: 1px solid rgb(216 191 140 / 0.3); border-radius: 8px; }
 .solar-year { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .solar-track { position: relative; height: 22px; }
 .solar-track::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 2px; border-radius: 1px; background: #2b3656; }
@@ -3090,8 +3102,9 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
 .tl-band { position: absolute; top: 0; bottom: 0; z-index: 0; padding: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 0; border-radius: 0; }
 .tl-band.on { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 .tl-row > *, .tl-axis > * { z-index: 1; }
-.tl-now { position: absolute; top: 0; bottom: 0; z-index: 2; width: 1px; background: var(--accent); pointer-events: none; }
-.tl-picked { position: absolute; top: 0; bottom: 0; z-index: 2; width: 15px; box-shadow: inset 0 0 0 1px var(--muted); pointer-events: none; transition: left 0.2s ease; }
+/* This year: a line of gold in the years' row, going on faintly behind the rows' words */
+.tl-now { position: absolute; top: 0; bottom: 0; z-index: 0; width: 1px; background: linear-gradient(var(--accent) var(--tl-axis), color-mix(in srgb, var(--accent) 30%, transparent) var(--tl-axis)); pointer-events: none; }
+.tl-picked { position: absolute; top: 0; bottom: 0; z-index: 0; width: 15px; background: color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; transition: left 0.2s ease; }
 .tl-legend { margin-top: 10px; }
 .tl-legend .tl-key-band { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .tl-legend .tl-key-major { border: 0; border-radius: 50%; background: var(--accent); width: 11px; height: 11px; }

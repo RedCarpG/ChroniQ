@@ -733,14 +733,6 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
   const panel = (
     <>
       {narrow ? card : !chosen && card}
-      <p className="muted row-note">
-        {dateText(date)} {pad(date.getHours())}:{pad(date.getMinutes())}
-        {live && !playing ? t('（随时间更新）') : ''}
-        {' · '}
-        {t('从黄道北极俯视，行星都沿逆时针方向公转；右方是春分点方向（黄经 0°）。')}
-        {en && ' '}
-        {powerFor(reach) > 0.99 ? t('距离按真实比例。') : t('为了让内行星也看得见，远处的距离按比例压缩。')}
-      </p>
       <table className="star-table sky-table orrery-table">
         <thead>
           <tr>
@@ -758,10 +750,22 @@ export function SolarSystemView({ planet }: { /** Opened from a planet (今日):
           ))}
         </tbody>
       </table>
-      <p className="muted row-note">
-        {t('距离以天文单位（AU，日地平均距离约 1.5 亿千米）计；光行时是行星的光到达地球所需的时间。「逆行」是从地球看行星在星座间倒退， 其实是地球在内圈超过外行星（或内行星从地球与太阳之间经过）造成的视觉效果：悬停行星可看地球到它的视线。行星位置由 astronomy-engine 计算。')}{' '}
-        {t('银河图：NASA 戈达德航天中心科学可视化工作室（Deep Star Maps 2020；Gaia DR2：ESA/Gaia/DPAC）。')}
-      </p>
+      {/* How to read it and where it comes from, folded: the planets come first */}
+      <details className="sky-about">
+        <summary>{t('说明')}</summary>
+        <p className="muted row-note">
+          {dateText(date)} {pad(date.getHours())}:{pad(date.getMinutes())}
+          {live && !playing ? t('（随时间更新）') : ''}
+          {' · '}
+          {t('从黄道北极俯视，行星都沿逆时针方向公转；右方是春分点方向（黄经 0°）。')}
+          {en && ' '}
+          {powerFor(reach) > 0.99 ? t('距离按真实比例。') : t('为了让内行星也看得见，远处的距离按比例压缩。')}
+        </p>
+        <p className="muted row-note">
+          {t('距离以天文单位（AU，日地平均距离约 1.5 亿千米）计；光行时是行星的光到达地球所需的时间。「逆行」是从地球看行星在星座间倒退， 其实是地球在内圈超过外行星（或内行星从地球与太阳之间经过）造成的视觉效果：悬停行星可看地球到它的视线。行星位置由 astronomy-engine 计算。')}{' '}
+          {t('银河图：NASA 戈达德航天中心科学可视化工作室（Deep Star Maps 2020；Gaia DR2：ESA/Gaia/DPAC）。')}
+        </p>
+      </details>
     </>
   )
 
