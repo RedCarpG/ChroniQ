@@ -36,6 +36,15 @@ describe('星盘 positions', () => {
     expect(diff).toBeLessThan(2)
   })
 
+  it('keeps the 上升 in the 1st house and the 天顶 in the 10th, being those cusps themselves', () => {
+    for (let i = 0; i < 200; i++) {
+      const utc = new Date(Date.UTC(1960 + (i % 60), i % 12, 1 + ((i * 7) % 28), (i * 5) % 24, (i * 13) % 60))
+      const c = computeChart(utc, 20 + ((i * 1.7) % 30), 80 + ((i * 3.1) % 50), DEFAULT_STAR_SETTINGS)
+      expect(c.points.find((p) => p.key === 'asc')!.house, utc.toISOString()).toBe(1)
+      expect(c.points.find((p) => p.key === 'mc')!.house, utc.toISOString()).toBe(10)
+    }
+  })
+
   it('finds the tight aspects', () => {
     const names = einstein.aspects.map((a) => `${a.a.key}-${a.type.key}-${a.b.key}`)
     expect(names).toContain('mercury-conjunction-saturn')

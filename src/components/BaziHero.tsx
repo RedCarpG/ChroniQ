@@ -15,6 +15,7 @@ import '@fontsource/zcool-xiaowei/400.css'
 import '@fontsource/ma-shan-zheng/400.css'
 import { SolarDay } from 'tyme4ts'
 import type { BaziChart, ElementName } from '../lib/bazi'
+import { baziYearOf } from '../ai/prompts'
 import { baziReading, DAY_MASTER_IMAGE } from '../lib/baziReading'
 import { DITIANSUI } from '../lib/ditiansui'
 import { monthBuildOf } from '../lib/dipper'
@@ -43,7 +44,7 @@ export function BaziHero({ chart, moment, place, cast: castOn = true }: { chart:
   // Set down the page in columns, numbers are written out (an Arabic one would lie on its side)
   const num = (n: number) => (en ? String(n) : hanNumber(n))
   const gap = en ? ' · ' : '　'
-  const reading = useMemo(() => baziReading(chart, new Date().getFullYear()), [chart])
+  const reading = useMemo(() => baziReading(chart, baziYearOf(new Date())), [chart])
   const dm = chart.dayMaster
   const month = chart.pillars[1].branch.char
   const tendency = { strong: t('日主偏旺'), weak: t('日主偏弱'), balanced: t('比较平衡') }[reading.tendency]

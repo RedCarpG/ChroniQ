@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { BaziChart } from '../lib/bazi'
+import { baziYearOf } from '../ai/prompts'
 import { DAY_MASTER_IMAGE, GROUP_NOTE, TEN_STAR_CAUTION, TEN_STAR_NOTE, baziReading } from '../lib/baziReading'
 import { decadeVerdict } from '../lib/baziSteps'
 import type { SchoolSettings } from '../lib/schools'
@@ -11,7 +12,7 @@ import { ReadingSection } from './ReadingSection'
 export function BaziReadingCard({ chart, schools }: { chart: BaziChart; schools: SchoolSettings }) {
   const t = useT()
   const term = useTerm()
-  const year = new Date().getFullYear()
+  const year = baziYearOf(new Date())
   const r = useMemo(() => baziReading(chart, year), [chart, year])
   // The decade is worded by the same 方向 the step reading below shows, so the two never disagree
   const decade = r.decade?.ganzhi

@@ -109,7 +109,8 @@
   }
 }
 :root[data-theme='dark'],
-.app.immersive {
+.app.immersive,
+.imm-backdrop {
   --bg: #0a0e1b;
   --surface: #121829;
   --surface-2: #1a2137;
@@ -1761,7 +1762,7 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
    The backdrop is fixed behind the page (put into <body>); the page lets the pointer through to it
    wherever nothing of its own is in the way. The toolbar sits at the top left, the panel on the
    right, a strip along the bottom; on a phone the panel is a sheet at the bottom instead. */
-.imm-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #04060d; animation: cal-fade 0.5s ease both; }
+.imm-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; color: var(--text); background: #04060d; animation: cal-fade 0.5s ease both; }
 .app.immersive:not(.page-sky) > :not(main) { pointer-events: auto; }
 .imm-page, .imm-stage, .imm-window, .imm-toolbar, .imm-bottom, .imm-overlay, .imm-overlay * { pointer-events: none; }
 .imm-toolbar > *, .imm-bottom > *, .imm-overlay :is(button, a, input, select, label), .imm-panel, .imm-sheet { pointer-events: auto; }
@@ -3041,11 +3042,12 @@ th .tip-label { border-bottom-color: color-mix(in srgb, currentColor 50%, transp
   .app { padding-bottom: calc(16px + var(--foot-nav-h)); }
   .page-nav.in-topbar { display: none; }
   .page-nav.at-foot {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; justify-content: center; gap: 0 4px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; justify-content: safe center; gap: 0 4px;
     height: var(--foot-nav-h); padding: 0 6px env(safe-area-inset-bottom); overflow-x: auto; scrollbar-width: none;
     background: linear-gradient(90deg, transparent, var(--edge) 30%, var(--edge) 70%, transparent) top / 100% 1px no-repeat, color-mix(in srgb, var(--bg) 94%, transparent);
     backdrop-filter: blur(8px);
   }
+  .page-nav.at-foot .page-nav-group { flex: none; }
   .page-nav.at-foot .page-nav-group-btn { height: 40px; padding: 0 6px; font-size: 15px; letter-spacing: 0.04em; }
   .page-nav.at-foot .page-nav-group-btn::after { left: 6px; right: 6px; }
   .page-nav.at-foot .page-nav-item { height: 40px; padding: 0 5px; font-size: 12px; letter-spacing: 0; }
@@ -3637,7 +3639,8 @@ button.ai-rail-step:hover { background: color-mix(in srgb, var(--accent) 6%, tra
   .zpd-adj { color: var(--muted); }
   /* 天象: the time bar folds to one line (the moment and place, and play) until tapped */
   .sky-toolbar { gap: 8px 10px; }
-  .sky-toolbar .sky-search { flex: 1; min-width: 0; }
+  /* Room for a few letters at least, or (in English) a line of its own */
+  .sky-toolbar .sky-search { flex: 1 0 100px; min-width: 100px; }
   .sky-toolbar .sky-search input { width: 100%; }
   .sky-time-fold { display: flex; flex: 1 0 100%; gap: 6px; }
   .sky-time-summary { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 34px; margin: 0; justify-content: flex-start; font-variant-numeric: tabular-nums; }

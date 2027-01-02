@@ -3,6 +3,24 @@
    ink for 八字 and 紫微, the west's indigo for 星盘: the same gold, bone-white words, type and grain,
    so one site; few frames, the chart as the scene, what matters lit. */
 
+/* 站酷小薇 draws 回 as a filled block (its strokes all run the same way round), so that one character comes
+   from 思源宋体: this goes before 'ZCOOL XiaoWei' wherever it is named */
+@font-face {
+  font-family: 'XiaoWei Hui';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/noto-serif-sc/files/noto-serif-sc-118-400-normal.woff2') format('woff2');
+  unicode-range: U+56DE;
+}
+/* and its 己 is closed at the top left, the same drawing as its 巳: 己土 read as 巳土 */
+@font-face {
+  font-family: 'XiaoWei Hui';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/noto-serif-sc/files/noto-serif-sc-116-400-normal.woff2') format('woff2');
+  unicode-range: U+5DF1;
+}
+
 :root[data-style='east'], :root[data-style='west'] {
   --text: #ebe3cf;
   --muted: rgb(235 227 207 / 0.72);
@@ -154,6 +172,8 @@
 :root:is([data-style], [data-ui='tianshu']) .page-nav-group.open > .page-nav-group-btn { color: var(--text); }
 :root:is([data-style], [data-ui='tianshu']) .page-nav-item { font-size: 14px; letter-spacing: 0.24em; }
 :root:is([data-style], [data-ui='tianshu']) .page-nav-item.on { font-weight: 500; }
+/* English names are long: set close on a phone's foot bar, so that the three groups show */
+:root[lang='en']:is([data-style], [data-ui='tianshu']) .page-nav.at-foot :is(.page-nav-group-btn, .page-nav-item) { padding: 0 4px; font-size: 12px; letter-spacing: 0; }
 .page-nav { position: relative; }
 .page-nav-mark { display: none; }
 /* ① The ◆ by the current page: one mark gliding from page to page (PageNav sets where) */
@@ -210,7 +230,7 @@
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 82% 80% at 50% 46%, transparent 44%, rgb(1 2 6 / 0.52) 80%, rgb(1 2 6 / 0.82));
 }
-:root[data-ui='tianshu'] .moon-title .moon-name strong { font-family: 'ZCOOL XiaoWei', var(--font-title); font-weight: 400; letter-spacing: 0.16em; }
+:root[data-ui='tianshu'] .moon-title .moon-name strong { font-family: 'XiaoWei Hui', 'ZCOOL XiaoWei', var(--font-title); font-weight: 400; letter-spacing: 0.16em; }
 
 /* The birth form in the 命盘 drawer (DrawerBirth): shown whole, its fields one under another */
 .drawer-sub { margin: 4px 0 0; font-family: var(--font-title); font-size: 13px; font-weight: 500; letter-spacing: 0.2em; color: var(--accent); }
@@ -291,7 +311,7 @@
 /* ---------- 八字 (BaziHero, BaziDial) ---------- */
 /* Lettered in 站酷小薇 (BaziHero imports it): slender, sharp-ended strokes, as 瘦金 has; the Latin stays in
    Cormorant. One weight only, so nothing here is set bold */
-.bazi-hero { --font-title: 'Cormorant Garamond', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; font-family: var(--font-title); }
+.bazi-hero { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; font-family: var(--font-title); }
 .bazi-hero { position: relative; display: grid; justify-items: center; margin: 0 -16px; overflow: hidden; overflow: clip; }
 .bazi-hero-dial { width: min(600px, 112%); margin: -4px 0 -14px; }
 /* The dial: fine lines of gold light over a see-through plate, its edge softened into the fog; what the
@@ -407,7 +427,7 @@
 /* ---------- 时间轴 (TimelineScene): one life as a long scroll, in 八字's places ---------- */
 .tl-head .birth-chip { margin-left: auto; }
 .timeline-page .card.scene .tl-head { justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 0; }
-.tl-scene { --font-title: 'Cormorant Garamond', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; --tl-xian: #b99be8; position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; font-family: var(--font-title); }
+.tl-scene { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; --tl-xian: #b99be8; position: relative; display: grid; justify-items: center; margin: 0 -16px; padding: 4px 0 12px; overflow: hidden; overflow: clip; font-family: var(--font-title); }
 /* The scroll keeps its size on a phone and slides sideways */
 .tl-scroll-scene { width: 100%; overflow-x: auto; scrollbar-width: none; }
 .tl-scroll-scene::-webkit-scrollbar { display: none; }
@@ -514,7 +534,7 @@
 
 /* ---------- 紫微 ---------- */
 /* Lettered in 站酷小薇, as 八字's scene is (ZiweiView imports it); one weight, so nothing set bold */
-:root[data-style] #ziwei-board { --font-title: 'Cormorant Garamond', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; }
+:root[data-style] #ziwei-board { --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif; }
 :root[data-style] #ziwei-board :is(.ziwei-scene, .ziwei-board) { font-family: var(--font-title); }
 :root[data-style] #ziwei-board :is(h3, strong, b, .star-name, .palace-name) { font-weight: 400; }
 /* 简洁: the scene (ZiweiScene), in 八字's places (.bazi-scene, .bz-*): 紫微垣 in the middle, the twelve palaces
@@ -779,7 +799,7 @@
 /* ---------- 今日 (TodayScene): the day as one page of the almanac ---------- */
 .today-page.scene { row-gap: 26px; }
 .today-scene {
-  --font-title: 'Cormorant Garamond', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif;
+  --font-title: 'Cormorant Garamond', 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif;
   grid-column: 1 / -1; position: relative; display: grid; justify-items: center; gap: 18px; padding: 8px 0 22px;
   font-family: var(--font-title);
   background: linear-gradient(90deg, transparent, var(--ts-hair) 20%, var(--ts-hair) 80%, transparent) bottom / 100% 1px no-repeat;
@@ -867,6 +887,12 @@
   .td-margin { max-width: 100%; }
   .td-pillars { gap: 30px; }
   .td-pillars b { font-size: 32px; }
+  /* in English the lunar date and the subtitles run across: under the day, and broken where they must be */
+  :root[lang='en'] .today-scene { grid-template-columns: minmax(0, 1fr); }
+  :root[lang='en'] .td-day { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+  :root[lang='en'] .td-lunar { flex: 1 0 100%; align-items: center; gap: 2px; text-align: center; }
+  :root[lang='en'] .td-hint { text-align: center; }
+  :root[lang='en'] .td-caption span { white-space: normal; }
 }
 /* 电影感 B: the subtitles at the scene's foot (what the sections under it hold), in the text face rather
    than the title's (站酷小薇 is for few, large words), with a way down to those sections */
@@ -895,7 +921,7 @@
 /* No tiles: the days on the night, a faint gold hairline between them; the lunar dates in 站酷小薇; the day
    picked framed in gold light rather than filled; the weekend and the tones only a warm wash */
 :root[data-style='east'] { --weekend: rgb(220 188 124 / 0.045); }
-:root[data-style] .app.page-calendar { --font-lunar: 'ZCOOL XiaoWei', 'Noto Serif SC', serif; }
+:root[data-style] .app.page-calendar { --font-lunar: 'XiaoWei Hui', 'ZCOOL XiaoWei', 'Noto Serif SC', serif; }
 :root[data-style] .grid.days { gap: 0; }
 :root[data-style] .grid.days .day { border: 0; border-radius: 0; box-shadow: inset -1px -1px 0 rgb(220 188 124 / 0.1); }
 :root[data-style] .grid.days .day:hover { background: rgb(220 188 124 / 0.06); }
@@ -1033,7 +1059,7 @@
   .zw-dipper { display: block; position: absolute; width: 150px; height: auto; overflow: visible; pointer-events: none; opacity: 0.6; }
   .zw-dipper polyline { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 0.8; }
   .zw-dipper circle { fill: #140e0a; stroke: var(--accent); stroke-width: 1; }
-  .zw-dipper text { font-family: 'ZCOOL XiaoWei', serif; font-size: 12px; letter-spacing: 3px; fill: var(--accent); opacity: 0.8; }
+  .zw-dipper text { font-family: 'XiaoWei Hui', 'ZCOOL XiaoWei', serif; font-size: 12px; letter-spacing: 3px; fill: var(--accent); opacity: 0.8; }
   .zw-dipper.bei { left: calc(3% + 10px); top: 42%; }
   .zw-dipper.nan { right: calc(3% + 70px); top: 50%; }
   .zw-motto, .td-hou {
